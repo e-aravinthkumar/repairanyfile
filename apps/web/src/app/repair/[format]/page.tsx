@@ -10,6 +10,7 @@ import {
   Lock,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { Footer } from "@/components/Footer";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
 import type { SampleKind } from "@/lib/sampleFiles";
@@ -286,6 +287,8 @@ export default async function RepairFormatPage({
           </dl>
         </section>
       </main>
+
+      <Footer />
     </>
   );
 }

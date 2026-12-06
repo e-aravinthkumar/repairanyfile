@@ -5,10 +5,10 @@ import {
   FileAudio,
   FileImage,
   FileSpreadsheet,
-  Heart,
   Lock,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { Footer } from "@/components/Footer";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import {
   FIX_ISSUE_PAGES,
@@ -257,12 +257,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        <p className="inline-flex items-center gap-1.5">
-          Open source &amp; free forever • Powered by voluntary contributions
-          <Heart className="h-4 w-4 text-rose-500" aria-hidden="true" />
-        </p>
-      </footer>
+      <Footer />
     </>
   );
 }
