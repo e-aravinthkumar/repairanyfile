@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   description:
     "Repair corrupted images (JPEG, PNG, WebP, GIF, BMP, SVG), audio (WAV, MP3), and documents (PDF, XLSX, DOCX, PPTX, CSV, JSON, XML, ZIP) 100% locally in your browser.",
   metadataBase: new URL("https://repairanyfile.com"),
+  robots: {
+    index: false,
+    follow: false,
+  },
   openGraph: {
     title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
     description:
