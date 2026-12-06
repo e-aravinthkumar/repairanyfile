@@ -98,6 +98,7 @@ export function RepairDropzone({
   const [isDragging, setIsDragging] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [isBundlingZip, setIsBundlingZip] = useState(false);
+  const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
   const [donationContext, setDonationContext] = useState<{
     filename: string;
     recoveredPercentage: number | null;
@@ -184,6 +185,11 @@ export function RepairDropzone({
     const prefix =
       result.report.status === "healthy" ? "checked_" : "repaired_";
     triggerBlobDownload(result.repairedBlob, `${prefix}${item.file.name}`);
+
+    setDownloadedIds((prev) => ({ ...prev, [item.id]: true }));
+    setTimeout(() => {
+      setDownloadedIds((prev) => ({ ...prev, [item.id]: false }));
+    }, 2500);
 
     const wasRecovered =
       result.report.status === "repaired" ||
@@ -405,6 +411,7 @@ export function RepairDropzone({
                     <div>
                       <p className="text-sm font-semibold">{item.file.name}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {formatBytes(item.file.size)} •{" "}
                         {item.status === "processing"
                           ? "Inspecting & repairing locally..."
                           : "Queued"}
@@ -522,12 +529,25 @@ export function RepairDropzone({
                       <button
                         type="button"
                         onClick={() => onDownloadItem(item)}
-                        className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                        className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors ${
+                          downloadedIds[item.id]
+                            ? "bg-emerald-600 hover:bg-emerald-700"
+                            : "bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                        }`}
                       >
-                        <Download className="h-4 w-4" aria-hidden="true" />
-                        {report.status === "healthy"
-                          ? `Download Checked (${formatBytes(report.repairedSize)})`
-                          : `Download Repaired (${formatBytes(report.repairedSize)})`}
+                        {downloadedIds[item.id] ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            Downloaded ✓
+                          </>
+                        ) : (
+                          <>
+                            <Download className="h-4 w-4" aria-hidden="true" />
+                            {report.status === "healthy"
+                              ? `Download Checked (${formatBytes(report.repairedSize)})`
+                              : `Download Repaired (${formatBytes(report.repairedSize)})`}
+                          </>
+                        )}
                       </button>
                     )}
                     <button
@@ -551,7 +571,25 @@ export function RepairDropzone({
                       : "bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-200"
                   }`}
                 >
-                  <p className="font-semibold">{report.plainSummary}</p>
+                  <p className="font-semibold">
+                    {report.detectedFormat === "unknown"
+                      ? `This file type isn't supported yet (${item.file.name.split(".").pop()?.toUpperCase() || "UNKNOWN"}).`
+                      : report.plainSummary}
+                  </p>
+                  {report.detectedFormat === "unknown" && (
+                    <p className="mt-1">
+                      Need support for this format?{" "}
+                      <a
+                        href="https://github.com/e-aravinthkumar/repairanyfile/issues"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-medium"
+                      >
+                        Request it on GitHub
+                      </a>
+                      .
+                    </p>
+                  )}
                   {report.notes && report.notes.length > 0 && (
                     <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
                       {report.notes.map((note) => (
@@ -632,6 +670,30 @@ export function RepairDropzone({
               </div>
             );
           })}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              + Repair Another File
+            </button>
+            {recoverableItems.length >= 2 && (
+              <button
+                type="button"
+                disabled={isBundlingZip}
+                onClick={() => void onDownloadAllZip()}
+                className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <Archive className="h-4 w-4" aria-hidden="true" />
+                {isBundlingZip
+                  ? "Packaging ZIP..."
+                  : `Download All Repaired (${recoverableItems.length})`}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

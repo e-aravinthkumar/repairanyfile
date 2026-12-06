@@ -157,6 +157,11 @@ export function PreviewPanel({
             {salvageError}
           </p>
         )}
+        {isImageLoaded && !afterProbe?.decodable && !decodeFailed && (
+          <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            Partially decoded — use &ldquo;Salvage as PNG&rdquo; above to lock in the recovered pixels.
+          </p>
+        )}
         {decodeFailed ? (
           <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser decoder could not render this image — the compressed pixel
