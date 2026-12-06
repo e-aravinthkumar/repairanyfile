@@ -88,7 +88,7 @@ export function DonationModal({
             <Heart className="h-5 w-5" aria-hidden="true" />
           </div>
           <h2 id={titleId} className="text-lg font-bold">
-            File Recovered Locally
+            {durationMs === 0 ? "Support RepairAnyFile" : "File Recovered Locally"}
           </h2>
         </div>
         <button
@@ -102,7 +102,9 @@ export function DonationModal({
       </div>
 
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-        {recoveredPercentage !== null ? (
+        {durationMs === 0 ? (
+          <>Help keep client-side, zero-upload file recovery free for everyone.</>
+        ) : recoveredPercentage !== null ? (
           <>
             Recovered{" "}
             <span className="font-semibold text-slate-900 dark:text-white">
