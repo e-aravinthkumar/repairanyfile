@@ -27,11 +27,11 @@ const CATEGORY_CARDS: {
     icon: FileImage,
   },
   {
-    id: "audio",
-    title: "Audio",
+    id: "audio-video",
+    title: "Audio & Video",
     description:
-      "WAV RIFF/data sizing with block alignment & streaming, plus MP3 consecutive-frame resync.",
-    slugs: ["wav", "mp3"],
+      "WAV RIFF/data sizing with block alignment, MP3 consecutive-frame resync, and MP4/MOV atom repair.",
+    slugs: ["wav", "mp3", "mp4", "mov"],
     icon: FileAudio,
   },
   {

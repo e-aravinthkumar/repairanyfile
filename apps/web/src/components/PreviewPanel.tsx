@@ -183,6 +183,31 @@ export function PreviewPanel({
     );
   }
 
+  if (format === "mp4" || format === "mov") {
+    return (
+      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          Video Playback
+        </p>
+        {decodeFailed ? (
+          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+            Browser video decoder could not play this file — the `moov` index or
+            media stream may be damaged.
+          </p>
+        ) : (
+          <video
+            controls
+            src={objectUrl}
+            onError={() => setFailedUrl(objectUrl)}
+            className="mx-auto max-h-80 w-full rounded-lg bg-black"
+          >
+            Your browser does not support video playback.
+          </video>
+        )}
+      </div>
+    );
+  }
+
   if (format === "csv" && csvRows && csvRows.length > 0) {
     const [header, ...body] = csvRows;
     return (

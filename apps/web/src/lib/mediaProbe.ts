@@ -9,6 +9,7 @@ const IMAGE_FORMATS = new Set<FileFormat>([
 ]);
 
 const AUDIO_FORMATS = new Set<FileFormat>(["wav", "mp3"]);
+const VIDEO_FORMATS = new Set<FileFormat>(["mp4", "mov"]);
 
 function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -103,6 +104,59 @@ export async function probeMediaDecodability(
       );
 
       audio.src = url;
+    });
+  }
+
+  if (VIDEO_FORMATS.has(format)) {
+    return new Promise<MediaProbeResult>((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const video = document.createElement("video");
+      video.preload = "metadata";
+
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        video.removeAttribute("src");
+        video.load();
+        URL.revokeObjectURL(url);
+      };
+
+      const finish = (result: MediaProbeResult) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(result);
+      };
+
+      const timer = setTimeout(() => {
+        finish({ decodable: false, error: "Video metadata probe timed out" });
+      }, 3000);
+
+      video.addEventListener(
+        "loadedmetadata",
+        () => {
+          const durationSec = Number.isFinite(video.duration)
+            ? video.duration
+            : undefined;
+          finish({
+            decodable: true,
+            width: video.videoWidth || undefined,
+            height: video.videoHeight || undefined,
+            durationSec,
+          });
+        },
+        { once: true },
+      );
+
+      video.addEventListener(
+        "error",
+        () => {
+          finish({ decodable: false, error: "Video decode failed" });
+        },
+        { once: true },
+      );
+
+      video.src = url;
     });
   }
 

@@ -176,6 +176,26 @@ function makeSampleSvg(): File {
   });
 }
 
+function makeSampleVideo(ext: "mp4" | "mov"): File {
+  const buf = new ArrayBuffer(36);
+  const view = new DataView(buf);
+  const bytes = new Uint8Array(buf);
+  // ftyp (16 bytes)
+  view.setUint32(0, 16, false);
+  bytes.set([0x66, 0x74, 0x79, 0x70], 4); // ftyp
+  bytes.set(ext === "mov" ? [0x71, 0x74, 0x20, 0x20] : [0x69, 0x73, 0x6f, 0x6d], 8);
+  // moov (8 bytes)
+  view.setUint32(16, 8, false);
+  bytes.set([0x6d, 0x6f, 0x6f, 0x76], 20);
+  // mdat with zeroed size (12 bytes)
+  view.setUint32(24, 0, false);
+  bytes.set([0x6d, 0x64, 0x61, 0x74], 28);
+  bytes.set([1, 2, 3, 4], 32);
+  return new File([buf], `sample_broken.${ext}`, {
+    type: ext === "mov" ? "video/quicktime" : "video/mp4",
+  });
+}
+
 export type SampleKind =
   | "jpeg"
   | "png"
@@ -184,6 +204,8 @@ export type SampleKind =
   | "bmp"
   | "wav"
   | "mp3"
+  | "mp4"
+  | "mov"
   | "xlsx"
   | "docx"
   | "pptx"
@@ -202,6 +224,8 @@ export const SAMPLE_LABELS: Record<SampleKind, string> = {
   bmp: "Broken BMP",
   wav: "Broken WAV",
   mp3: "Broken MP3",
+  mp4: "Broken MP4",
+  mov: "Broken MOV",
   xlsx: "Broken XLSX",
   docx: "Broken DOCX",
   pptx: "Broken PPTX",
@@ -229,6 +253,10 @@ export function createSampleCorruptedFile(kind: SampleKind): File {
       return makeSampleWav();
     case "mp3":
       return makeSampleMp3();
+    case "mp4":
+      return makeSampleVideo("mp4");
+    case "mov":
+      return makeSampleVideo("mov");
     case "xlsx":
       return makeSampleZipEntry(
         "xl/workbook.xml",

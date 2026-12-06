@@ -125,6 +125,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "repair-video"
+version = "0.1.0"
+dependencies = [
+ "repair-core",
+]
+
+[[package]]
 name = "repair-wasm"
 version = "0.1.0"
 dependencies = [
@@ -133,6 +140,7 @@ dependencies = [
  "repair-core",
  "repair-image",
  "repair-sheet",
+ "repair-video",
  "serde_json",
  "wasm-bindgen",
 ]

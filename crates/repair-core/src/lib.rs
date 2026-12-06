@@ -12,6 +12,8 @@ pub enum FileFormat {
     Bmp,
     Wav,
     Mp3,
+    Mp4,
+    Mov,
     Xlsx,
     Docx,
     Pptx,
@@ -100,6 +102,16 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(b"%PDF-") {
         return FileFormat::Pdf;
     }
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        if &bytes[8..12] == b"qt  "
+            || filename_hint
+                .map(|n| n.to_ascii_lowercase().ends_with(".mov"))
+                .unwrap_or(false)
+        {
+            return FileFormat::Mov;
+        }
+        return FileFormat::Mp4;
+    }
     if bytes.starts_with(b"ID3")
         || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
     {
@@ -143,6 +155,12 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         if lower.ends_with(".mp3") {
             return FileFormat::Mp3;
+        }
+        if lower.ends_with(".mp4") {
+            return FileFormat::Mp4;
+        }
+        if lower.ends_with(".mov") {
+            return FileFormat::Mov;
         }
         if lower.ends_with(".xlsx") {
             return FileFormat::Xlsx;

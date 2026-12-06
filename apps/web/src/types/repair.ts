@@ -6,6 +6,8 @@ export type FileFormat =
   | "bmp"
   | "wav"
   | "mp3"
+  | "mp4"
+  | "mov"
   | "xlsx"
   | "docx"
   | "pptx"

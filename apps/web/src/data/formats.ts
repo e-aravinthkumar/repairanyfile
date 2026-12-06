@@ -1,4 +1,4 @@
-export type FormatCategory = "image" | "audio" | "document" | "archive";
+export type FormatCategory = "image" | "audio" | "video" | "document" | "archive";
 
 export interface FormatStep {
   title: string;
@@ -856,6 +856,104 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       },
     ],
   },
+  {
+    slug: "mp4",
+    name: "MP4",
+    category: "video",
+    extensions: [".mp4"],
+    headline: "Repair Corrupted MP4 Videos & Truncated Atoms Online",
+    metaTitle: "Repair Corrupted MP4 Video Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix MP4 videos with truncated or zeroed mdat media atom sizes and inspect moov index atoms 100% locally in your browser.",
+    summary:
+      "Walks ISO Base Media (`ftyp`, `moov`, `mdat`) atoms, repairs truncated or zeroed `mdat` media sizes, and checks for missing `moov` index atoms.",
+    symptoms: [
+      "MP4 video won't play or shows \"Invalid data found when processing input\"",
+      "Phone or screen recording cut off before writing the final `mdat` size",
+      "Players report missing `moov` atom on crashed camera recordings",
+    ],
+    repairs: [
+      "Verifies `ftyp`, `moov`, and `mdat` ISO BMFF atom structure",
+      "Recalculates zeroed or truncated `mdat` media atom sizes to match EOF",
+      "Probes playable video metadata and renders an in-browser video player",
+    ],
+    cannotFix: [
+      "Recordings where the `moov` codec/timestamp index atom was never written",
+      "Encrypted DRM video streams",
+    ],
+    steps: [
+      {
+        title: "Inspect MP4 Atoms",
+        detail: "Walks `ftyp`, `moov`, and `mdat` box headers.",
+      },
+      {
+        title: "Fix mdat Size",
+        detail: "Updates truncated or zeroed `mdat` byte lengths to match EOF.",
+      },
+      {
+        title: "Verify Playback",
+        detail: "Probes video dimensions/duration and renders a local player.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Are my private videos uploaded to a server?",
+        answer:
+          "No. All MP4 inspection and repair runs locally inside your browser Web Worker.",
+      },
+      {
+        question: "What if my MP4 is missing its moov atom?",
+        answer:
+          "If the camera crashed before writing `moov`, RepairAnyFile flags it honestly as `Partially Repaired` because codec parameters and frame timestamps are absent.",
+      },
+    ],
+  },
+  {
+    slug: "mov",
+    name: "MOV",
+    category: "video",
+    extensions: [".mov"],
+    headline: "Repair Corrupted QuickTime (MOV) Videos Online Free",
+    metaTitle: "Repair Corrupted MOV Video Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix QuickTime .mov recordings with truncated mdat atom sizes and inspect moov index atoms locally in your browser.",
+    summary:
+      "Inspects QuickTime `ftyp`/`moov`/`mdat` atoms, repairs truncated `mdat` media sizes, and verifies playback locally.",
+    symptoms: [
+      "QuickTime says \"The document could not be opened. The file isn't compatible\"",
+      "Truncated iPhone or Mac screen recording fails to play",
+    ],
+    repairs: [
+      "Validates QuickTime `ftyp` and `moov` container atoms",
+      "Recalculates truncated or zeroed `mdat` media atom sizes",
+      "Verifies browser video playback locally",
+    ],
+    cannotFix: [
+      "Recordings missing the `moov` atom entirely",
+      "ProRes/HEVC codecs not supported by your browser's `<video>` decoder",
+    ],
+    steps: [
+      {
+        title: "Scan QuickTime Atoms",
+        detail: "Checks `ftyp`, `moov`, and `mdat` atom headers.",
+      },
+      {
+        title: "Repair mdat Length",
+        detail: "Updates truncated `mdat` size to match available media bytes.",
+      },
+      {
+        title: "Preview Locally",
+        detail: "Plays back compatible MOV streams directly in the browser.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why won't a repaired MOV play in Chrome?",
+        answer:
+          "Some MOV files use ProRes or HEVC codecs that Chrome doesn't decode natively; download the repaired file and open it in QuickTime or VLC.",
+      },
+    ],
+  },
 ];
 
 export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
@@ -930,5 +1028,53 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
       "PDF readers report 'There was an error opening this document' or fail on a truncated download missing its xref table or %%EOF trailer.",
     howWeFixIt:
       "RepairAnyFile trims leading garbage before `%PDF-`, scans indirect `obj` byte offsets to rebuild `xref` and `trailer`, and appends `%%EOF`.",
+  },
+  {
+    slug: "docx-word-experienced-error-trying-to-open",
+    formatSlug: "docx",
+    headline: "Fix 'Word Experienced an Error Trying to Open the File'",
+    metaTitle: "Fix Word Experienced an Error Trying to Open DOCX — RepairAnyFile",
+    metaDescription:
+      "Recover .docx Word documents when Microsoft Word reports an error opening the file or corrupted contents.",
+    symptom:
+      "Microsoft Word displays 'Word experienced an error trying to open the file' on a truncated or transferred .docx.",
+    howWeFixIt:
+      "RepairAnyFile carves intact OOXML Local File Headers (`PK\\x03\\x04`), resolves bit-3 Data Descriptors, and rebuilds the Central Directory and EOCD.",
+  },
+  {
+    slug: "zip-end-of-central-directory-not-found",
+    formatSlug: "zip",
+    headline: "Fix 'End-of-Central-Directory Signature Not Found' ZIP Error",
+    metaTitle: "Fix ZIP End of Central Directory Not Found — RepairAnyFile",
+    metaDescription:
+      "Recover files from truncated ZIP archives failing with 'End-of-central-directory signature not found' locally.",
+    symptom:
+      "Unzip tools report 'End-of-central-directory signature not found' or 'Unexpected end of archive' on partial downloads.",
+    howWeFixIt:
+      "RepairAnyFile scans for intact `PK\\x03\\x04` Local File Headers and `PK\\x07\\x08` Data Descriptors, then writes a fresh Central Directory and 22-byte EOCD.",
+  },
+  {
+    slug: "json-unexpected-end-of-json-input",
+    formatSlug: "json",
+    headline: "Fix 'Unexpected End of JSON Input' or Trailing Commas",
+    metaTitle: "Fix Unexpected End of JSON Input Locally — RepairAnyFile",
+    metaDescription:
+      "Strip trailing commas, remove BOM/NUL bytes, and close truncated JSON braces/brackets locally in your browser.",
+    symptom:
+      "Parsers throw 'Unexpected end of JSON input' or 'Unexpected token }' on truncated API exports or hand-edited configs.",
+    howWeFixIt:
+      "RepairAnyFile strips UTF-8 BOM and NUL bytes, removes invalid trailing commas outside strings, and closes unclosed quotes, arrays, and objects.",
+  },
+  {
+    slug: "mp4-moov-atom-not-found",
+    formatSlug: "mp4",
+    headline: "Fix 'moov Atom Not Found' or Truncated MP4 Video",
+    metaTitle: "Fix MP4 moov Atom & Truncated mdat Locally — RepairAnyFile",
+    metaDescription:
+      "Inspect MP4 atoms, repair truncated mdat media sizes, and diagnose missing moov atoms locally in your browser.",
+    symptom:
+      "Video players fail with 'moov atom not found' or 'Invalid data found' on an interrupted phone or screen recording.",
+    howWeFixIt:
+      "RepairAnyFile walks `ftyp`, `moov`, and `mdat` atoms, recalculates truncated `mdat` sizes to match EOF, and verifies playable streams locally.",
   },
 ];

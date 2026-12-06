@@ -4,6 +4,7 @@ members = [
     "crates/repair-core",
     "crates/repair-image",
     "crates/repair-audio",
+    "crates/repair-video",
     "crates/repair-sheet",
     "crates/repair-wasm",
 ]
