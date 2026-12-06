@@ -1,0 +1,8 @@
+[package]
+name = "repair-sheet"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+repair-core = { path = "../repair-core" }

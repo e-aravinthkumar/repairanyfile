@@ -1,0 +1,179 @@
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// Detected file format based on magic bytes or container inspection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FileFormat {
+    Jpeg,
+    Png,
+    Webp,
+    Wav,
+    Mp3,
+    Xlsx,
+    Csv,
+    Zip,
+    Unknown,
+}
+
+/// Outcome of a repair attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RepairStatus {
+    Healthy,
+    Repaired,
+    PartiallyRepaired,
+    Unrecoverable,
+}
+
+/// Structured report returned to the UI after diagnosis/repair.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairReport {
+    pub detected_format: FileFormat,
+    pub status: RepairStatus,
+    pub original_size: usize,
+    pub repaired_size: usize,
+    pub issues_found: Vec<String>,
+    pub actions_taken: Vec<String>,
+    pub recovered_percentage: f32,
+}
+
+/// Output of a repair operation.
+#[derive(Debug, Clone)]
+pub struct RepairOutcome {
+    pub report: RepairReport,
+    pub data: Vec<u8>,
+}
+
+#[derive(Debug, Error)]
+pub enum RepairError {
+    #[error("unsupported or unrecognized file format")]
+    UnsupportedFormat,
+    #[error("file is empty")]
+    EmptyFile,
+    #[error("repair failed: {0}")]
+    Failed(String),
+}
+
+/// Detect format from leading magic bytes (with optional filename hint).
+pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return FileFormat::Jpeg;
+    }
+    if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+        return FileFormat::Png;
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return FileFormat::Webp;
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
+        return FileFormat::Wav;
+    }
+    if bytes.starts_with(b"ID3")
+        || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
+    {
+        return FileFormat::Mp3;
+    }
+    if bytes.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
+        if let Some(name) = filename_hint {
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".xlsx") {
+                return FileFormat::Xlsx;
+            }
+        }
+        return FileFormat::Zip;
+    }
+
+    if let Some(name) = filename_hint {
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+            return FileFormat::Jpeg;
+        }
+        if lower.ends_with(".png") {
+            return FileFormat::Png;
+        }
+        if lower.ends_with(".webp") {
+            return FileFormat::Webp;
+        }
+        if lower.ends_with(".wav") {
+            return FileFormat::Wav;
+        }
+        if lower.ends_with(".mp3") {
+            return FileFormat::Mp3;
+        }
+        if lower.ends_with(".xlsx") {
+            return FileFormat::Xlsx;
+        }
+        if lower.ends_with(".csv") || lower.ends_with(".tsv") {
+            return FileFormat::Csv;
+        }
+        if lower.ends_with(".zip") {
+            return FileFormat::Zip;
+        }
+    }
+
+    FileFormat::Unknown
+}
+
+/// Phase 1 entry point for inspecting and repairing a byte buffer.
+/// Format-specific repairers will plug in here during Phase 2.
+pub fn inspect_and_repair(
+    bytes: &[u8],
+    filename_hint: Option<&str>,
+) -> Result<RepairOutcome, RepairError> {
+    if bytes.is_empty() {
+        return Err(RepairError::EmptyFile);
+    }
+
+    let format = detect_format(bytes, filename_hint);
+    let report = RepairReport {
+        detected_format: format,
+        status: RepairStatus::Healthy,
+        original_size: bytes.len(),
+        repaired_size: bytes.len(),
+        issues_found: Vec::new(),
+        actions_taken: vec!["Completed initial magic-byte & header inspection".to_string()],
+        recovered_percentage: 100.0,
+    };
+
+    Ok(RepairOutcome {
+        report,
+        data: bytes.to_vec(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_jpeg_magic() {
+        let data = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        assert_eq!(detect_format(&data, None), FileFormat::Jpeg);
+    }
+
+    #[test]
+    fn detects_png_magic() {
+        let data = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00];
+        assert_eq!(detect_format(&data, None), FileFormat::Png);
+    }
+
+    #[test]
+    fn detects_wav_magic() {
+        let data = b"RIFF\x24\x00\x00\x00WAVEfmt ";
+        assert_eq!(detect_format(data, None), FileFormat::Wav);
+    }
+
+    #[test]
+    fn rejects_empty_file() {
+        let err = inspect_and_repair(&[], Some("broken.jpg")).unwrap_err();
+        assert!(matches!(err, RepairError::EmptyFile));
+    }
+
+    #[test]
+    fn falls_back_to_zip_extension_on_corrupted_magic() {
+        let data = [0x00, 0x00, 0x00, 0x00];
+        assert_eq!(detect_format(&data, Some("archive.zip")), FileFormat::Zip);
+    }
+}

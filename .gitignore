@@ -1,0 +1,18 @@
+# Rust
+/target/
+**/target/
+
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/.vercel/
+.env*
+!.env.example
+
+# Built WASM artifacts (regenerated via scripts/build-wasm.sh)
+apps/web/public/wasm/
+
+# OS / Editor
+.DS_Store
+*.log

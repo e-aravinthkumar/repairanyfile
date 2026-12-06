@@ -1,0 +1,299 @@
+use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus};
+
+/// Repair a WAV or MP3 audio byte buffer.
+pub fn repair_audio(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
+    match format {
+        FileFormat::Wav => repair_wav(bytes),
+        FileFormat::Mp3 => repair_mp3(bytes),
+        _ => RepairOutcome {
+            report: RepairReport {
+                detected_format: format,
+                status: RepairStatus::Unrecoverable,
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Not a supported audio format".to_string()],
+                actions_taken: Vec::new(),
+                recovered_percentage: 0.0,
+            },
+            data: bytes.to_vec(),
+        },
+    }
+}
+
+fn repair_wav(bytes: &[u8]) -> RepairOutcome {
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = bytes.to_vec();
+
+    if out.len() < 12 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Wav,
+                status: RepairStatus::Unrecoverable,
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["WAV file is too small (< 12 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                recovered_percentage: 0.0,
+            },
+            data: out,
+        };
+    }
+
+    if &out[0..4] != b"RIFF" {
+        out[0..4].copy_from_slice(b"RIFF");
+        issues.push("Corrupted RIFF signature in WAV header".to_string());
+        actions.push("Restored RIFF signature".to_string());
+    }
+    if &out[8..12] != b"WAVE" {
+        out[8..12].copy_from_slice(b"WAVE");
+        issues.push("Corrupted WAVE FourCC marker".to_string());
+        actions.push("Restored WAVE FourCC marker".to_string());
+    }
+
+    let expected_riff_size = (out.len() - 8) as u32;
+    let current_riff_size = u32::from_le_bytes([out[4], out[5], out[6], out[7]]);
+    if current_riff_size != expected_riff_size {
+        out[4..8].copy_from_slice(&expected_riff_size.to_le_bytes());
+        issues.push(format!(
+            "RIFF chunk size mismatch (header={}, actual={})",
+            current_riff_size, expected_riff_size
+        ));
+        actions.push("Recalculated RIFF chunk size".to_string());
+    }
+
+    // Walk subchunks starting at offset 12 to fix `data` subchunk size
+    let mut pos = 12usize;
+    let mut found_data = false;
+    while pos + 8 <= out.len() {
+        let chunk_id = [out[pos], out[pos + 1], out[pos + 2], out[pos + 3]];
+        let chunk_size =
+            u32::from_le_bytes([out[pos + 4], out[pos + 5], out[pos + 6], out[pos + 7]]) as usize;
+        let payload_start = pos + 8;
+
+        if &chunk_id == b"data" {
+            found_data = true;
+            let actual_data_len = out.len() - payload_start;
+            if chunk_size != actual_data_len {
+                out[pos + 4..pos + 8].copy_from_slice(&(actual_data_len as u32).to_le_bytes());
+                issues.push(format!(
+                    "Truncated or zeroed WAV `data` chunk size (header={}, actual={})",
+                    chunk_size, actual_data_len
+                ));
+                actions.push("Updated WAV `data` subchunk size to match audio payload".to_string());
+            }
+            break;
+        }
+
+        let padded = chunk_size.saturating_add(chunk_size & 1);
+        if payload_start.saturating_add(padded) > out.len() {
+            break;
+        }
+        pos = payload_start + padded;
+    }
+
+    if !found_data {
+        issues.push("Could not locate `data` audio chunk".to_string());
+    }
+
+    let status = if issues.is_empty() {
+        actions.push("Verified WAV RIFF header and `data` chunk".to_string());
+        RepairStatus::Healthy
+    } else if found_data {
+        RepairStatus::Repaired
+    } else {
+        RepairStatus::PartiallyRepaired
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Wav,
+            status,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            recovered_percentage: 100.0,
+        },
+        data: out,
+    }
+}
+
+/// Computes MPEG-1/2/2.5 Layer III frame size in bytes if the 4-byte header is valid.
+fn mpeg_frame_len(header: &[u8]) -> Option<usize> {
+    if header.len() < 4 || header[0] != 0xFF || (header[1] & 0xE0) != 0xE0 {
+        return None;
+    }
+    let version_bits = (header[1] >> 3) & 0x03;
+    let layer_bits = (header[1] >> 1) & 0x03;
+    let bitrate_idx = (header[2] >> 4) & 0x0F;
+    let sample_idx = (header[2] >> 2) & 0x03;
+    let padding = ((header[2] >> 1) & 0x01) as usize;
+
+    // Reserved version (1), reserved layer (0), invalid bitrate (0 or 15), reserved sample rate (3)
+    if version_bits == 1 || layer_bits != 1 || bitrate_idx == 0 || bitrate_idx == 15 || sample_idx == 3
+    {
+        return None;
+    }
+
+    const BITRATES_V1_L3: [u32; 16] = [
+        0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0,
+    ];
+    const BITRATES_V2_L3: [u32; 16] = [
+        0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0,
+    ];
+    const SAMPLES_V1: [u32; 4] = [44100, 48000, 32000, 0];
+    const SAMPLES_V2: [u32; 4] = [22050, 24000, 16000, 0];
+    const SAMPLES_V25: [u32; 4] = [11025, 12000, 8000, 0];
+
+    let (bitrate_kbps, sample_rate, coef) = match version_bits {
+        3 => (
+            BITRATES_V1_L3[bitrate_idx as usize],
+            SAMPLES_V1[sample_idx as usize],
+            144u32,
+        ),
+        2 => (
+            BITRATES_V2_L3[bitrate_idx as usize],
+            SAMPLES_V2[sample_idx as usize],
+            72u32,
+        ),
+        0 => (
+            BITRATES_V2_L3[bitrate_idx as usize],
+            SAMPLES_V25[sample_idx as usize],
+            72u32,
+        ),
+        _ => return None,
+    };
+
+    if bitrate_kbps == 0 || sample_rate == 0 {
+        return None;
+    }
+
+    let len = (coef * bitrate_kbps * 1000 / sample_rate) as usize + padding;
+    if len < 4 {
+        None
+    } else {
+        Some(len)
+    }
+}
+
+fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = Vec::with_capacity(bytes.len());
+
+    let mut pos = 0usize;
+    if bytes.len() >= 10 && &bytes[0..3] == b"ID3" {
+        // Syncsafe 28-bit ID3v2 tag size
+        let tag_size = (((bytes[6] & 0x7F) as usize) << 21)
+            | (((bytes[7] & 0x7F) as usize) << 14)
+            | (((bytes[8] & 0x7F) as usize) << 7)
+            | ((bytes[9] & 0x7F) as usize);
+        let end = 10 + tag_size;
+        if end <= bytes.len() {
+            out.extend_from_slice(&bytes[..end]);
+            pos = end;
+        } else {
+            issues.push("Corrupted ID3v2 header size".to_string());
+            actions.push("Stripped corrupted ID3v2 prefix".to_string());
+            pos = 10;
+        }
+    }
+
+    let mut valid_frames = 0usize;
+    let mut skipped_bytes = 0usize;
+
+    while pos + 4 <= bytes.len() {
+        if let Some(frame_len) = mpeg_frame_len(&bytes[pos..]) {
+            if pos + frame_len <= bytes.len() {
+                out.extend_from_slice(&bytes[pos..pos + frame_len]);
+                pos += frame_len;
+                valid_frames += 1;
+                continue;
+            } else {
+                issues.push("Truncated final MPEG audio frame".to_string());
+                actions.push("Dropped incomplete trailing MPEG frame".to_string());
+                break;
+            }
+        }
+        pos += 1;
+        skipped_bytes += 1;
+    }
+
+    if skipped_bytes > 0 {
+        issues.push(format!(
+            "Found {skipped_bytes} bytes of out-of-sync garbage between MPEG frames"
+        ));
+        actions.push(format!(
+            "Resynchronized {valid_frames} valid MPEG frames and stripped {skipped_bytes} corrupt bytes"
+        ));
+    }
+
+    let status = if valid_frames == 0 {
+        RepairStatus::Unrecoverable
+    } else if issues.is_empty() {
+        actions.push(format!("Verified {valid_frames} contiguous MPEG frames"));
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    let recovered = if bytes.is_empty() {
+        0.0
+    } else {
+        ((out.len() as f32) / (bytes.len() as f32) * 100.0).min(100.0)
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Mp3,
+            status,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            recovered_percentage: recovered,
+        },
+        data: out,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repairs_wav_zeroed_riff_and_data_size() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes()); // broken RIFF size
+        wav.extend_from_slice(b"WAVE");
+        wav.extend_from_slice(b"fmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&0u32.to_le_bytes()); // broken data size
+        wav.extend_from_slice(&[0x11, 0x22, 0x33, 0x44, 0x55, 0x66]);
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let fixed_riff = u32::from_le_bytes(outcome.data[4..8].try_into().unwrap());
+        assert_eq!(fixed_riff as usize, outcome.data.len() - 8);
+        let fixed_data = u32::from_le_bytes(outcome.data[40..44].try_into().unwrap());
+        assert_eq!(fixed_data, 6);
+    }
+
+    #[test]
+    fn resyncs_mp3_frames_past_garbage() {
+        // MPEG-1 Layer III 128kbps 44100Hz (0xFF 0xFB 0x90 0x00) -> frame len = 417 bytes
+        let mut mp3 = vec![0x00, 0x12, 0x34, 0x56]; // leading garbage
+        let mut frame = vec![0xFF, 0xFB, 0x90, 0x00];
+        frame.resize(417, 0xAA);
+        mp3.extend_from_slice(&frame);
+
+        let outcome = repair_audio(FileFormat::Mp3, &mp3);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.data.len(), 417);
+        assert!(outcome.data.starts_with(&[0xFF, 0xFB, 0x90, 0x00]));
+    }
+}

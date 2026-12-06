@@ -1,0 +1,8 @@
+[package]
+name = "repair-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+repair-core = { path = "../repair-core" }
