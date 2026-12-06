@@ -150,7 +150,9 @@ export function DonationModal({
       <div className="mt-4 space-y-2">
         {DONATION_RAILS.map((rail) => {
           const href =
-            rail.id === "razorpay" ? `${rail.url}/${selectedAmount}` : rail.url;
+            rail.id === "razorpay" && rail.url.includes("razorpay.me")
+              ? `${rail.url}/${selectedAmount}`
+              : rail.url;
           return (
             <a
               key={rail.id}
