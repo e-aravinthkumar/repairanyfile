@@ -60,9 +60,11 @@ export function PreviewPanel({
   const objectUrl = useMemo(() => URL.createObjectURL(blob), [blob]);
   const [csvRows, setCsvRows] = useState<string[][] | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [isSalvaging, setIsSalvaging] = useState(false);
   const [salvageError, setSalvageError] = useState<string | null>(null);
   const decodeFailed = failedUrl === objectUrl;
+  const isImageLoaded = loadedUrl === objectUrl;
 
   useEffect(() => {
     return () => {
@@ -85,11 +87,11 @@ export function PreviewPanel({
     };
   }, [blob, format]);
 
-  async function handleSaveCleanCopy() {
+  async function handleSaveCleanCopy(forcePng = false) {
     setSalvageError(null);
     setIsSalvaging(true);
     try {
-      const isJpeg = format === "jpeg";
+      const isJpeg = !forcePng && format === "jpeg";
       const targetMime = isJpeg ? "image/jpeg" : "image/png";
       const cleanBlob = await salvageImageViaCanvas(blob, targetMime);
       const url = URL.createObjectURL(cleanBlob);
@@ -115,24 +117,39 @@ export function PreviewPanel({
     format === "webp" ||
     format === "gif" ||
     format === "bmp" ||
+    format === "ico" ||
     format === "svg"
   ) {
+    const canSalvage = (afterProbe?.decodable || isImageLoaded) && !decodeFailed;
     return (
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Image Preview
           </p>
-          {afterProbe?.decodable && !decodeFailed && (
-            <button
-              type="button"
-              disabled={isSalvaging}
-              onClick={() => void handleSaveCleanCopy()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
-            </button>
+          {canSalvage && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSalvaging}
+                onClick={() => void handleSaveCleanCopy(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
+              </button>
+              {format !== "png" && (
+                <button
+                  type="button"
+                  disabled={isSalvaging}
+                  onClick={() => void handleSaveCleanCopy(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Salvage as PNG
+                </button>
+              )}
+            </div>
           )}
         </div>
         {salvageError && (
@@ -150,6 +167,7 @@ export function PreviewPanel({
           <img
             src={objectUrl}
             alt={`Preview of ${filename}`}
+            onLoad={() => setLoadedUrl(objectUrl)}
             onError={() => setFailedUrl(objectUrl)}
             className="mx-auto max-h-80 rounded-lg object-contain"
           />
