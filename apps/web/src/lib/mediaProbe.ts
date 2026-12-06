@@ -6,6 +6,7 @@ const IMAGE_FORMATS = new Set<FileFormat>([
   "webp",
   "gif",
   "bmp",
+  "ico",
 ]);
 
 const AUDIO_FORMATS = new Set<FileFormat>(["wav", "mp3"]);

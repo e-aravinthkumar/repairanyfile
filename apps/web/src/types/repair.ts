@@ -4,6 +4,8 @@ export type FileFormat =
   | "webp"
   | "gif"
   | "bmp"
+  | "tiff"
+  | "ico"
   | "wav"
   | "mp3"
   | "mp4"

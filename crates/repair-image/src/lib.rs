@@ -37,7 +37,7 @@ const STANDARD_JPEG_DHT: &[u8] = &[
     0xF7, 0xF8, 0xF9, 0xFA,
 ];
 
-/// Repair a JPEG, PNG, WebP, GIF, or BMP byte buffer.
+/// Repair a JPEG, PNG, WebP, GIF, BMP, TIFF, or ICO byte buffer.
 pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     match format {
         FileFormat::Jpeg => repair_jpeg(bytes),
@@ -45,6 +45,8 @@ pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         FileFormat::Webp => repair_webp(bytes),
         FileFormat::Gif => repair_gif(bytes),
         FileFormat::Bmp => repair_bmp(bytes),
+        FileFormat::Tiff => repair_tiff(bytes),
+        FileFormat::Ico => repair_ico(bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
@@ -55,7 +57,7 @@ pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                 repaired_size: bytes.len(),
                 issues_found: vec!["Not a supported image format".to_string()],
                 actions_taken: Vec::new(),
-                notes: vec!["Supported image formats: JPEG, PNG, WebP, GIF, BMP.".to_string()],
+                notes: vec!["Supported image formats: JPEG, PNG, WebP, GIF, BMP, TIFF, ICO.".to_string()],
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
@@ -841,6 +843,287 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+fn repair_tiff(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 14 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Tiff,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "TIFF file is too small to contain an 8-byte header and IFD.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["TIFF file is too small (< 14 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid TIFF requires an 8-byte header and at least one Image File Directory (IFD).".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = bytes.to_vec();
+
+    let little_endian = match &out[0..2] {
+        b"II" => true,
+        b"MM" => false,
+        _ => {
+            out[0..2].copy_from_slice(b"II");
+            issues.push("Corrupted TIFF byte-order mark".to_string());
+            actions.push("Restored little-endian TIFF byte-order mark (`II`)".to_string());
+            true
+        }
+    };
+
+    let read_u16 = |b: &[u8]| -> u16 {
+        if little_endian {
+            u16::from_le_bytes([b[0], b[1]])
+        } else {
+            u16::from_be_bytes([b[0], b[1]])
+        }
+    };
+    let read_u32 = |b: &[u8]| -> u32 {
+        if little_endian {
+            u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+        } else {
+            u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+        }
+    };
+    let write_u16 = |b: &mut [u8], v: u16| {
+        let enc = if little_endian { v.to_le_bytes() } else { v.to_be_bytes() };
+        b[0..2].copy_from_slice(&enc);
+    };
+    let write_u32 = |b: &mut [u8], v: u32| {
+        let enc = if little_endian { v.to_le_bytes() } else { v.to_be_bytes() };
+        b[0..4].copy_from_slice(&enc);
+    };
+
+    if read_u16(&out[2..4]) != 42 {
+        write_u16(&mut out[2..4], 42);
+        issues.push("Corrupted TIFF magic version (expected 42)".to_string());
+        actions.push("Restored TIFF magic number 42".to_string());
+    }
+
+    let ifd_offset = read_u32(&out[4..8]) as usize;
+    if ifd_offset < 8 || ifd_offset + 6 > out.len() {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Tiff,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "TIFF IFD0 offset points outside the file.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec![format!("Invalid TIFF IFD0 offset ({ifd_offset})")],
+                actions_taken: Vec::new(),
+                notes: vec!["Cannot locate the primary Image File Directory (IFD0).".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let declared_entries = read_u16(&out[ifd_offset..ifd_offset + 2]) as usize;
+    let max_entries = (out.len() - (ifd_offset + 2)).saturating_sub(4) / 12;
+    let entry_count = if declared_entries == 0 || declared_entries > max_entries {
+        if max_entries == 0 {
+            return RepairOutcome {
+                report: RepairReport {
+                    detected_format: FileFormat::Tiff,
+                    status: RepairStatus::Unrecoverable,
+                    verification_status: VerificationStatus::Unreadable,
+                    plain_summary: "TIFF IFD0 has no valid directory entries.".to_string(),
+                    original_size: bytes.len(),
+                    repaired_size: bytes.len(),
+                    issues_found: vec!["Truncated or empty TIFF IFD0".to_string()],
+                    actions_taken: Vec::new(),
+                    notes: Vec::new(),
+                    recovered_percentage: None,
+                },
+                data: bytes.to_vec(),
+            };
+        }
+        write_u16(&mut out[ifd_offset..ifd_offset + 2], max_entries as u16);
+        issues.push(format!(
+            "TIFF IFD0 entry count out of bounds (declared {declared_entries}, max {max_entries})"
+        ));
+        actions.push(format!("Clamped TIFF IFD0 entry count to {max_entries}"));
+        max_entries
+    } else {
+        declared_entries
+    };
+
+    let next_ifd_pos = ifd_offset + 2 + entry_count * 12;
+    if next_ifd_pos + 4 <= out.len() {
+        let next_ifd = read_u32(&out[next_ifd_pos..next_ifd_pos + 4]) as usize;
+        if next_ifd != 0 && (next_ifd < 8 || next_ifd + 6 > out.len()) {
+            write_u32(&mut out[next_ifd_pos..next_ifd_pos + 4], 0);
+            issues.push("TIFF next-IFD pointer pointed past EOF".to_string());
+            actions.push("Terminated IFD chain with 0x00000000".to_string());
+        }
+    }
+
+    let status = if issues.is_empty() {
+        actions.push("Verified TIFF header, magic 42, and IFD0 table".to_string());
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "TIFF header and IFD0 directory are valid; no structural changes were needed.".to_string()
+    } else {
+        "Repaired TIFF header or Image File Directory (IFD0) pointers.".to_string()
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Tiff,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes: Vec::new(),
+            recovered_percentage: None,
+        },
+        data: out,
+    }
+}
+
+fn repair_ico(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 22 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Ico,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "ICO file is too small to contain a valid icon directory.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["ICO file is too small (< 22 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid ICO requires a 6-byte ICONDIR header and at least one 16-byte entry.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = bytes.to_vec();
+
+    let reserved = u16::from_le_bytes([out[0], out[1]]);
+    let ico_type = u16::from_le_bytes([out[2], out[3]]);
+    if reserved != 0 || (ico_type != 1 && ico_type != 2) {
+        out[0..2].copy_from_slice(&0u16.to_le_bytes());
+        out[2..4].copy_from_slice(&1u16.to_le_bytes());
+        issues.push("Corrupted ICO ICONDIR header".to_string());
+        actions.push("Restored ICO ICONDIR header (reserved=0, type=1)".to_string());
+    }
+
+    let declared_count = u16::from_le_bytes([out[4], out[5]]) as usize;
+    let max_dir_entries = (out.len() - 6) / 16;
+    let mut count = declared_count.min(max_dir_entries);
+    if count != declared_count {
+        out[4..6].copy_from_slice(&(count as u16).to_le_bytes());
+        issues.push(format!(
+            "ICO entry count ({declared_count}) exceeded directory bytes"
+        ));
+        actions.push(format!("Clamped ICO entry count to {count}"));
+    }
+
+    let mut valid_entries = 0usize;
+    for idx in 0..count {
+        let entry_off = 6 + idx * 16;
+        let bytes_in_res = u32::from_le_bytes([
+            out[entry_off + 8],
+            out[entry_off + 9],
+            out[entry_off + 10],
+            out[entry_off + 11],
+        ]) as usize;
+        let img_offset = u32::from_le_bytes([
+            out[entry_off + 12],
+            out[entry_off + 13],
+            out[entry_off + 14],
+            out[entry_off + 15],
+        ]) as usize;
+
+        if img_offset >= out.len() {
+            continue;
+        }
+        valid_entries += 1;
+        let available = out.len() - img_offset;
+        if bytes_in_res == 0 || bytes_in_res > available {
+            out[entry_off + 8..entry_off + 12]
+                .copy_from_slice(&(available as u32).to_le_bytes());
+            issues.push(format!(
+                "ICO entry #{idx} size ({bytes_in_res} B) out of bounds (available {available} B)"
+            ));
+            actions.push(format!(
+                "Clamped ICO entry #{idx} resource size to {available} bytes"
+            ));
+        }
+    }
+
+    if count == 0 || valid_entries == 0 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Ico,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid icon image entries were found in the ICO directory.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["ICO contains 0 valid directory entries".to_string()],
+                actions_taken: Vec::new(),
+                notes: Vec::new(),
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    count = count.min(valid_entries);
+    if u16::from_le_bytes([out[4], out[5]]) as usize != count {
+        out[4..6].copy_from_slice(&(count as u16).to_le_bytes());
+    }
+
+    let status = if issues.is_empty() {
+        actions.push("Verified ICO ICONDIR header and entry offsets".to_string());
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "ICO header and directory entries are already valid; no structural changes were needed.".to_string()
+    } else {
+        "Repaired ICO header or icon directory entry sizes.".to_string()
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Ico,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes: Vec::new(),
+            recovered_percentage: None,
+        },
+        data: out,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1087,5 +1370,49 @@ mod tests {
 
         let outcome = repair_image(FileFormat::Png, &png);
         assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn repairs_tiff_magic_and_out_of_bounds_next_ifd() {
+        let mut tiff = Vec::new();
+        // Little-endian "II", corrupted magic 99 (expected 42), IFD0 at offset 8
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&99u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes());
+        // IFD0: 1 entry (12 bytes) + next_ifd pointing past EOF (9999)
+        tiff.extend_from_slice(&1u16.to_le_bytes());
+        tiff.extend_from_slice(&[0u8; 12]);
+        tiff.extend_from_slice(&9999u32.to_le_bytes());
+
+        let outcome = repair_image(FileFormat::Tiff, &tiff);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(u16::from_le_bytes([outcome.data[2], outcome.data[3]]), 42);
+        assert_eq!(
+            u32::from_le_bytes(outcome.data[22..26].try_into().unwrap()),
+            0
+        );
+    }
+
+    #[test]
+    fn repairs_ico_header_and_entry_size() {
+        let mut ico = Vec::new();
+        // Corrupted reserved=9, type=1, count=1
+        ico.extend_from_slice(&9u16.to_le_bytes());
+        ico.extend_from_slice(&1u16.to_le_bytes());
+        ico.extend_from_slice(&1u16.to_le_bytes());
+        // 16-byte entry: 16x16, claims 500 bytes at offset 22 (only 8 available)
+        ico.extend_from_slice(&[16, 16, 0, 0, 1, 0, 32, 0]);
+        ico.extend_from_slice(&500u32.to_le_bytes());
+        ico.extend_from_slice(&22u32.to_le_bytes());
+        // 8 bytes of image data
+        ico.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+
+        let outcome = repair_image(FileFormat::Ico, &ico);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(u16::from_le_bytes([outcome.data[0], outcome.data[1]]), 0);
+        assert_eq!(
+            u32::from_le_bytes(outcome.data[14..18].try_into().unwrap()),
+            8
+        );
     }
 }

@@ -10,6 +10,8 @@ pub enum FileFormat {
     Webp,
     Gif,
     Bmp,
+    Tiff,
+    Ico,
     Wav,
     Mp3,
     Mp4,
@@ -99,6 +101,12 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(b"BM") && bytes.len() >= 14 {
         return FileFormat::Bmp;
     }
+    if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
+        return FileFormat::Tiff;
+    }
+    if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00]) && bytes.len() >= 22 {
+        return FileFormat::Ico;
+    }
     if bytes.starts_with(b"%PDF-") {
         return FileFormat::Pdf;
     }
@@ -149,6 +157,12 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         if lower.ends_with(".bmp") {
             return FileFormat::Bmp;
+        }
+        if lower.ends_with(".tif") || lower.ends_with(".tiff") {
+            return FileFormat::Tiff;
+        }
+        if lower.ends_with(".ico") {
+            return FileFormat::Ico;
         }
         if lower.ends_with(".wav") {
             return FileFormat::Wav;

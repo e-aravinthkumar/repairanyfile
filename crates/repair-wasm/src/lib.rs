@@ -82,7 +82,9 @@ pub fn repair_file(
         | FileFormat::Png
         | FileFormat::Webp
         | FileFormat::Gif
-        | FileFormat::Bmp => repair_image::repair_image(format, bytes),
+        | FileFormat::Bmp
+        | FileFormat::Tiff
+        | FileFormat::Ico => repair_image::repair_image(format, bytes),
         FileFormat::Wav | FileFormat::Mp3 => repair_audio::repair_audio(format, bytes),
         FileFormat::Mp4 | FileFormat::Mov => repair_video::repair_video(format, bytes),
         FileFormat::Xlsx
