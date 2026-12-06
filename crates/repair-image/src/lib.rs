@@ -134,7 +134,33 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
             has_dqt = true;
         }
         if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
-            has_sof = true;
+            if seg_len >= 7 {
+                let height = u16::from_be_bytes([bytes[pos + 5], bytes[pos + 6]]);
+                let width = u16::from_be_bytes([bytes[pos + 7], bytes[pos + 8]]);
+                if width > 0 && height > 0 {
+                    has_sof = true;
+                } else {
+                    issues.push(format!("Invalid JPEG SOF dimensions ({width}x{height})"));
+                }
+            } else {
+                issues.push("Truncated JPEG SOF header".to_string());
+            }
+        }
+
+        // Strip malformed EXIF APP1 segments whose TIFF header is corrupted
+        if marker == 0xE1 && seg_len >= 12 {
+            let payload = &bytes[pos + 4..pos + 2 + seg_len];
+            if payload.starts_with(b"Exif\0\0") {
+                let tiff = &payload[6..];
+                let valid_tiff = tiff.len() >= 4
+                    && (&tiff[..4] == b"II*\0" || &tiff[..4] == b"MM\0*");
+                if !valid_tiff {
+                    issues.push("Corrupted EXIF TIFF header in APP1 segment".to_string());
+                    actions.push("Stripped corrupted EXIF APP1 metadata segment".to_string());
+                    pos += 2 + seg_len;
+                    continue;
+                }
+            }
         }
 
         if marker == 0xDA {
@@ -191,6 +217,11 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                     stuffed_ff += 1;
                     i += 1;
                     continue;
+                }
+                if bytes[i] == 0xFF && i + 1 == bytes.len() {
+                    issues.push("Dangling 0xFF byte at truncated JPEG scan EOF".to_string());
+                    actions.push("Trimmed dangling 0xFF byte before EOI".to_string());
+                    break;
                 }
                 out.push(bytes[i]);
                 i += 1;
@@ -931,5 +962,43 @@ mod tests {
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(outcome.data.starts_with(&PNG_SIG));
         assert_eq!(&outcome.data[12..16], b"IHDR");
+    }
+
+    #[test]
+    fn strips_corrupted_exif_app1_and_trims_dangling_ff() {
+        let mut jpg = Vec::new();
+        jpg.extend_from_slice(&[0xFF, 0xD8]);
+        // APP1 with "Exif\0\0" followed by corrupted TIFF header ("XXXX")
+        jpg.extend_from_slice(&[0xFF, 0xE1, 0x00, 0x0C]);
+        jpg.extend_from_slice(b"Exif\0\0XXXX");
+        // Minimal DQT
+        jpg.extend_from_slice(&[0xFF, 0xDB, 0x00, 0x04, 0x00, 0x01]);
+        // Minimal SOF0 (8x8)
+        jpg.extend_from_slice(&[
+            0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x08, 0x00, 0x08, 0x01, 0x01, 0x11, 0x00,
+        ]);
+        // Minimal SOS + scan bytes ending with a dangling 0xFF at EOF
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00]);
+        jpg.extend_from_slice(&[0x12, 0x34, 0xFF]);
+
+        let outcome = repair_image(FileFormat::Jpeg, &jpg);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(!outcome.data.windows(4).any(|w| w == b"Exif"));
+        assert!(outcome.data.ends_with(&[0x12, 0x34, 0xFF, 0xD9]));
+    }
+
+    #[test]
+    fn marks_zero_dimension_jpeg_sof_unrecoverable() {
+        let mut jpg = Vec::new();
+        jpg.extend_from_slice(&[0xFF, 0xD8]);
+        jpg.extend_from_slice(&[0xFF, 0xDB, 0x00, 0x04, 0x00, 0x01]);
+        // SOF0 with 0x0 dimensions
+        jpg.extend_from_slice(&[
+            0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x11, 0x00,
+        ]);
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x12, 0xFF, 0xD9]);
+
+        let outcome = repair_image(FileFormat::Jpeg, &jpg);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
     }
 }
