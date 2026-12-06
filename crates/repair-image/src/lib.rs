@@ -327,8 +327,9 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
     };
 
     let mut has_ihdr = false;
+    let mut valid_ihdr_dims = false;
     let mut has_idat = false;
-    let mut bad_zlib_header = false;
+    let mut fixed_zlib_header = false;
     let mut has_iend = false;
     let mut crc_fixed = 0usize;
 
@@ -340,19 +341,6 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         if !chunk_type.iter().all(|b| b.is_ascii_alphabetic()) {
             issues.push("Encountered non-ASCII PNG chunk type near offset".to_string());
             break;
-        }
-        if chunk_type == b"IHDR" {
-            has_ihdr = true;
-        }
-        if chunk_type == b"IDAT" {
-            if !has_idat && bytes.len() >= pos + 10 {
-                let cmf = bytes[pos + 8];
-                let flg = bytes[pos + 9];
-                if (cmf & 0x0F) != 8 || (((cmf as u16) * 256 + (flg as u16)) % 31) != 0 {
-                    bad_zlib_header = true;
-                }
-            }
-            has_idat = true;
         }
 
         let data_start = pos + 8;
@@ -373,7 +361,52 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             available
         };
 
-        let chunk_data = &bytes[data_start..data_start + actual_len];
+        let mut chunk_buf: Option<Vec<u8>> = None;
+        let raw_chunk_data = &bytes[data_start..data_start + actual_len];
+
+        if chunk_type == b"IHDR" {
+            has_ihdr = true;
+            if actual_len >= 8 {
+                let width = u32::from_be_bytes([
+                    raw_chunk_data[0],
+                    raw_chunk_data[1],
+                    raw_chunk_data[2],
+                    raw_chunk_data[3],
+                ]);
+                let height = u32::from_be_bytes([
+                    raw_chunk_data[4],
+                    raw_chunk_data[5],
+                    raw_chunk_data[6],
+                    raw_chunk_data[7],
+                ]);
+                if width > 0 && height > 0 {
+                    valid_ihdr_dims = true;
+                } else {
+                    issues.push(format!("Invalid PNG IHDR dimensions ({width}x{height})"));
+                }
+            } else {
+                issues.push("Truncated PNG IHDR chunk".to_string());
+            }
+        }
+
+        if chunk_type == b"IDAT" {
+            if !has_idat && actual_len >= 2 {
+                let cmf = raw_chunk_data[0];
+                let flg = raw_chunk_data[1];
+                if (cmf & 0x0F) != 8 || (((cmf as u16) * 256 + (flg as u16)) % 31) != 0 {
+                    let mut patched = raw_chunk_data.to_vec();
+                    patched[0] = 0x78;
+                    patched[1] = 0x9C;
+                    chunk_buf = Some(patched);
+                    fixed_zlib_header = true;
+                    issues.push("Corrupted zlib CMF/FLG header in first IDAT chunk".to_string());
+                    actions.push("Restored standard zlib header (0x78 0x9C) in first IDAT chunk".to_string());
+                }
+            }
+            has_idat = true;
+        }
+
+        let chunk_data = chunk_buf.as_deref().unwrap_or(raw_chunk_data);
         let mut hasher = crc32fast::Hasher::new();
         hasher.update(chunk_type);
         hasher.update(chunk_data);
@@ -403,6 +436,11 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
 
         if chunk_type == b"IEND" {
             has_iend = true;
+            let trailing = bytes.len().saturating_sub(pos);
+            if trailing > 0 {
+                issues.push(format!("Found {trailing} trailing byte(s) after PNG IEND chunk"));
+                actions.push(format!("Trimmed {trailing} trailing byte(s) after PNG IEND"));
+            }
             break;
         }
     }
@@ -422,15 +460,17 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
     if !has_ihdr {
         issues.push("Missing PNG IHDR header chunk".to_string());
         notes.push("Cannot reconstruct image width, height, or color type without IHDR.".to_string());
+    } else if !valid_ihdr_dims {
+        notes.push("PNG IHDR reports 0x0 or truncated dimensions; image cannot be decoded.".to_string());
     }
     if !has_idat {
         issues.push("Missing PNG IDAT pixel data chunk".to_string());
         notes.push("No compressed pixel data (IDAT) chunks were found in the file.".to_string());
-    } else if bad_zlib_header {
-        notes.push("The first IDAT chunk has an invalid zlib header; pixel decompression may fail in image viewers.".to_string());
+    } else if fixed_zlib_header {
+        notes.push("Patched the IDAT zlib header; if decoding still fails, the compressed DEFLATE stream itself is corrupted.".to_string());
     }
 
-    let status = if !has_ihdr || !has_idat {
+    let status = if !has_ihdr || !valid_ihdr_dims || !has_idat {
         RepairStatus::Unrecoverable
     } else if issues.is_empty() {
         actions.push("Verified PNG signature, IHDR, IDAT, chunk CRCs, and IEND".to_string());
@@ -877,10 +917,10 @@ mod tests {
     fn repairs_png_bad_crc_and_missing_iend() {
         let mut png = Vec::new();
         png.extend_from_slice(&PNG_SIG);
-        // IHDR chunk (13 bytes) with intentionally zeroed CRC
+        // IHDR chunk (13 bytes, 1x1) with intentionally zeroed CRC
         png.extend_from_slice(&13u32.to_be_bytes());
         png.extend_from_slice(b"IHDR");
-        png.extend_from_slice(&[0u8; 13]);
+        png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0, 0, 0, 0]);
         // Minimal IDAT chunk
         png.extend_from_slice(&4u32.to_be_bytes());
@@ -951,7 +991,7 @@ mod tests {
         png.extend_from_slice(&PNG_SIG[4..]);
         png.extend_from_slice(&13u32.to_be_bytes());
         png.extend_from_slice(b"IHDR");
-        png.extend_from_slice(&[0u8; 13]);
+        png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0, 0, 0, 0]);
         png.extend_from_slice(&4u32.to_be_bytes());
         png.extend_from_slice(b"IDAT");
@@ -999,6 +1039,53 @@ mod tests {
         jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x12, 0xFF, 0xD9]);
 
         let outcome = repair_image(FileFormat::Jpeg, &jpg);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn repairs_png_zlib_header_and_trailing_garbage() {
+        let mut png = Vec::new();
+        png.extend_from_slice(&PNG_SIG);
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        // IDAT with corrupted zlib header (0x00, 0x00 instead of 0x78, 0x9C)
+        png.extend_from_slice(&4u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&[0x00, 0x00, 0x03, 0x00]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        png.extend_from_slice(&PNG_IEND);
+        // Trailing garbage after IEND
+        png.extend_from_slice(b"GARBAGE_BYTES");
+
+        let outcome = repair_image(FileFormat::Png, &png);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.ends_with(&PNG_IEND));
+        // First IDAT payload starts at: 8 (sig) + 25 (IHDR) + 8 (IDAT len+type) = 41
+        assert_eq!(&outcome.data[41..43], &[0x78, 0x9C]);
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|i| i.contains("trailing byte")));
+    }
+
+    #[test]
+    fn marks_zero_dimension_png_ihdr_unrecoverable() {
+        let mut png = Vec::new();
+        png.extend_from_slice(&PNG_SIG);
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&[0u8; 13]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        png.extend_from_slice(&4u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        png.extend_from_slice(&PNG_IEND);
+
+        let outcome = repair_image(FileFormat::Png, &png);
         assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
     }
 }
