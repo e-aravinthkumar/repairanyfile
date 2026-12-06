@@ -163,7 +163,12 @@ export function DonationModal({
                     {rail.description}
                   </p>
                 </div>
-                <RazorpayPaymentButton onDonate={markSupporter} />
+                <RazorpayPaymentButton
+                  onDonate={() => {
+                    markSupporter();
+                    dialogRef.current?.close();
+                  }}
+                />
               </div>
             );
           }
