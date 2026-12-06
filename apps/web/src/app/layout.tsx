@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   description:
     "Repair corrupted images (JPEG, PNG, WebP, GIF, BMP, SVG), audio (WAV, MP3), and documents (PDF, XLSX, DOCX, PPTX, CSV, JSON, XML, ZIP) 100% locally in your browser.",
   metadataBase: new URL("https://repairanyfile.com"),
+  alternates: {
+    canonical: "/",
+  },
   robots: {
     index: false,
     follow: false,
@@ -32,12 +35,21 @@ export const metadata: Metadata = {
     url: "/",
     siteName: "RepairAnyFile",
     type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "RepairAnyFile — Free Client-Side File Repair",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "RepairAnyFile — Free Client-Side File Repair",
     description:
       "100% client-side file recovery powered by Rust & WebAssembly. Zero bytes uploaded.",
+    images: ["/og-image.png"],
   },
 };
 

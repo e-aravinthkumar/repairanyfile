@@ -310,6 +310,100 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     ],
   },
   {
+    slug: "tiff",
+    name: "TIFF",
+    category: "image",
+    extensions: [".tif", ".tiff"],
+    headline: "Repair Corrupted TIFF Images & IFD Headers Free",
+    metaTitle: "Repair Corrupted TIFF Images Locally — RepairAnyFile",
+    metaDescription:
+      "Fix corrupted TIFF byte-order marks, magic version 42, and out-of-bounds IFD0 directory pointers 100% locally in your browser.",
+    summary:
+      "Restores TIFF `II`/`MM` byte-order headers and magic 42, clamps out-of-bounds IFD0 entry counts, and terminates broken next-IFD pointers.",
+    symptoms: [
+      "TIFF image fails to open with \"Invalid TIFF directory\" or \"Bad magic number\"",
+      "Corrupted IFD0 entry count or next-IFD offset after partial transfer",
+      "Damaged II/MM byte-order mark in scanned documents or photos",
+    ],
+    repairs: [
+      "Restores corrupted `II` / `MM` byte-order mark and TIFF magic 42",
+      "Validates IFD0 offset and clamps out-of-bounds IFD0 entry counts",
+      "Terminates out-of-bounds next-IFD pointers with 0x00000000",
+    ],
+    cannotFix: [
+      "Files smaller than 14 bytes or missing a valid IFD0 offset",
+      "Encrypted or overwritten raw strip/tile pixel data",
+    ],
+    steps: [
+      {
+        title: "Verify Byte Order & Magic",
+        detail: "Checks `II`/`MM` endianness and TIFF magic version 42.",
+      },
+      {
+        title: "Clamp IFD0 Pointers",
+        detail: "Clamps out-of-bounds IFD0 entry counts and fixes broken next-IFD links.",
+      },
+      {
+        title: "Download Locally",
+        detail: "Exports the repaired TIFF immediately with zero server uploads.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Does RepairAnyFile support both little-endian and big-endian TIFF?",
+        answer:
+          "Yes, both Intel (`II`) and Motorola (`MM`) TIFF byte orders are inspected and repaired.",
+      },
+    ],
+  },
+  {
+    slug: "ico",
+    name: "ICO",
+    category: "image",
+    extensions: [".ico"],
+    headline: "Repair Corrupted Windows ICO Icon Files Free",
+    metaTitle: "Repair Corrupted ICO Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix corrupted ICO ICONDIR headers and out-of-bounds icon resource sizes locally in your browser via WebAssembly.",
+    summary:
+      "Restores ICO `ICONDIR` headers, clamps invalid entry counts, and repairs out-of-bounds image resource sizes.",
+    symptoms: [
+      "Windows or browser refuses to load a `.ico` favicon",
+      "Truncated icon file with mismatched `bytes_in_res` directory size",
+      "Corrupted ICONDIR reserved/type bytes",
+    ],
+    repairs: [
+      "Restores ICONDIR header (`reserved=0`, `type=1`)",
+      "Clamps directory entry counts to available directory bytes",
+      "Clamps oversized or zero `bytes_in_res` lengths to available image data",
+    ],
+    cannotFix: [
+      "Files smaller than 22 bytes with no ICONDIRENTRY",
+      "ICO files where all entry offsets point past EOF",
+    ],
+    steps: [
+      {
+        title: "Validate ICONDIR",
+        detail: "Checks and restores the 6-byte ICONDIR header and entry count.",
+      },
+      {
+        title: "Fix Entry Sizes",
+        detail: "Clamps each 16-byte ICONDIRENTRY resource size to available bytes.",
+      },
+      {
+        title: "Preview & Export",
+        detail: "Previews the icon in-browser and lets you download or save as PNG.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can I convert a repaired ICO to PNG?",
+        answer:
+          "Yes, once previewed in the browser you can click 'Salvage as PNG' to export a clean PNG.",
+      },
+    ],
+  },
+  {
     slug: "wav",
     name: "WAV",
     category: "audio",

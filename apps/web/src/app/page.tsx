@@ -29,7 +29,7 @@ const CATEGORY_CARDS: {
     title: "Images",
     description:
       "JPEG markers & scan stuffing, PNG CRCs & IDAT checks, WebP RIFF, GIF trailers, BMP headers, and SVG tags.",
-    slugs: ["jpeg", "png", "webp", "gif", "bmp", "svg"],
+    slugs: ["jpeg", "png", "webp", "gif", "bmp", "tiff", "ico", "svg"],
     icon: FileImage,
   },
   {
