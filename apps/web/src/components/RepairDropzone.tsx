@@ -385,13 +385,25 @@ export function RepairDropzone({
                 <div
                   key={item.id}
                   role="alert"
-                  className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
                 >
-                  <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold">{item.file.name}</p>
-                    <p className="mt-0.5 text-xs">{item.error}</p>
+                  <div className="flex items-start gap-3">
+                    <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">{item.file.name}</p>
+                      <p className="mt-0.5 text-xs">{item.error}</p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQueue((prev) => prev.filter((q) => q.id !== item.id))
+                    }
+                    aria-label={`Remove ${item.file.name} from session`}
+                    className="rounded-xl border border-rose-200 p-2 text-rose-500 hover:bg-rose-100 hover:text-rose-700 dark:border-rose-800 dark:hover:bg-rose-900/60 dark:hover:text-rose-200"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
               );
             }
@@ -470,8 +482,8 @@ export function RepairDropzone({
                     </div>
                   </div>
 
-                  {report.status !== "unrecoverable" && (
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
+                    {report.status !== "unrecoverable" && (
                       <button
                         type="button"
                         onClick={() => onDownloadItem(item)}
@@ -482,18 +494,18 @@ export function RepairDropzone({
                           ? `Download Checked (${formatBytes(report.repairedSize)})`
                           : `Download Repaired (${formatBytes(report.repairedSize)})`}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQueue((prev) => prev.filter((q) => q.id !== item.id))
-                        }
-                        aria-label={`Remove ${item.file.name} from session`}
-                        className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQueue((prev) => prev.filter((q) => q.id !== item.id))
+                      }
+                      aria-label={`Remove ${item.file.name} from session`}
+                      className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* 2. What We Fixed / Why Not Repaired */}
@@ -551,12 +563,14 @@ export function RepairDropzone({
                   </details>
                 )}
 
-                <PreviewPanel
-                  format={report.detectedFormat}
-                  blob={result.repairedBlob}
-                  filename={item.file.name}
-                  afterProbe={result.afterProbe}
-                />
+                {report.status !== "unrecoverable" && (
+                  <PreviewPanel
+                    format={report.detectedFormat}
+                    blob={result.repairedBlob}
+                    filename={item.file.name}
+                    afterProbe={result.afterProbe}
+                  />
+                )}
 
                 {showSupportBanner && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
