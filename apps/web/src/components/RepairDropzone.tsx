@@ -243,7 +243,7 @@ export function RepairDropzone({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        className={`relative rounded-2xl border-2 border-dashed p-7 sm:p-10 text-center transition-all ${
+        className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-all ${
           isDragging
             ? "border-emerald-500 bg-emerald-50/80 ring-4 ring-emerald-500/20 dark:bg-emerald-950/30"
             : "border-slate-300 dark:border-slate-700 bg-white shadow-xs dark:bg-slate-900"
@@ -259,31 +259,31 @@ export function RepairDropzone({
           className="sr-only"
         />
 
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+        <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
           {isAnyProcessing ? (
-            <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin" aria-hidden="true" />
           ) : (
-            <UploadCloud className="h-7 w-7" aria-hidden="true" />
+            <UploadCloud className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
           )}
         </div>
 
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+        <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
           {isAnyProcessing
             ? "Repairing files locally..."
             : targetFormatName
-              ? `Drop corrupted ${targetFormatName} files to repair`
-              : "Drop corrupted files to repair"}
+              ? `Select or drop ${targetFormatName} files`
+              : "Select or drop corrupted files"}
         </h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
           {targetFormatName && accept
-            ? `Accepts ${accept} files (or drop any supported format). Runs 100% in your browser via WebAssembly.`
-            : "Supports JPEG, PNG, WebP, GIF, BMP, SVG, WAV, MP3, XLSX, DOCX, PPTX, PDF, CSV, JSON, XML, and ZIP. Runs 100% in your browser via WebAssembly."}
+            ? `Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`
+            : "JPEG, PNG, WebP, GIF, BMP, SVG, WAV, MP3, MP4, MOV, XLSX, DOCX, PPTX, PDF, CSV, JSON, XML & ZIP."}
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
           <label
             htmlFor={inputId}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
+            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 active:bg-emerald-800 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
             {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
@@ -291,7 +291,7 @@ export function RepairDropzone({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>
+          <span className="w-full sm:w-auto">
             {targetFormatName && defaultSample
               ? `No ${targetFormatName} file handy? Try a broken sample:`
               : "No file handy? Try a broken sample:"}
@@ -304,7 +304,7 @@ export function RepairDropzone({
               key={kind}
               type="button"
               onClick={() => enqueueFiles([createSampleCorruptedFile(kind)])}
-              className={`rounded-lg border px-2.5 py-1 font-medium transition-colors ${
+              className={`min-h-[34px] rounded-lg border px-3 py-1 font-medium transition-colors ${
                 defaultSample === kind
                   ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
