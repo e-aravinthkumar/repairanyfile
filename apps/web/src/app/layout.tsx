@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
+
+const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
@@ -23,10 +26,6 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://repairanyfile.com"),
   alternates: {
     canonical: "/",
-  },
-  robots: {
-    index: false,
-    follow: false,
   },
   openGraph: {
     title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
@@ -81,6 +80,14 @@ export default function RootLayout({
           }}
         />
         {children}
+        {CF_ANALYTICS_TOKEN && (
+          <Script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: CF_ANALYTICS_TOKEN })}
+            strategy="afterInteractive"
+          />
+        )}
       </body>
     </html>
   );
