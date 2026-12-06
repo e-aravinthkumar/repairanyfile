@@ -283,6 +283,7 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
 
     let mut has_ihdr = false;
     let mut has_idat = false;
+    let mut bad_zlib_header = false;
     let mut has_iend = false;
     let mut crc_fixed = 0usize;
 
@@ -299,6 +300,13 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             has_ihdr = true;
         }
         if chunk_type == b"IDAT" {
+            if !has_idat && bytes.len() >= pos + 10 {
+                let cmf = bytes[pos + 8];
+                let flg = bytes[pos + 9];
+                if (cmf & 0x0F) != 8 || (((cmf as u16) * 256 + (flg as u16)) % 31) != 0 {
+                    bad_zlib_header = true;
+                }
+            }
             has_idat = true;
         }
 
@@ -373,6 +381,8 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
     if !has_idat {
         issues.push("Missing PNG IDAT pixel data chunk".to_string());
         notes.push("No compressed pixel data (IDAT) chunks were found in the file.".to_string());
+    } else if bad_zlib_header {
+        notes.push("The first IDAT chunk has an invalid zlib header; pixel decompression may fail in image viewers.".to_string());
     }
 
     let status = if !has_ihdr || !has_idat {

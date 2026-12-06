@@ -46,6 +46,24 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         };
     }
 
+    if out.starts_with(b"RF64") {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Wav,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "RF64 (>4 GB) WAV files exceed browser WebAssembly limits.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Unsupported RF64 (>4 GB) WAV container".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["Standard RIFF WAV supports up to 4 GB; RF64 64-bit containers cannot be processed in browser memory.".to_string()],
+                recovered_percentage: None,
+            },
+            data: out,
+        };
+    }
+
     if &out[0..4] != b"RIFF" {
         out[0..4].copy_from_slice(b"RIFF");
         issues.push("Corrupted RIFF signature in WAV header".to_string());
@@ -68,18 +86,38 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         actions.push("Recalculated RIFF chunk size".to_string());
     }
 
-    // Walk subchunks starting at offset 12 to fix `data` subchunk size
+    // Walk subchunks starting at offset 12 to read `block_align` and fix `data` subchunk size
     let mut pos = 12usize;
     let mut found_data = false;
+    let mut block_align = 0usize;
     while pos + 8 <= out.len() {
         let chunk_id = [out[pos], out[pos + 1], out[pos + 2], out[pos + 3]];
         let chunk_size =
             u32::from_le_bytes([out[pos + 4], out[pos + 5], out[pos + 6], out[pos + 7]]) as usize;
         let payload_start = pos + 8;
 
+        if &chunk_id == b"fmt " && payload_start + 14 <= out.len() && chunk_size >= 14 {
+            block_align =
+                u16::from_le_bytes([out[payload_start + 12], out[payload_start + 13]]) as usize;
+        }
+
         if &chunk_id == b"data" {
             found_data = true;
-            let actual_data_len = out.len() - payload_start;
+            let mut actual_data_len = out.len() - payload_start;
+            if block_align > 1 && actual_data_len % block_align != 0 {
+                let aligned = actual_data_len - (actual_data_len % block_align);
+                let dropped = actual_data_len - aligned;
+                out.truncate(payload_start + aligned);
+                actual_data_len = aligned;
+                issues.push(format!(
+                    "WAV `data` payload had {dropped} trailing unaligned byte(s)"
+                ));
+                actions.push(format!(
+                    "Trimmed {dropped} trailing byte(s) to match {block_align}-byte sample frame alignment"
+                ));
+                let updated_riff = (out.len() - 8) as u32;
+                out[4..8].copy_from_slice(&updated_riff.to_le_bytes());
+            }
             if chunk_size != actual_data_len {
                 out[pos + 4..pos + 8].copy_from_slice(&(actual_data_len as u32).to_le_bytes());
                 issues.push(format!(
@@ -232,14 +270,41 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
 
     let mut valid_frames = 0usize;
     let mut skipped_bytes = 0usize;
+    let mut needs_consecutive_verify = true;
 
     while pos + 4 <= bytes.len() {
         if let Some(frame_len) = mpeg_frame_len(&bytes[pos..]) {
             if pos + frame_len <= bytes.len() {
-                out.extend_from_slice(&bytes[pos..pos + frame_len]);
-                pos += frame_len;
-                valid_frames += 1;
-                continue;
+                // When resyncing from garbage/start, require a valid next frame header
+                // if there are enough bytes remaining, preventing false-sync on 0xFF 0xE0.. noise.
+                let next_pos = pos + frame_len;
+                let confirmed = if !needs_consecutive_verify || next_pos + 4 > bytes.len() {
+                    true
+                } else {
+                    mpeg_frame_len(&bytes[next_pos..]).is_some()
+                };
+
+                if confirmed {
+                    let frame_slice = &bytes[pos..next_pos];
+                    // Strip zeroed Xing/Info VBR header frame if another audio frame follows
+                    let is_empty_xing = valid_frames == 0
+                        && next_pos + 4 <= bytes.len()
+                        && (frame_slice.windows(4).any(|w| w == b"Xing" || w == b"Info"))
+                        && frame_slice
+                            .windows(8)
+                            .any(|w| (w.starts_with(b"Xing") || w.starts_with(b"Info")) && w[4..8] == [0, 0, 0, 0]);
+
+                    if is_empty_xing {
+                        issues.push("Corrupted empty Xing/Info VBR header frame".to_string());
+                        actions.push("Stripped empty Xing/Info VBR header frame".to_string());
+                    } else {
+                        out.extend_from_slice(frame_slice);
+                        valid_frames += 1;
+                    }
+                    pos = next_pos;
+                    needs_consecutive_verify = false;
+                    continue;
+                }
             } else {
                 issues.push("Truncated final MPEG audio frame".to_string());
                 actions.push("Dropped incomplete trailing MPEG frame".to_string());
@@ -248,6 +313,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
         }
         pos += 1;
         skipped_bytes += 1;
+        needs_consecutive_verify = true;
     }
 
     if skipped_bytes > 0 {
@@ -345,5 +411,43 @@ mod tests {
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert_eq!(outcome.data.len(), 417);
         assert!(outcome.data.starts_with(&[0xFF, 0xFB, 0x90, 0x00]));
+    }
+
+    #[test]
+    fn rejects_single_false_sync_byte_in_garbage() {
+        // Fake sync header followed by non-sync bytes, then 2 real frames
+        let mut mp3 = vec![0xFF, 0xFB, 0x90, 0x00];
+        mp3.resize(417, 0x00);
+        mp3.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]); // breaks consecutive frame check
+
+        let mut frame1 = vec![0xFF, 0xFB, 0x90, 0x00];
+        frame1.resize(417, 0xAA);
+        let mut frame2 = vec![0xFF, 0xFB, 0x90, 0x00];
+        frame2.resize(417, 0xBB);
+        mp3.extend_from_slice(&frame1);
+        mp3.extend_from_slice(&frame2);
+
+        let outcome = repair_audio(FileFormat::Mp3, &mp3);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.data.len(), 417 * 2);
+    }
+
+    #[test]
+    fn trims_wav_unaligned_trailing_bytes() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        // block_align = 4 bytes (stereo 16-bit)
+        wav.extend_from_slice(&[1, 0, 2, 0, 0x44, 0xAC, 0, 0, 0x10, 0xB1, 2, 0, 4, 0, 16, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&6u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 2, 3, 4, 5, 6]); // 2 unaligned trailing bytes
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let fixed_data = u32::from_le_bytes(outcome.data[40..44].try_into().unwrap());
+        assert_eq!(fixed_data, 4);
     }
 }
