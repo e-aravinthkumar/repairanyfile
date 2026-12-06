@@ -153,6 +153,29 @@ function makeSamplePdf(): File {
   });
 }
 
+function makeSampleJson(): File {
+  const brokenJson = '{"project":"RepairAnyFile","items":[1,2,],';
+  return new File([brokenJson], "sample_broken.json", {
+    type: "application/json",
+  });
+}
+
+function makeSampleXml(): File {
+  const brokenXml =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<catalog><item id="1">Sample\0';
+  return new File([brokenXml], "sample_broken.xml", {
+    type: "application/xml",
+  });
+}
+
+function makeSampleSvg(): File {
+  const brokenSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#10b981"/>\0';
+  return new File([brokenSvg], "sample_broken.svg", {
+    type: "image/svg+xml",
+  });
+}
+
 export type SampleKind =
   | "jpeg"
   | "png"
@@ -166,6 +189,9 @@ export type SampleKind =
   | "pptx"
   | "pdf"
   | "csv"
+  | "json"
+  | "xml"
+  | "svg"
   | "zip";
 
 export const SAMPLE_LABELS: Record<SampleKind, string> = {
@@ -181,6 +207,9 @@ export const SAMPLE_LABELS: Record<SampleKind, string> = {
   pptx: "Broken PPTX",
   pdf: "Broken PDF",
   csv: "Broken CSV",
+  json: "Broken JSON",
+  xml: "Broken XML",
+  svg: "Broken SVG",
   zip: "Broken ZIP",
 };
 
@@ -225,6 +254,12 @@ export function createSampleCorruptedFile(kind: SampleKind): File {
       return makeSamplePdf();
     case "csv":
       return makeSampleCsv();
+    case "json":
+      return makeSampleJson();
+    case "xml":
+      return makeSampleXml();
+    case "svg":
+      return makeSampleSvg();
     case "zip":
       return makeSampleZipEntry(
         "readme.txt",

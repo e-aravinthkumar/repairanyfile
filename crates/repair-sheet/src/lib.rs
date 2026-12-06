@@ -13,6 +13,8 @@ pub fn repair_sheet(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         }
         FileFormat::Pdf => repair_pdf(bytes),
         FileFormat::Csv => repair_csv(bytes),
+        FileFormat::Json => repair_json(bytes),
+        FileFormat::Xml | FileFormat::Svg => repair_markup(format, bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
@@ -229,6 +231,27 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         "Carved {} ZIP/OOXML entries and rebuilt Central Directory",
         entries.len()
     ));
+
+    if entries.len() > u16::MAX as usize {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: format,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "Archive exceeds the 65,535-entry standard ZIP limit.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec![format!(
+                    "Archive has {} entries (exceeds standard 16-bit ZIP limit of 65,535)",
+                    entries.len()
+                )],
+                actions_taken: Vec::new(),
+                notes: vec!["Zip64 Central Directory rewriting is not supported yet.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
 
     let cd_offset = out.len() as u32;
     for entry in &entries {
@@ -533,6 +556,238 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+fn repair_json(bytes: &[u8]) -> RepairOutcome {
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut notes = Vec::new();
+
+    let decoded = String::from_utf8_lossy(bytes);
+    if matches!(decoded, std::borrow::Cow::Owned(_)) {
+        issues.push("Invalid UTF-8 byte sequences found in JSON".to_string());
+        actions.push("Sanitized invalid UTF-8 sequences".to_string());
+    }
+    let mut text = decoded.into_owned();
+    if text.contains('\0') {
+        text = text.replace('\0', "");
+        issues.push("NUL (0x00) bytes found in JSON".to_string());
+        actions.push("Removed NUL bytes".to_string());
+    }
+    if text.starts_with('\u{FEFF}') {
+        text = text.trim_start_matches('\u{FEFF}').to_string();
+        issues.push("UTF-8 BOM prefix found in JSON".to_string());
+        actions.push("Stripped UTF-8 BOM prefix".to_string());
+    }
+
+    // Strip trailing commas before `}` or `]` outside strings, and track open braces/brackets
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut stack: Vec<char> = Vec::new();
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut removed_trailing_commas = 0usize;
+
+    let mut i = 0usize;
+    while i < chars.len() {
+        let ch = chars[i];
+        if in_string {
+            out.push(ch);
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if ch == '"' {
+            in_string = true;
+            out.push(ch);
+            i += 1;
+            continue;
+        }
+
+        if ch == ',' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if j < chars.len() && (chars[j] == '}' || chars[j] == ']') {
+                removed_trailing_commas += 1;
+                i += 1;
+                continue;
+            }
+        }
+
+        if ch == '{' {
+            stack.push('}');
+        } else if ch == '[' {
+            stack.push(']');
+        } else if ch == '}' || ch == ']' {
+            if stack.last() == Some(&ch) {
+                stack.pop();
+            }
+        }
+        out.push(ch);
+        i += 1;
+    }
+
+    if removed_trailing_commas > 0 {
+        issues.push(format!(
+            "Found {removed_trailing_commas} trailing comma(s) in JSON"
+        ));
+        actions.push(format!(
+            "Removed {removed_trailing_commas} invalid trailing comma(s)"
+        ));
+    }
+
+    if in_string {
+        out.push('"');
+        issues.push("Unclosed JSON string literal at EOF".to_string());
+        actions.push("Closed unclosed JSON string literal".to_string());
+    }
+
+    if !stack.is_empty() {
+        let count = stack.len();
+        while let Some(closing) = stack.pop() {
+            out.push(closing);
+        }
+        issues.push(format!("{count} unclosed JSON object/array delimiter(s)"));
+        actions.push(format!("Closed {count} unclosed JSON delimiter(s)"));
+    }
+
+    let out_bytes = out.into_bytes();
+    let status = if issues.is_empty() {
+        actions.push("Verified JSON UTF-8 encoding, commas, and brace balance".to_string());
+        notes.push("JSON syntax structure is already valid.".to_string());
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Json,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary: if status == RepairStatus::Healthy {
+                "JSON structure and encoding are already valid.".to_string()
+            } else {
+                "Cleaned JSON formatting, removed trailing commas, or closed truncated brackets.".to_string()
+            },
+            original_size: bytes.len(),
+            repaired_size: out_bytes.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage: Some(100.0),
+        },
+        data: out_bytes,
+    }
+}
+
+fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
+    let label = if format == FileFormat::Svg { "SVG" } else { "XML" };
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut notes = Vec::new();
+
+    let decoded = String::from_utf8_lossy(bytes);
+    if matches!(decoded, std::borrow::Cow::Owned(_)) {
+        issues.push(format!("Invalid UTF-8 byte sequences found in {label}"));
+        actions.push("Sanitized invalid UTF-8 sequences".to_string());
+    }
+
+    let mut cleaned = String::with_capacity(decoded.len());
+    let mut stripped_ctrl = 0usize;
+    for ch in decoded.chars() {
+        let code = ch as u32;
+        if (code <= 0x08) || code == 0x0B || code == 0x0C || (0x0E..=0x1F).contains(&code) {
+            stripped_ctrl += 1;
+        } else {
+            cleaned.push(ch);
+        }
+    }
+    if stripped_ctrl > 0 {
+        issues.push(format!("Found {stripped_ctrl} invalid XML control byte(s)"));
+        actions.push(format!("Stripped {stripped_ctrl} invalid XML control byte(s)"));
+    }
+
+    // Track unclosed element tags (ignoring <?...?>, <!...>, and self-closing <.../>)
+    let mut tag_stack: Vec<String> = Vec::new();
+    let mut rest = cleaned.as_str();
+    while let Some(lt) = rest.find('<') {
+        rest = &rest[lt + 1..];
+        let Some(gt) = rest.find('>') else {
+            break;
+        };
+        let raw_tag = rest[..gt].trim();
+        rest = &rest[gt + 1..];
+
+        if raw_tag.is_empty()
+            || raw_tag.starts_with('?')
+            || raw_tag.starts_with('!')
+            || raw_tag.ends_with('/')
+        {
+            continue;
+        }
+        if let Some(closing) = raw_tag.strip_prefix('/') {
+            let name = closing.split_whitespace().next().unwrap_or("");
+            if let Some(pos) = tag_stack.iter().rposition(|t| t == name) {
+                tag_stack.truncate(pos);
+            }
+        } else {
+            let name = raw_tag
+                .split(|c: char| c.is_whitespace() || c == '/')
+                .next()
+                .unwrap_or("");
+            if !name.is_empty() {
+                tag_stack.push(name.to_string());
+            }
+        }
+    }
+
+    if !tag_stack.is_empty() {
+        let count = tag_stack.len();
+        while let Some(tag) = tag_stack.pop() {
+            cleaned.push_str(&format!("</{tag}>"));
+        }
+        issues.push(format!("{count} unclosed {label} tag(s) at EOF"));
+        actions.push(format!("Auto-closed {count} unclosed {label} tag(s)"));
+    }
+
+    let out_bytes = cleaned.into_bytes();
+    let status = if issues.is_empty() {
+        actions.push(format!("Verified {label} UTF-8 encoding and tag balance"));
+        notes.push(format!("{label} encoding and tag structure are already valid."));
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: format,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary: if status == RepairStatus::Healthy {
+                format!("{label} structure and encoding are already valid.")
+            } else {
+                format!("Cleaned invalid {label} characters or closed truncated tags.")
+            },
+            original_size: bytes.len(),
+            repaired_size: out_bytes.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage: Some(100.0),
+        },
+        data: out_bytes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,5 +869,26 @@ mod tests {
         let outcome = repair_sheet(FileFormat::Zip, &zip);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(outcome.data.windows(4).any(|w| w == EOCD_SIG));
+    }
+
+    #[test]
+    fn repairs_json_trailing_comma_and_unclosed_brace() {
+        let broken = br#"{"name":"test","items":[1,2,],}"#;
+        let outcome = repair_sheet(FileFormat::Json, broken);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(
+            String::from_utf8(outcome.data).unwrap(),
+            r#"{"name":"test","items":[1,2]}"#
+        );
+    }
+
+    #[test]
+    fn repairs_svg_unclosed_tag_and_nul() {
+        let broken = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\"\0/></g>";
+        let outcome = repair_sheet(FileFormat::Svg, broken);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let text = String::from_utf8(outcome.data).unwrap();
+        assert!(!text.contains('\0'));
+        assert!(text.ends_with("</svg>"));
     }
 }

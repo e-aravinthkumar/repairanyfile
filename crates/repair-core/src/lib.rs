@@ -17,6 +17,9 @@ pub enum FileFormat {
     Pptx,
     Pdf,
     Csv,
+    Json,
+    Xml,
+    Svg,
     Zip,
     Unknown,
 }
@@ -156,9 +159,35 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         if lower.ends_with(".csv") || lower.ends_with(".tsv") {
             return FileFormat::Csv;
         }
+        if lower.ends_with(".json") {
+            return FileFormat::Json;
+        }
+        if lower.ends_with(".svg") {
+            return FileFormat::Svg;
+        }
+        if lower.ends_with(".xml") {
+            return FileFormat::Xml;
+        }
         if lower.ends_with(".zip") {
             return FileFormat::Zip;
         }
+    }
+
+    // Content-based fallback for text formats without filename hints
+    let trimmed = bytes
+        .iter()
+        .copied()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .take(32)
+        .collect::<Vec<u8>>();
+    if trimmed.starts_with(b"<svg") {
+        return FileFormat::Svg;
+    }
+    if trimmed.starts_with(b"<?xml") {
+        return FileFormat::Xml;
+    }
+    if trimmed.starts_with(b"{") || trimmed.starts_with(b"[") {
+        return FileFormat::Json;
     }
 
     FileFormat::Unknown

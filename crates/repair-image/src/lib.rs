@@ -148,9 +148,11 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
             let scan_start = pos + 2 + seg_len;
             out.extend_from_slice(&bytes[pos..scan_start]);
 
-            // Inspect entropy-coded scan stream: escape unescaped 0xFF bytes and stop at EOI
+            // Inspect entropy-coded scan stream: escape unescaped 0xFF bytes,
+            // return to marker loop on valid multi-scan markers (e.g. progressive JPEG), or stop at EOI.
             let mut i = scan_start;
             let mut stuffed_ff = 0usize;
+            let mut returned_to_marker = false;
             while i < bytes.len() {
                 if bytes[i] == 0xFF && i + 1 < bytes.len() {
                     let next = bytes[i + 1];
@@ -172,14 +174,23 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                         out.push(next);
                         i += 2;
                         continue;
-                    } else {
-                        // Unescaped 0xFF inside entropy stream corrupts JPEG decoders
-                        out.push(0xFF);
-                        out.push(0x00);
-                        stuffed_ff += 1;
-                        i += 1;
-                        continue;
+                    } else if matches!(next, 0xC4 | 0xDB | 0xDD | 0xDA | 0xE0..=0xEF | 0xFE)
+                        && i + 3 < bytes.len()
+                    {
+                        let next_len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
+                        if next_len >= 2 && i + 2 + next_len <= bytes.len() {
+                            pos = i;
+                            returned_to_marker = true;
+                            break;
+                        }
                     }
+
+                    // Unescaped 0xFF inside entropy stream corrupts JPEG decoders
+                    out.push(0xFF);
+                    out.push(0x00);
+                    stuffed_ff += 1;
+                    i += 1;
+                    continue;
                 }
                 out.push(bytes[i]);
                 i += 1;
@@ -191,6 +202,9 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                 actions.push(format!(
                     "Inserted 0x00 byte-stuffing for {stuffed_ff} scan byte(s)"
                 ));
+            }
+            if returned_to_marker {
+                continue;
             }
             break;
         }
@@ -703,6 +717,26 @@ mod tests {
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(outcome.data.starts_with(b"BM"));
         assert_eq!(u32::from_le_bytes(outcome.data[2..6].try_into().unwrap()), 30);
+    }
+
+    #[test]
+    fn preserves_progressive_jpeg_multi_scan_markers() {
+        let mut prog = vec![0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x43, 0x00];
+        prog.extend_from_slice(&[16u8; 64]);
+        prog.extend_from_slice(&[
+            0xFF, 0xC2, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00,
+        ]);
+        prog.extend_from_slice(STANDARD_JPEG_DHT);
+        // First SOS scan followed by second SOS scan and EOI
+        prog.extend_from_slice(&[
+            0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x12, 0x34,
+            0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x01, 0x3F, 0x00, 0x56, 0x78,
+            0xFF, 0xD9,
+        ]);
+
+        let outcome = repair_image(FileFormat::Jpeg, &prog);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, prog);
     }
 
     #[test]

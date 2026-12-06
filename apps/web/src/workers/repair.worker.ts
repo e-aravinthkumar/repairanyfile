@@ -34,7 +34,7 @@ interface RepairWasmModule {
 
 const STREAM_THRESHOLD_BYTES = 25 * 1024 * 1024; // 25 MB
 const HEAD_SLICE_BYTES = 64 * 1024; // 64 KB
-const TAIL_SLICE_BYTES = 1024; // 1 KB
+const TAIL_SLICE_BYTES = 64 * 1024; // 64 KB (captures PDF xref + %%EOF)
 const STREAMABLE_FORMATS = new Set<FileFormat>([
   "wav",
   "webp",

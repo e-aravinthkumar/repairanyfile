@@ -15,8 +15,22 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
   description:
-    "Repair corrupted images (JPEG, PNG, WebP), audio (WAV, MP3), and spreadsheets (XLSX, CSV) 100% locally in your browser. Zero uploads, open source, privacy first.",
+    "Repair corrupted images (JPEG, PNG, WebP, GIF, BMP, SVG), audio (WAV, MP3), and documents (PDF, XLSX, DOCX, PPTX, CSV, JSON, XML, ZIP) 100% locally in your browser.",
   metadataBase: new URL("https://repairanyfile.com"),
+  openGraph: {
+    title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
+    description:
+      "Fix corrupted photos, audio recordings, PDFs, and spreadsheets locally in your browser. Zero uploads, open source, privacy first.",
+    url: "/",
+    siteName: "RepairAnyFile",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "RepairAnyFile — Free Client-Side File Repair",
+    description:
+      "100% client-side file recovery powered by Rust & WebAssembly. Zero bytes uploaded.",
+  },
 };
 
 export default function RootLayout({

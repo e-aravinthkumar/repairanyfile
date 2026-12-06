@@ -277,7 +277,7 @@ export function RepairDropzone({
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           {targetFormatName && accept
             ? `Accepts ${accept} files (or drop any supported format). Runs 100% in your browser via WebAssembly.`
-            : "Supports JPEG, PNG, WebP, GIF, BMP, WAV, MP3, XLSX, DOCX, PPTX, PDF, CSV, and ZIP. Runs 100% in your browser via WebAssembly."}
+            : "Supports JPEG, PNG, WebP, GIF, BMP, SVG, WAV, MP3, XLSX, DOCX, PPTX, PDF, CSV, JSON, XML, and ZIP. Runs 100% in your browser via WebAssembly."}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

@@ -114,7 +114,8 @@ export function PreviewPanel({
     format === "png" ||
     format === "webp" ||
     format === "gif" ||
-    format === "bmp"
+    format === "bmp" ||
+    format === "svg"
   ) {
     return (
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">

@@ -89,6 +89,9 @@ pub fn repair_file(
         | FileFormat::Pptx
         | FileFormat::Pdf
         | FileFormat::Csv
+        | FileFormat::Json
+        | FileFormat::Xml
+        | FileFormat::Svg
         | FileFormat::Zip => repair_sheet::repair_sheet(format, bytes),
         FileFormat::Unknown => {
             return Err(JsValue::from_str(
@@ -124,12 +127,19 @@ pub fn plan_stream_patch(
     total_size: f64,
     filename_hint: Option<String>,
 ) -> Result<WasmStreamPatch, JsValue> {
-    let total = total_size as usize;
-    if total == 0 || head.is_empty() {
+    if total_size <= 0.0 || head.is_empty() {
         return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
     }
 
     let format = detect_format(head, filename_hint.as_deref());
+    if matches!(format, FileFormat::Wav | FileFormat::Webp | FileFormat::Bmp)
+        && total_size > (u32::MAX as f64)
+    {
+        return Err(JsValue::from_str(
+            "File exceeds the 4 GB 32-bit RIFF/BMP container limit.",
+        ));
+    }
+    let total = total_size.min(usize::MAX as f64) as usize;
     let patch = compute_stream_patch(format, head, tail, total)
         .map_err(|err| JsValue::from_str(&err.to_string()))?;
 
@@ -429,12 +439,20 @@ fn compute_stream_patch(
                 issues.push("Missing `%%EOF` trailer marker".to_string());
                 actions.push("Appended `%%EOF` trailer marker".to_string());
             }
+            let has_xref =
+                tail.windows(4).any(|w| w == b"xref") || tail.windows(5).any(|w| w == b"/XRef");
+            if !has_xref {
+                issues.push("No PDF `xref` table found in trailing bytes".to_string());
+                notes.push("Large PDFs are patched in streaming mode; if the `xref` index is missing, some viewers may rebuild it on open.".to_string());
+            }
             let status = if issues.is_empty() {
-                actions.push("Verified `%PDF-` header and `%%EOF` trailer (streamed)".to_string());
+                actions.push("Verified `%PDF-` header, `xref` table, and `%%EOF` trailer (streamed)".to_string());
                 notes.push("Large PDF checked in streaming mode.".to_string());
                 RepairStatus::Healthy
-            } else {
+            } else if has_xref {
                 RepairStatus::Repaired
+            } else {
+                RepairStatus::PartiallyRepaired
             };
             Ok(StreamPatchData {
                 report: RepairReport {

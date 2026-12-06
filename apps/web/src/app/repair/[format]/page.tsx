@@ -33,6 +33,18 @@ export async function generateMetadata({
     alternates: {
       canonical: `/repair/${entry.slug}`,
     },
+    openGraph: {
+      title: entry.metaTitle,
+      description: entry.metaDescription,
+      url: `/repair/${entry.slug}`,
+      siteName: "RepairAnyFile",
+      type: "website",
+    },
+    twitter: {
+      card: "summary",
+      title: entry.metaTitle,
+      description: entry.metaDescription,
+    },
   };
 }
 

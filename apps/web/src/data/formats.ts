@@ -720,6 +720,142 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       },
     ],
   },
+  {
+    slug: "json",
+    name: "JSON",
+    category: "document",
+    extensions: [".json"],
+    headline: "Repair Corrupted & Truncated JSON Files Online Free",
+    metaTitle: "Repair Corrupted JSON Files Locally — RepairAnyFile",
+    metaDescription:
+      "Strip trailing commas, close truncated braces/brackets, remove NUL/BOM bytes, and fix invalid UTF-8 in JSON files locally.",
+    summary:
+      "Sanitizes invalid UTF-8 and NUL/BOM prefixes, removes invalid trailing commas, and closes unclosed strings, arrays, and objects.",
+    symptoms: [
+      "\"Unexpected token }\" or \"Unexpected end of JSON input\" on import",
+      "API dumps or config files cut off before closing braces",
+      "UTF-8 BOM or embedded NUL bytes break strict JSON parsers",
+    ],
+    repairs: [
+      "Strips UTF-8 BOM prefixes and embedded NUL (0x00) bytes",
+      "Removes trailing commas before `}` and `]` outside string literals",
+      "Closes unclosed strings, `{}` objects, and `[]` arrays at EOF",
+    ],
+    cannotFix: [
+      "Completely missing key-value pairs in the middle of a truncated object",
+    ],
+    steps: [
+      {
+        title: "Sanitize Encoding",
+        detail: "Strips BOM, NUL bytes, and invalid UTF-8 sequences.",
+      },
+      {
+        title: "Fix Commas & Braces",
+        detail: "Removes trailing commas and balances open `{}`/`[]` delimiters.",
+      },
+      {
+        title: "Download Clean JSON",
+        detail: "Outputs valid UTF-8 JSON locally with zero uploads.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Will it modify commas inside string values?",
+        answer:
+          "No. The parser tracks JSON string boundaries and escaped quotes so string contents remain untouched.",
+      },
+    ],
+  },
+  {
+    slug: "xml",
+    name: "XML",
+    category: "document",
+    extensions: [".xml"],
+    headline: "Repair Corrupted XML Files & Unclosed Tags Online Free",
+    metaTitle: "Repair Corrupted XML Files Locally — RepairAnyFile",
+    metaDescription:
+      "Strip invalid XML control characters, fix UTF-8 encoding, and auto-close unclosed XML tags locally in your browser.",
+    summary:
+      "Strips invalid XML 1.0 control bytes, sanitizes broken UTF-8 sequences, and closes unclosed element tags at EOF.",
+    symptoms: [
+      "\"Premature end of data in tag\" or \"xmlParseCharRef: invalid xmlChar value\"",
+      "Truncated XML export fails to open in browsers or parsers",
+    ],
+    repairs: [
+      "Strips invalid XML control characters (0x00–0x08, 0x0B, 0x0C, 0x0E–0x1F)",
+      "Sanitizes invalid UTF-8 byte sequences",
+      "Auto-closes unclosed element tags in reverse nesting order",
+    ],
+    cannotFix: [
+      "Unescaped raw `<` or `&` inside unquoted text nodes",
+    ],
+    steps: [
+      {
+        title: "Strip Control Bytes",
+        detail: "Removes illegal XML 1.0 control characters and NUL bytes.",
+      },
+      {
+        title: "Close Open Tags",
+        detail: "Tracks the element stack and appends missing closing tags.",
+      },
+      {
+        title: "Download Repaired XML",
+        detail: "Saves the cleaned XML directly to your device.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Are confidential XML exports kept private?",
+        answer:
+          "Yes, all XML cleaning runs locally inside your browser Web Worker.",
+      },
+    ],
+  },
+  {
+    slug: "svg",
+    name: "SVG",
+    category: "image",
+    extensions: [".svg"],
+    headline: "Repair Corrupted SVG Vector Graphics Online Free",
+    metaTitle: "Repair Corrupted SVG Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix truncated SVG files, strip invalid XML control bytes, and auto-close unclosed SVG tags locally in your browser.",
+    summary:
+      "Sanitizes invalid XML control characters, closes truncated `<svg>`/`<g>` tags, and previews the recovered vector graphic.",
+    symptoms: [
+      "SVG renders blank or shows \"XML Parsing Error: no root element found\"",
+      "Truncated SVG export missing its closing `</svg>` tag",
+    ],
+    repairs: [
+      "Strips invalid XML control bytes and NUL characters",
+      "Auto-closes unclosed `<svg>`, `<g>`, or path container tags at EOF",
+      "Renders an instant SVG preview in the browser",
+    ],
+    cannotFix: [
+      "Truncated numeric path `d` coordinates mid-attribute",
+    ],
+    steps: [
+      {
+        title: "Clean SVG Markup",
+        detail: "Removes illegal control bytes and invalid UTF-8 sequences.",
+      },
+      {
+        title: "Close SVG Tags",
+        detail: "Appends missing closing tags such as `</g>` and `</svg>`.",
+      },
+      {
+        title: "Preview & Download",
+        detail: "Displays the rendered SVG and lets you download or export PNG.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can I export a repaired SVG as a PNG?",
+        answer:
+          "Yes, when the SVG renders in the preview you can click 'Save Clean Copy (Re-encode)' to export a PNG.",
+      },
+    ],
+  },
 ];
 
 export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [

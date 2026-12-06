@@ -11,6 +11,9 @@ export type FileFormat =
   | "pptx"
   | "pdf"
   | "csv"
+  | "json"
+  | "xml"
+  | "svg"
   | "zip"
   | "unknown";
 
