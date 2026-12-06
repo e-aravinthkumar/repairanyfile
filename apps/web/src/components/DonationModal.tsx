@@ -98,7 +98,7 @@ export function DonationModal({
       aria-labelledby={titleId}
       onClose={onClose}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+      className="m-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2.5">
