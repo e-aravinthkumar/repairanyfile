@@ -1,8 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ExternalLink, Heart, ShieldCheck, X } from "lucide-react";
-import { DONATION_PRESETS, DONATION_RAILS } from "@/config/donations";
+import { DONATION_RAILS } from "@/config/donations";
+
+const RAZORPAY_PAYMENT_BUTTON_ID = "pl_U8nB1wwsPM5K5l";
+
+function RazorpayPaymentButton({ onDonate }: { onDonate: () => void }) {
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || form.querySelector("script")) return;
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/payment-button.js";
+    script.dataset.payment_button_id = RAZORPAY_PAYMENT_BUTTON_ID;
+    script.async = true;
+    form.appendChild(script);
+  }, []);
+
+  return <form ref={formRef} onClick={onDonate} className="flex justify-center pt-1" />;
+}
 
 interface DonationModalProps {
   open: boolean;
@@ -21,7 +40,6 @@ export function DonationModal({
 }: DonationModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [selectedAmount, setSelectedAmount] = useState<number>(5);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -131,43 +149,36 @@ export function DonationModal({
         keep this open-source tool free for everyone:
       </p>
 
-      <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Suggested contribution amount">
-        {DONATION_PRESETS.map((amount) => (
-          <button
-            key={amount}
-            type="button"
-            onClick={() => setSelectedAmount(amount)}
-            aria-pressed={selectedAmount === amount}
-            className={`rounded-xl border py-2 text-sm font-semibold transition-colors ${
-              selectedAmount === amount
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            }`}
-          >
-            ${amount}
-          </button>
-        ))}
-      </div>
-
       <div className="mt-4 space-y-2">
         {DONATION_RAILS.map((rail) => {
-          const href =
-            rail.id === "razorpay" && rail.url.includes("razorpay.me")
-              ? `${rail.url}/${selectedAmount}`
-              : rail.url;
+          if (rail.id === "razorpay") {
+            return (
+              <div
+                key={rail.id}
+                className="rounded-xl border border-slate-200 px-4 py-3 text-sm dark:border-slate-700"
+              >
+                <div className="mb-2">
+                  <p className="font-semibold">{rail.label}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {rail.description}
+                  </p>
+                </div>
+                <RazorpayPaymentButton onDonate={markSupporter} />
+              </div>
+            );
+          }
+
           return (
             <a
               key={rail.id}
-              href={href}
+              href={rail.url}
               target="_blank"
               rel="noopener noreferrer"
               onClick={markSupporter}
               className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm hover:border-emerald-500 hover:bg-emerald-50/40 dark:border-slate-700 dark:hover:bg-emerald-950/20"
             >
               <div>
-                <p className="font-semibold">
-                  {rail.label} (${selectedAmount})
-                </p>
+                <p className="font-semibold">{rail.label}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {rail.description}
                 </p>
