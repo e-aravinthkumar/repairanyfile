@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
+import { ArrowLeft } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
 
 export const metadata: Metadata = {
   title: "Terms of Use — RepairAnyFile",
@@ -16,18 +16,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <>
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-bold">
-            <BrandLogo className="h-8 w-8" />
-            <span className="text-lg tracking-tight">RepairAnyFile</span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <Lock className="h-4 w-4" aria-hidden="true" />
-            100% Local WASM
-          </span>
-        </div>
-      </header>
+      <Header />
 
       <main className="flex-1 px-4 py-12 sm:px-6">
         <article className="mx-auto max-w-3xl space-y-6">

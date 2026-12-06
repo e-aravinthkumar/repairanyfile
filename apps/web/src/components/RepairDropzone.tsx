@@ -243,10 +243,10 @@ export function RepairDropzone({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        className={`relative rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition-colors ${
+        className={`relative rounded-2xl border-2 border-dashed p-7 sm:p-10 text-center transition-all ${
           isDragging
-            ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30"
-            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+            ? "border-emerald-500 bg-emerald-50/80 ring-4 ring-emerald-500/20 dark:bg-emerald-950/30"
+            : "border-slate-300 dark:border-slate-700 bg-white shadow-xs dark:bg-slate-900"
         }`}
       >
         <input
@@ -471,16 +471,28 @@ export function RepairDropzone({
                   </div>
 
                   {report.status !== "unrecoverable" && (
-                    <button
-                      type="button"
-                      onClick={() => onDownloadItem(item)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      {report.status === "healthy"
-                        ? `Download Checked (${formatBytes(report.repairedSize)})`
-                        : `Download Repaired (${formatBytes(report.repairedSize)})`}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onDownloadItem(item)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        {report.status === "healthy"
+                          ? `Download Checked (${formatBytes(report.repairedSize)})`
+                          : `Download Repaired (${formatBytes(report.repairedSize)})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQueue((prev) => prev.filter((q) => q.id !== item.id))
+                        }
+                        aria-label={`Remove ${item.file.name} from session`}
+                        className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
                 </div>
 

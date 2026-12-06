@@ -5,49 +5,49 @@ import {
   FileAudio,
   FileImage,
   FileSpreadsheet,
-  Lock,
 } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
 import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
 import { RepairDropzone } from "@/components/RepairDropzone";
-import {
-  FIX_ISSUE_PAGES,
-  FORMAT_SEO_PAGES,
-  type FormatCategory,
-} from "@/data/formats";
+import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
 
 const CATEGORY_CARDS: {
-  category: FormatCategory;
+  id: string;
   title: string;
   description: string;
+  slugs: string[];
   icon: typeof FileImage;
 }[] = [
   {
-    category: "image",
+    id: "images",
     title: "Images",
     description:
-      "JPEG markers & scan stuffing, PNG CRCs & IDAT checks, WebP RIFF, GIF trailers, and BMP headers.",
+      "JPEG markers & scan stuffing, PNG CRCs & IDAT checks, WebP RIFF, GIF trailers, BMP headers, and SVG tags.",
+    slugs: ["jpeg", "png", "webp", "gif", "bmp", "svg"],
     icon: FileImage,
   },
   {
-    category: "audio",
+    id: "audio",
     title: "Audio",
     description:
       "WAV RIFF/data sizing with block alignment & streaming, plus MP3 consecutive-frame resync.",
+    slugs: ["wav", "mp3"],
     icon: FileAudio,
   },
   {
-    category: "document",
-    title: "Documents & Sheets",
+    id: "data-sheets",
+    title: "Data & Sheets",
     description:
-      "PDF xref table rebuilding, XLSX/DOCX/PPTX OOXML carving, and CSV UTF-8/quote cleanup.",
+      "XLSX OOXML carving, CSV UTF-8 & quote balancing, JSON trailing commas/braces, and XML tag closure.",
+    slugs: ["xlsx", "csv", "json", "xml"],
     icon: FileSpreadsheet,
   },
   {
-    category: "archive",
-    title: "Archives",
+    id: "docs-archives",
+    title: "Docs & Archives",
     description:
-      "ZIP Local File Header carving, bit-3 Data Descriptors, and Central Directory reconstruction.",
+      "PDF xref table rebuilding, DOCX/PPTX OOXML recovery, and ZIP bit-3 Data Descriptors.",
+    slugs: ["pdf", "docx", "pptx", "zip"],
     icon: Archive,
   },
 ];
@@ -62,50 +62,23 @@ export default function HomePage() {
         Skip to main content
       </a>
 
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo className="h-8 w-8" />
-            <span className="text-lg font-bold tracking-tight">RepairAnyFile</span>
-          </div>
-          <nav
-            aria-label="Primary"
-            className="flex items-center gap-5 text-sm font-medium text-slate-600 dark:text-slate-300"
-          >
-            <a
-              href="#supported-formats"
-              className="hidden sm:inline hover:text-slate-900 dark:hover:text-white"
-            >
-              Formats
-            </a>
-            <a
-              href="#how-it-works"
-              className="hidden sm:inline hover:text-slate-900 dark:hover:text-white"
-            >
-              How It Works
-            </a>
-            <a
-              href="#error-guides"
-              className="hidden sm:inline hover:text-slate-900 dark:hover:text-white"
-            >
-              Error Guides
-            </a>
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              100% Local WASM
-            </span>
-          </nav>
-        </div>
-      </header>
+      <Header />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-12 sm:px-6">
-        <div className="mx-auto max-w-3xl text-center mb-10">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mx-auto mb-8 max-w-3xl text-center">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <span>{FORMAT_SEO_PAGES.length} Supported Formats</span>
+            <span aria-hidden="true">•</span>
+            <span>0 Bytes Uploaded</span>
+            <span aria-hidden="true">•</span>
+            <span>Free &amp; Open Source</span>
+          </p>
           <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
             Repair Corrupted Files Without Uploading Them
           </h1>
-          <p className="mt-4 text-base text-slate-600 dark:text-slate-400 sm:text-lg">
-            Free, open-source file recovery powered by Rust and WebAssembly. Your
-            photos, audio recordings, PDFs, and Office documents never leave your
+          <p className="mt-3 text-base text-slate-600 dark:text-slate-400 sm:text-lg">
+            Client-side file recovery powered by Rust and WebAssembly. Your
+            photos, audio recordings, PDFs, and Office documents stay on your
             device.
           </p>
         </div>
@@ -117,7 +90,7 @@ export default function HomePage() {
           aria-labelledby="supported-formats-heading"
           className="mx-auto mt-16 max-w-5xl"
         >
-          <div className="text-center mb-8">
+          <div className="mb-8 text-center">
             <h2
               id="supported-formats-heading"
               className="text-2xl font-bold tracking-tight"
@@ -125,29 +98,29 @@ export default function HomePage() {
               Choose a Dedicated Format Repair Tool
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-              Select any format below for tailored diagnostics, common error symptoms,
-              and recovery limits.
+              Select any format below for tailored diagnostics, common error
+              symptoms, and recovery limits.
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {CATEGORY_CARDS.map((card) => {
               const Icon = card.icon;
-              const items = FORMAT_SEO_PAGES.filter(
-                (f) => f.category === card.category,
-              );
+              const items = card.slugs
+                .map((slug) => FORMAT_SEO_PAGES.find((f) => f.slug === slug))
+                .filter((f): f is NonNullable<typeof f> => f !== undefined);
               return (
                 <div
-                  key={card.category}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                  key={card.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
                 >
                   <div>
                     <Icon
-                      className="h-6 w-6 text-emerald-600 mb-3"
+                      className="mb-3 h-6 w-6 text-emerald-600"
                       aria-hidden="true"
                     />
                     <h3 className="font-semibold">{card.title}</h3>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                       {card.description}
                     </p>
                   </div>
@@ -156,7 +129,7 @@ export default function HomePage() {
                       <Link
                         key={item.slug}
                         href={`/repair/${item.slug}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-500"
                       >
                         {item.name}
                       </Link>
@@ -218,7 +191,7 @@ export default function HomePage() {
           aria-labelledby="error-guides-heading"
           className="mx-auto mt-16 max-w-5xl"
         >
-          <div className="text-center mb-6">
+          <div className="mb-6 text-center">
             <h2
               id="error-guides-heading"
               className="text-2xl font-bold tracking-tight"
@@ -226,7 +199,8 @@ export default function HomePage() {
               Common File Error Guides
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Troubleshooting specific error messages? Jump directly to a fix guide.
+              Troubleshooting specific error messages? Jump directly to a fix
+              guide.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -234,7 +208,7 @@ export default function HomePage() {
               <Link
                 key={issue.slug}
                 href={`/fix/${issue.slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div>
                   <span className="font-mono text-xs uppercase text-emerald-700 dark:text-emerald-400">
@@ -243,7 +217,7 @@ export default function HomePage() {
                   <h3 className="mt-1 text-sm font-semibold group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
                     {issue.headline}
                   </h3>
-                  <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                  <p className="mt-1.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
                     {issue.symptom}
                   </p>
                 </div>

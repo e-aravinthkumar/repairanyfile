@@ -7,10 +7,9 @@ import {
   ArrowRight,
   CheckCircle2,
   Info,
-  Lock,
 } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
 import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
 import type { SampleKind } from "@/lib/sampleFiles";
@@ -100,18 +99,7 @@ export default async function RepairFormatPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-bold">
-            <BrandLogo className="h-8 w-8" />
-            <span className="text-lg tracking-tight">RepairAnyFile</span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <Lock className="h-4 w-4" aria-hidden="true" />
-            100% Local WASM
-          </span>
-        </div>
-      </header>
+      <Header />
 
       <main className="flex-1 px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-3xl">
