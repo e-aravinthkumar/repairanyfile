@@ -8,7 +8,7 @@ interface DonationModalProps {
   open: boolean;
   onClose: () => void;
   filename: string;
-  recoveredPercentage: number;
+  recoveredPercentage: number | null;
   durationMs: number;
 }
 
@@ -102,12 +102,21 @@ export function DonationModal({
       </div>
 
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-        Recovered{" "}
-        <span className="font-semibold text-slate-900 dark:text-white">
-          {Math.round(recoveredPercentage)}%
-        </span>{" "}
-        of <span className="font-mono text-xs">{filename}</span> in{" "}
-        <span className="font-semibold">{durationMs} ms</span>.
+        {recoveredPercentage !== null ? (
+          <>
+            Recovered{" "}
+            <span className="font-semibold text-slate-900 dark:text-white">
+              {Math.round(recoveredPercentage)}%
+            </span>{" "}
+            of <span className="font-mono text-xs">{filename}</span> in{" "}
+            <span className="font-semibold">{durationMs} ms</span>.
+          </>
+        ) : (
+          <>
+            Processed <span className="font-mono text-xs">{filename}</span> in{" "}
+            <span className="font-semibold">{durationMs} ms</span>.
+          </>
+        )}
       </p>
 
       <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">

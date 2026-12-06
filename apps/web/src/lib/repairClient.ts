@@ -1,15 +1,12 @@
 import type {
-  RepairReport,
+  ClientRepairResult,
   RepairWorkerRequest,
   RepairWorkerResponse,
 } from "@/types/repair";
+import { probeMediaDecodability } from "@/lib/mediaProbe";
+import { resolveVerificationStatus } from "@/lib/repairStatus";
 
-export interface ClientRepairResult {
-  report: RepairReport;
-  repairedBlob: Blob;
-  durationMs: number;
-  engineVersion: string;
-}
+export type { ClientRepairResult };
 
 let workerInstance: Worker | null = null;
 
@@ -33,7 +30,12 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
   const id = crypto.randomUUID();
   const buffer = await file.arrayBuffer();
 
-  return new Promise<ClientRepairResult>((resolve, reject) => {
+  const workerOutput = await new Promise<{
+    report: ClientRepairResult["report"];
+    repairedBlob: Blob;
+    durationMs: number;
+    engineVersion: string;
+  }>((resolve, reject) => {
     const handleMessage = (event: MessageEvent<RepairWorkerResponse>) => {
       if (event.data.id !== id) return;
       worker.removeEventListener("message", handleMessage);
@@ -73,4 +75,23 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
     };
     worker.postMessage(request, [buffer]);
   });
+
+  const [beforeProbe, afterProbe] = await Promise.all([
+    probeMediaDecodability(workerOutput.report.detectedFormat, file),
+    probeMediaDecodability(
+      workerOutput.report.detectedFormat,
+      workerOutput.repairedBlob,
+    ),
+  ]);
+
+  workerOutput.report.verificationStatus = resolveVerificationStatus(
+    workerOutput.report.verificationStatus,
+    afterProbe,
+  );
+
+  return {
+    ...workerOutput,
+    beforeProbe,
+    afterProbe,
+  };
 }

@@ -2,9 +2,14 @@ export type FileFormat =
   | "jpeg"
   | "png"
   | "webp"
+  | "gif"
+  | "bmp"
   | "wav"
   | "mp3"
   | "xlsx"
+  | "docx"
+  | "pptx"
+  | "pdf"
   | "csv"
   | "zip"
   | "unknown";
@@ -15,14 +20,47 @@ export type RepairStatus =
   | "partially_repaired"
   | "unrecoverable";
 
+export type VerificationStatus =
+  | "verified_decodable"
+  | "container_only"
+  | "unreadable";
+
 export interface RepairReport {
   detectedFormat: FileFormat;
   status: RepairStatus;
+  verificationStatus: VerificationStatus;
+  plainSummary: string;
   originalSize: number;
   repairedSize: number;
   issuesFound: string[];
   actionsTaken: string[];
-  recoveredPercentage: number;
+  notes?: string[];
+  recoveredPercentage: number | null;
+}
+
+export interface MediaProbeResult {
+  decodable: boolean;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  error?: string;
+}
+
+export interface ClientRepairResult {
+  report: RepairReport;
+  repairedBlob: Blob;
+  durationMs: number;
+  engineVersion: string;
+  beforeProbe?: MediaProbeResult;
+  afterProbe?: MediaProbeResult;
+}
+
+export interface QueueItem {
+  id: string;
+  file: File;
+  status: "pending" | "processing" | "done" | "error";
+  result?: ClientRepairResult;
+  error?: string;
 }
 
 export interface RepairWorkerRequest {

@@ -1,4 +1,4 @@
-use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus};
+use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus};
 
 const PNG_SIG: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 const PNG_IEND: [u8; 12] = [
@@ -37,21 +37,26 @@ const STANDARD_JPEG_DHT: &[u8] = &[
     0xF7, 0xF8, 0xF9, 0xFA,
 ];
 
-/// Repair a JPEG, PNG, or WebP byte buffer.
+/// Repair a JPEG, PNG, WebP, GIF, or BMP byte buffer.
 pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     match format {
         FileFormat::Jpeg => repair_jpeg(bytes),
         FileFormat::Png => repair_png(bytes),
         FileFormat::Webp => repair_webp(bytes),
+        FileFormat::Gif => repair_gif(bytes),
+        FileFormat::Bmp => repair_bmp(bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "This file is not a supported image format.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: vec!["Not a supported image format".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["Supported image formats: JPEG, PNG, WebP, GIF, BMP.".to_string()],
+                recovered_percentage: None,
             },
             data: bytes.to_vec(),
         },
@@ -78,6 +83,8 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
     }
 
     let mut has_dht = false;
+    let mut has_dqt = false;
+    let mut has_sof = false;
     let mut has_sos = false;
     let mut has_eoi = false;
 
@@ -123,6 +130,12 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         if marker == 0xC4 {
             has_dht = true;
         }
+        if marker == 0xDB {
+            has_dqt = true;
+        }
+        if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
+            has_sof = true;
+        }
 
         if marker == 0xDA {
             has_sos = true;
@@ -131,10 +144,53 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                 actions.push("Injected standard baseline JPEG Huffman tables".to_string());
                 out.extend_from_slice(STANDARD_JPEG_DHT);
             }
-            // Copy SOS header and remaining entropy-coded scan stream
-            out.extend_from_slice(&bytes[pos..]);
-            if bytes.ends_with(&[0xFF, 0xD9]) {
-                has_eoi = true;
+            // Copy SOS header
+            let scan_start = pos + 2 + seg_len;
+            out.extend_from_slice(&bytes[pos..scan_start]);
+
+            // Inspect entropy-coded scan stream: escape unescaped 0xFF bytes and stop at EOI
+            let mut i = scan_start;
+            let mut stuffed_ff = 0usize;
+            while i < bytes.len() {
+                if bytes[i] == 0xFF && i + 1 < bytes.len() {
+                    let next = bytes[i + 1];
+                    if next == 0xD9 {
+                        out.extend_from_slice(&[0xFF, 0xD9]);
+                        has_eoi = true;
+                        let trailing = bytes.len().saturating_sub(i + 2);
+                        if trailing > 0 {
+                            issues.push(format!(
+                                "Found {trailing} trailing byte(s) after JPEG EOI marker"
+                            ));
+                            actions.push(format!(
+                                "Trimmed {trailing} trailing byte(s) after EOI"
+                            ));
+                        }
+                        break;
+                    } else if next == 0x00 || (0xD0..=0xD7).contains(&next) || next == 0xFF {
+                        out.push(0xFF);
+                        out.push(next);
+                        i += 2;
+                        continue;
+                    } else {
+                        // Unescaped 0xFF inside entropy stream corrupts JPEG decoders
+                        out.push(0xFF);
+                        out.push(0x00);
+                        stuffed_ff += 1;
+                        i += 1;
+                        continue;
+                    }
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            if stuffed_ff > 0 {
+                issues.push(format!(
+                    "Found {stuffed_ff} unescaped 0xFF byte(s) inside JPEG scan stream"
+                ));
+                actions.push(format!(
+                    "Inserted 0x00 byte-stuffing for {stuffed_ff} scan byte(s)"
+                ));
             }
             break;
         }
@@ -149,30 +205,54 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         out.extend_from_slice(&[0xFF, 0xD9]);
     }
 
-    let status = if issues.is_empty() {
-        actions.push("Verified JPEG markers, tables, and EOI".to_string());
+    let mut notes = Vec::new();
+    if !has_sof {
+        issues.push("Missing JPEG Start-of-Frame (SOF) marker".to_string());
+        notes.push("Cannot reconstruct image dimensions and sampling factors without an SOF header.".to_string());
+    }
+    if !has_dqt {
+        issues.push("Missing JPEG Quantization Tables (DQT)".to_string());
+        notes.push("Cannot decode DCT coefficients without quantization tables.".to_string());
+    }
+
+    let status = if !has_sof || !has_dqt || !has_sos {
+        notes.push("Critical JPEG structural headers are missing; container repair alone cannot make this file decodable.".to_string());
+        RepairStatus::Unrecoverable
+    } else if issues.is_empty() {
+        actions.push("Verified JPEG SOI, DQT, SOF, DHT, SOS, scan stuffing, and EOI".to_string());
+        notes.push("All JPEG container headers and markers are already intact, so no structural repair was needed. If the image still shows gray blocks, color shifts, or distortion, the corruption is inside the compressed pixel bitstream itself and cannot be reconstructed without the original data.".to_string());
         RepairStatus::Healthy
-    } else if has_sos {
-        RepairStatus::Repaired
     } else {
-        RepairStatus::PartiallyRepaired
+        RepairStatus::Repaired
     };
 
-    let recovered = if bytes.is_empty() {
-        0.0
-    } else {
-        ((out.len().min(bytes.len()) as f32) / (bytes.len() as f32) * 100.0).min(100.0)
+    let (verification_status, plain_summary) = match status {
+        RepairStatus::Unrecoverable => (
+            VerificationStatus::Unreadable,
+            "Critical JPEG structural headers are missing; container repair cannot make this image decodable.".to_string(),
+        ),
+        RepairStatus::Healthy => (
+            VerificationStatus::ContainerOnly,
+            "No JPEG header or marker issues were found, so no structural changes were needed.".to_string(),
+        ),
+        _ => (
+            VerificationStatus::ContainerOnly,
+            "Repaired JPEG container headers and markers; browser decode check will verify image rendering.".to_string(),
+        ),
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Jpeg,
             status,
+            verification_status,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: recovered,
+            notes,
+            recovered_percentage: None,
         },
         data: out,
     }
@@ -201,6 +281,8 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         }
     };
 
+    let mut has_ihdr = false;
+    let mut has_idat = false;
     let mut has_iend = false;
     let mut crc_fixed = 0usize;
 
@@ -212,6 +294,12 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         if !chunk_type.iter().all(|b| b.is_ascii_alphabetic()) {
             issues.push("Encountered non-ASCII PNG chunk type near offset".to_string());
             break;
+        }
+        if chunk_type == b"IHDR" {
+            has_ihdr = true;
+        }
+        if chunk_type == b"IDAT" {
+            has_idat = true;
         }
 
         let data_start = pos + 8;
@@ -277,22 +365,53 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         out.extend_from_slice(&PNG_IEND);
     }
 
-    let status = if issues.is_empty() {
-        actions.push("Verified PNG signature, chunk CRCs, and IEND".to_string());
+    let mut notes = Vec::new();
+    if !has_ihdr {
+        issues.push("Missing PNG IHDR header chunk".to_string());
+        notes.push("Cannot reconstruct image width, height, or color type without IHDR.".to_string());
+    }
+    if !has_idat {
+        issues.push("Missing PNG IDAT pixel data chunk".to_string());
+        notes.push("No compressed pixel data (IDAT) chunks were found in the file.".to_string());
+    }
+
+    let status = if !has_ihdr || !has_idat {
+        RepairStatus::Unrecoverable
+    } else if issues.is_empty() {
+        actions.push("Verified PNG signature, IHDR, IDAT, chunk CRCs, and IEND".to_string());
+        notes.push("All PNG chunks and CRC32 checksums are already valid. If the image still looks visually broken, the zlib pixel stream inside IDAT may be corrupted.".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
+    };
+
+    let (verification_status, plain_summary) = match status {
+        RepairStatus::Unrecoverable => (
+            VerificationStatus::Unreadable,
+            "Required PNG image headers or pixel data chunks are missing.".to_string(),
+        ),
+        RepairStatus::Healthy => (
+            VerificationStatus::ContainerOnly,
+            "All PNG chunks and checksums are already valid; no structural changes were needed.".to_string(),
+        ),
+        _ => (
+            VerificationStatus::ContainerOnly,
+            "Repaired PNG signature, chunk checksums, or end marker.".to_string(),
+        ),
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Png,
             status,
+            verification_status,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: 100.0,
+            notes,
+            recovered_percentage: None,
         },
         data: out,
     }
@@ -304,11 +423,14 @@ fn repair_webp(bytes: &[u8]) -> RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Webp,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "WebP file is too small to contain a valid RIFF header.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: vec!["WebP file is too small (< 12 bytes)".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["A valid WebP RIFF container requires at least 12 header bytes.".to_string()],
+                recovered_percentage: None,
             },
             data: bytes.to_vec(),
         };
@@ -336,22 +458,186 @@ fn repair_webp(bytes: &[u8]) -> RepairOutcome {
         actions.push("Recalculated RIFF payload size".to_string());
     }
 
+    let mut notes = Vec::new();
     let status = if issues.is_empty() {
         actions.push("Verified WebP RIFF container header".to_string());
+        notes.push("WebP RIFF header is intact. If the image still fails to render, the VP8/VP8L bitstream payload is corrupted.".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
+    };
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "WebP container header is already valid; no structural changes were needed.".to_string()
+    } else {
+        "Repaired WebP RIFF container signature or payload size header.".to_string()
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Webp,
             status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: 100.0,
+            notes,
+            recovered_percentage: None,
+        },
+        data: out,
+    }
+}
+
+fn repair_gif(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 13 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Gif,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "GIF file is too small to contain a valid header and screen descriptor.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["GIF file is too small (< 13 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid GIF requires a 6-byte header and 7-byte Logical Screen Descriptor.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = bytes.to_vec();
+
+    if !out.starts_with(b"GIF87a") && !out.starts_with(b"GIF89a") {
+        out[0..6].copy_from_slice(b"GIF89a");
+        issues.push("Missing or corrupted GIF87a/GIF89a header".to_string());
+        actions.push("Restored GIF89a header signature".to_string());
+    }
+
+    if out.last() != Some(&0x3B) {
+        out.push(0x3B);
+        issues.push("Missing GIF trailer byte (0x3B)".to_string());
+        actions.push("Appended GIF trailer byte (0x3B)".to_string());
+    }
+
+    let mut notes = Vec::new();
+    let status = if issues.is_empty() {
+        actions.push("Verified GIF header and trailer".to_string());
+        notes.push("GIF header and trailer are intact. If frames appear garbled, LZW image data blocks may be damaged.".to_string());
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "GIF header and trailer are already valid; no structural changes were needed.".to_string()
+    } else {
+        "Restored GIF header signature or missing end trailer.".to_string()
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Gif,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage: None,
+        },
+        data: out,
+    }
+}
+
+fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 26 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Bmp,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "BMP file is too small to contain a valid bitmap header.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["BMP file is too small (< 26 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid BMP requires a 14-byte file header and DIB header.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut out = bytes.to_vec();
+
+    if &out[0..2] != b"BM" {
+        out[0..2].copy_from_slice(b"BM");
+        issues.push("Corrupted BMP `BM` signature".to_string());
+        actions.push("Restored BMP `BM` signature".to_string());
+    }
+
+    let expected_size = out.len() as u32;
+    let current_size = u32::from_le_bytes([out[2], out[3], out[4], out[5]]);
+    if current_size != expected_size {
+        out[2..6].copy_from_slice(&expected_size.to_le_bytes());
+        issues.push(format!(
+            "BMP file size mismatch (header={current_size}, actual={expected_size})"
+        ));
+        actions.push("Recalculated BMP `bfSize` header".to_string());
+    }
+
+    // Update biSizeImage in BITMAPINFOHEADER (40-byte DIB header) if present
+    let dib_size = u32::from_le_bytes([out[14], out[15], out[16], out[17]]);
+    let data_offset = u32::from_le_bytes([out[10], out[11], out[12], out[13]]) as usize;
+    if dib_size >= 40 && out.len() >= 54 && data_offset < out.len() {
+        let actual_img_size = (out.len() - data_offset) as u32;
+        let current_img_size = u32::from_le_bytes([out[34], out[35], out[36], out[37]]);
+        if current_img_size != 0 && current_img_size != actual_img_size {
+            out[34..38].copy_from_slice(&actual_img_size.to_le_bytes());
+            issues.push("Mismatched BMP `biSizeImage` field".to_string());
+            actions.push("Updated BMP `biSizeImage` to match pixel payload".to_string());
+        }
+    }
+
+    let mut notes = Vec::new();
+    let status = if issues.is_empty() {
+        actions.push("Verified BMP file header and DIB dimensions".to_string());
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+    if status == RepairStatus::Healthy {
+        notes.push("BMP headers are already valid.".to_string());
+    }
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "BMP headers are already valid; no structural changes were needed.".to_string()
+    } else {
+        "Repaired BMP file signature or header size fields.".to_string()
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Bmp,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage: None,
         },
         data: out,
     }
@@ -363,16 +649,50 @@ mod tests {
 
     #[test]
     fn repairs_jpeg_missing_soi_dht_and_eoi() {
-        // Minimal SOF0 + SOS without SOI, DHT, or EOI
-        let broken = vec![
+        // Minimal DQT + SOF0 + SOS without SOI, DHT, or EOI
+        let mut broken = vec![0xFF, 0xDB, 0x00, 0x43, 0x00];
+        broken.extend_from_slice(&[16u8; 64]);
+        broken.extend_from_slice(&[
             0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF,
             0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xAA, 0xBB,
-        ];
+        ]);
         let outcome = repair_image(FileFormat::Jpeg, &broken);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(outcome.data.starts_with(&[0xFF, 0xD8]));
         assert!(outcome.data.ends_with(&[0xFF, 0xD9]));
         assert!(outcome.data.windows(2).any(|w| w == [0xFF, 0xC4]));
+    }
+
+    #[test]
+    fn marks_jpeg_without_dqt_unrecoverable() {
+        let broken = vec![
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11,
+            0x00, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xFF, 0xD9,
+        ];
+        let outcome = repair_image(FileFormat::Jpeg, &broken);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(!outcome.report.notes.is_empty());
+    }
+
+    #[test]
+    fn repairs_gif_header_and_trailer() {
+        let mut gif = b"XXXXXX".to_vec();
+        gif.extend_from_slice(&[1, 0, 1, 0, 0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0]);
+        let outcome = repair_image(FileFormat::Gif, &gif);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.starts_with(b"GIF89a"));
+        assert_eq!(outcome.data.last(), Some(&0x3B));
+    }
+
+    #[test]
+    fn repairs_bmp_signature_and_size() {
+        let mut bmp = vec![0u8; 30];
+        bmp[10] = 26; // data offset
+        bmp[14] = 12; // DIB header size
+        let outcome = repair_image(FileFormat::Bmp, &bmp);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.starts_with(b"BM"));
+        assert_eq!(u32::from_le_bytes(outcome.data[2..6].try_into().unwrap()), 30);
     }
 
     #[test]
@@ -383,6 +703,11 @@ mod tests {
         png.extend_from_slice(&13u32.to_be_bytes());
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&[0u8; 13]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        // Minimal IDAT chunk
+        png.extend_from_slice(&4u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
         png.extend_from_slice(&[0, 0, 0, 0]);
 
         let outcome = repair_image(FileFormat::Png, &png);
@@ -409,6 +734,10 @@ mod tests {
         png.extend_from_slice(&13u32.to_be_bytes());
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&[0u8; 13]);
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        png.extend_from_slice(&4u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
         png.extend_from_slice(&[0, 0, 0, 0]);
 
         let outcome = repair_image(FileFormat::Png, &png);

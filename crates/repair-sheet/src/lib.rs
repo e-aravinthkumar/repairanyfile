@@ -1,23 +1,29 @@
-use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus};
+use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus};
 
 const LOCAL_FILE_SIG: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
 const CENTRAL_DIR_SIG: [u8; 4] = [0x50, 0x4B, 0x01, 0x02];
 const EOCD_SIG: [u8; 4] = [0x50, 0x4B, 0x05, 0x06];
 
-/// Repair an XLSX/ZIP container or CSV/TSV spreadsheet.
+/// Repair an XLSX/DOCX/PPTX/ZIP container, PDF document, or CSV/TSV spreadsheet.
 pub fn repair_sheet(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     match format {
-        FileFormat::Xlsx | FileFormat::Zip => repair_zip_container(format, bytes),
+        FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx | FileFormat::Zip => {
+            repair_zip_container(format, bytes)
+        }
+        FileFormat::Pdf => repair_pdf(bytes),
         FileFormat::Csv => repair_csv(bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "This file is not a supported document, spreadsheet, or archive format.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["Not a supported spreadsheet or archive format".to_string()],
+                issues_found: vec!["Not a supported document, spreadsheet, or archive format".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["Supported formats: XLSX, DOCX, PPTX, PDF, CSV, ZIP.".to_string()],
+                recovered_percentage: None,
             },
             data: bytes.to_vec(),
         },
@@ -76,11 +82,14 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Healthy,
+                verification_status: VerificationStatus::ContainerOnly,
+                plain_summary: "Archive headers and directory index are already valid.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: Vec::new(),
                 actions_taken: vec!["Verified ZIP/OOXML local headers and Central Directory".to_string()],
-                recovered_percentage: 100.0,
+                notes: vec!["ZIP/OOXML structure is valid. If an Office app still refuses to open the file, an internal XML file inside the archive may be malformed.".to_string()],
+                recovered_percentage: Some(100.0),
             },
             data: bytes.to_vec(),
         };
@@ -162,11 +171,14 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid ZIP or Office file entries were found to rebuild the archive.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: vec!["No valid ZIP/OOXML local file headers found".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["Could not find any `PK\\x03\\x04` local file entries to rebuild the archive.".to_string()],
+                recovered_percentage: None,
             },
             data: bytes.to_vec(),
         };
@@ -216,11 +228,14 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         report: RepairReport {
             detected_format: format,
             status: RepairStatus::Repaired,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary: format!("Recovered {} file entries and rebuilt the archive directory.", entries.len()),
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: 100.0,
+            notes: Vec::new(),
+            recovered_percentage: Some(100.0),
         },
         data: out,
     }
@@ -266,24 +281,127 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
     } else {
         text.into_bytes()
     };
+    let mut notes = Vec::new();
     let status = if issues.is_empty() {
         actions.push("Verified CSV UTF-8 encoding and quote balance".to_string());
+        notes.push("CSV encoding and quote pairing are already valid.".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
+    };
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "CSV text encoding and quote pairing are already valid.".to_string()
+    } else {
+        "Cleaned invalid CSV characters or closed unbalanced quotes.".to_string()
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Csv,
             status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out_bytes.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: 100.0,
+            notes,
+            recovered_percentage: Some(100.0),
         },
         data: out_bytes,
+    }
+}
+
+fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut notes = Vec::new();
+
+    let Some(pdf_start) = bytes.windows(5).position(|w| w == b"%PDF-") else {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Pdf,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No PDF header was found anywhere in this file.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Missing `%PDF-` header signature".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["No `%PDF-` header was found anywhere in the file, so it cannot be recovered as a PDF.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    };
+
+    let mut out = if pdf_start > 0 {
+        issues.push(format!(
+            "Found {pdf_start} leading garbage byte(s) before `%PDF-` header"
+        ));
+        actions.push("Trimmed leading garbage bytes before `%PDF-` header".to_string());
+        bytes[pdf_start..].to_vec()
+    } else {
+        bytes.to_vec()
+    };
+
+    let tail_start = out.len().saturating_sub(1024);
+    let has_eof = out[tail_start..].windows(5).any(|w| w == b"%%EOF");
+    if !has_eof {
+        if !out.ends_with(b"\n") {
+            out.push(b'\n');
+        }
+        out.extend_from_slice(b"%%EOF\n");
+        issues.push("Missing `%%EOF` trailer marker".to_string());
+        actions.push("Appended `%%EOF` trailer marker".to_string());
+    }
+
+    let has_xref = out.windows(4).any(|w| w == b"xref") || out.windows(5).any(|w| w == b"/XRef");
+    if !has_xref {
+        issues.push("No PDF cross-reference (`xref`) table found".to_string());
+        notes.push("The PDF is missing its `xref` index; some viewers may require rebuilding object offsets.".to_string());
+    }
+
+    let status = if issues.is_empty() {
+        actions.push("Verified `%PDF-` header, `xref` table, and `%%EOF` trailer".to_string());
+        notes.push("PDF container markers are intact. If pages are blank or unreadable, internal object streams may be damaged.".to_string());
+        RepairStatus::Healthy
+    } else if has_xref {
+        RepairStatus::Repaired
+    } else {
+        RepairStatus::PartiallyRepaired
+    };
+
+    let (plain_summary, recovered_percentage) = match status {
+        RepairStatus::Healthy => (
+            "PDF header, index table, and end marker are already valid.".to_string(),
+            Some(100.0),
+        ),
+        RepairStatus::Repaired => (
+            "Trimmed leading garbage or restored the PDF end marker.".to_string(),
+            Some(100.0),
+        ),
+        _ => (
+            "Restored PDF markers, but the cross-reference index table is missing.".to_string(),
+            None,
+        ),
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Pdf,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage,
+        },
+        data: out,
     }
 }
 
@@ -326,5 +444,14 @@ mod tests {
         let outcome = repair_sheet(FileFormat::Csv, valid);
         assert_eq!(outcome.report.status, RepairStatus::Healthy);
         assert_eq!(outcome.data, valid);
+    }
+
+    #[test]
+    fn repairs_pdf_leading_garbage_and_missing_eof() {
+        let broken = b"JUNK%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n";
+        let outcome = repair_sheet(FileFormat::Pdf, broken);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.starts_with(b"%PDF-1.4"));
+        assert!(outcome.data.ends_with(b"%%EOF\n"));
     }
 }

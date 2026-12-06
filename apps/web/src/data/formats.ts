@@ -207,6 +207,116 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       },
     ],
   },
+  {
+    slug: "gif",
+    name: "GIF",
+    extensions: [".gif"],
+    headline: "Repair Corrupted GIF Animations Online Free",
+    metaTitle: "Repair Corrupted GIF Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix missing GIF89a headers and 0x3B trailer bytes directly in your browser using WebAssembly.",
+    summary:
+      "Restores damaged GIF87a/GIF89a header signatures and appends missing 0x3B trailer terminators.",
+    repairs: [
+      "Corrupted GIF87a or GIF89a header signature",
+      "Missing 0x3B trailer byte on truncated GIF downloads",
+    ],
+    faqs: [
+      {
+        question: "Does GIF repair preserve animation frames?",
+        answer:
+          "Yes, all intact frame blocks are kept untouched while restoring the container header and trailer.",
+      },
+    ],
+  },
+  {
+    slug: "bmp",
+    name: "BMP",
+    extensions: [".bmp"],
+    headline: "Repair Corrupted BMP Images Online Free",
+    metaTitle: "Repair Corrupted BMP Images Locally — RepairAnyFile",
+    metaDescription:
+      "Fix corrupted BMP `BM` signatures and mismatched file size headers locally in your browser.",
+    summary:
+      "Restores `BM` signatures and recalculates `bfSize` and `biSizeImage` header lengths.",
+    repairs: [
+      "Corrupted `BM` magic bytes",
+      "Mismatched `bfSize` or `biSizeImage` header fields",
+    ],
+    faqs: [
+      {
+        question: "Is BMP repair lossless?",
+        answer:
+          "Yes, pixel data is never re-encoded; only damaged header fields are repaired.",
+      },
+    ],
+  },
+  {
+    slug: "docx",
+    name: "DOCX",
+    extensions: [".docx"],
+    headline: "Repair Corrupted Word (DOCX) Documents Online Free",
+    metaTitle: "Repair Corrupted DOCX Files Locally — RepairAnyFile",
+    metaDescription:
+      "Recover unreadable Word .docx documents by rebuilding the OOXML ZIP Central Directory locally in WebAssembly.",
+    summary:
+      "Carves intact OOXML Local File Headers (`PK\\x03\\x04`) and rebuilds the Central Directory and EOCD.",
+    repairs: [
+      "Missing End-of-Central-Directory on truncated .docx files",
+      "Corrupted OOXML container directory",
+    ],
+    faqs: [
+      {
+        question: "Are my confidential Word documents uploaded?",
+        answer:
+          "Never. All DOCX recovery runs 100% locally in your browser via WebAssembly.",
+      },
+    ],
+  },
+  {
+    slug: "pptx",
+    name: "PPTX",
+    extensions: [".pptx"],
+    headline: "Repair Corrupted PowerPoint (PPTX) Decks Online Free",
+    metaTitle: "Repair Corrupted PPTX Files Locally — RepairAnyFile",
+    metaDescription:
+      "Recover unreadable PowerPoint .pptx presentations locally in your browser without uploading.",
+    summary:
+      "Carves intact OOXML Local File Headers (`PK\\x03\\x04`) and rebuilds the Central Directory and EOCD.",
+    repairs: [
+      "Missing End-of-Central-Directory on truncated .pptx files",
+      "Corrupted OOXML presentation container",
+    ],
+    faqs: [
+      {
+        question: "Is there a file size limit for PPTX repair?",
+        answer:
+          "Files up to 512 MB can be processed directly inside browser WebAssembly memory.",
+      },
+    ],
+  },
+  {
+    slug: "pdf",
+    name: "PDF",
+    extensions: [".pdf"],
+    headline: "Repair Corrupted PDF Documents Online Free",
+    metaTitle: "Repair Corrupted PDF Files Locally — RepairAnyFile",
+    metaDescription:
+      "Fix leading garbage before %PDF- headers and missing %%EOF trailers locally in your browser.",
+    summary:
+      "Trims leading garbage bytes before `%PDF-`, restores missing `%%EOF` trailers, and checks for `xref` tables.",
+    repairs: [
+      "Leading garbage bytes before `%PDF-` header",
+      "Missing `%%EOF` trailer on truncated PDF downloads",
+    ],
+    faqs: [
+      {
+        question: "Are my PDFs sent to a cloud server?",
+        answer:
+          "No. Everything runs offline-capable inside your browser Web Worker.",
+      },
+    ],
+  },
 ];
 
 export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [

@@ -1,4 +1,4 @@
-use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus};
+use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus};
 
 /// Repair a WAV or MP3 audio byte buffer.
 pub fn repair_audio(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
@@ -9,11 +9,14 @@ pub fn repair_audio(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "This file is not a supported audio format.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: vec!["Not a supported audio format".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["Supported audio formats: WAV, MP3.".to_string()],
+                recovered_percentage: None,
             },
             data: bytes.to_vec(),
         },
@@ -30,11 +33,14 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Wav,
                 status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "WAV file is too small to contain a valid RIFF header.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
                 issues_found: vec!["WAV file is too small (< 12 bytes)".to_string()],
                 actions_taken: Vec::new(),
-                recovered_percentage: 0.0,
+                notes: vec!["A valid WAV RIFF header requires at least 12 bytes.".to_string()],
+                recovered_percentage: None,
             },
             data: out,
         };
@@ -96,24 +102,48 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         issues.push("Could not locate `data` audio chunk".to_string());
     }
 
+    let mut notes = Vec::new();
     let status = if issues.is_empty() {
         actions.push("Verified WAV RIFF header and `data` chunk".to_string());
+        notes.push("WAV container and `data` chunk sizes are already valid.".to_string());
         RepairStatus::Healthy
     } else if found_data {
         RepairStatus::Repaired
     } else {
+        notes.push("No `data` audio subchunk was found; header was repaired, but audio samples may be missing.".to_string());
         RepairStatus::PartiallyRepaired
+    };
+
+    let (verification_status, plain_summary, recovered_percentage) = match status {
+        RepairStatus::Healthy => (
+            VerificationStatus::ContainerOnly,
+            "WAV container and audio data headers are already valid.".to_string(),
+            Some(100.0),
+        ),
+        RepairStatus::Repaired => (
+            VerificationStatus::ContainerOnly,
+            "Recalculated WAV RIFF and audio data chunk sizes.".to_string(),
+            Some(100.0),
+        ),
+        _ => (
+            VerificationStatus::ContainerOnly,
+            "Repaired WAV RIFF header, but no audio `data` chunk was found.".to_string(),
+            None,
+        ),
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Wav,
             status,
+            verification_status,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            recovered_percentage: 100.0,
+            notes,
+            recovered_percentage,
         },
         data: out,
     }
@@ -229,29 +259,49 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
         ));
     }
 
+    let mut notes = Vec::new();
     let status = if valid_frames == 0 {
+        notes.push("No valid MPEG Layer III frame sync headers were found in the file.".to_string());
         RepairStatus::Unrecoverable
     } else if issues.is_empty() {
         actions.push(format!("Verified {valid_frames} contiguous MPEG frames"));
+        notes.push("All MPEG audio frames are contiguous and valid.".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
     };
 
-    let recovered = if bytes.is_empty() {
-        0.0
+    let (verification_status, plain_summary, recovered) = if valid_frames == 0 || bytes.is_empty() {
+        (
+            VerificationStatus::Unreadable,
+            "No valid MP3 audio frames were found in this file.".to_string(),
+            None,
+        )
+    } else if status == RepairStatus::Healthy {
+        (
+            VerificationStatus::ContainerOnly,
+            "All MP3 audio frames are contiguous and valid.".to_string(),
+            Some(((out.len() as f32) / (bytes.len() as f32) * 100.0).min(100.0)),
+        )
     } else {
-        ((out.len() as f32) / (bytes.len() as f32) * 100.0).min(100.0)
+        (
+            VerificationStatus::ContainerOnly,
+            format!("Resynchronized {valid_frames} valid MP3 frames and removed corrupt bytes."),
+            Some(((out.len() as f32) / (bytes.len() as f32) * 100.0).min(100.0)),
+        )
     };
 
     RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Mp3,
             status,
+            verification_status,
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
+            notes,
             recovered_percentage: recovered,
         },
         data: out,

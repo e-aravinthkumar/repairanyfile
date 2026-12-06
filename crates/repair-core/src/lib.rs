@@ -8,9 +8,14 @@ pub enum FileFormat {
     Jpeg,
     Png,
     Webp,
+    Gif,
+    Bmp,
     Wav,
     Mp3,
     Xlsx,
+    Docx,
+    Pptx,
+    Pdf,
     Csv,
     Zip,
     Unknown,
@@ -26,17 +31,30 @@ pub enum RepairStatus {
     Unrecoverable,
 }
 
+/// Whether the output has been verified as decodable or only structurally checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationStatus {
+    VerifiedDecodable,
+    ContainerOnly,
+    Unreadable,
+}
+
 /// Structured report returned to the UI after diagnosis/repair.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepairReport {
     pub detected_format: FileFormat,
     pub status: RepairStatus,
+    pub verification_status: VerificationStatus,
+    pub plain_summary: String,
     pub original_size: usize,
     pub repaired_size: usize,
     pub issues_found: Vec<String>,
     pub actions_taken: Vec<String>,
-    pub recovered_percentage: f32,
+    #[serde(default)]
+    pub notes: Vec<String>,
+    pub recovered_percentage: Option<f32>,
 }
 
 /// Output of a repair operation.
@@ -70,6 +88,15 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
         return FileFormat::Wav;
     }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return FileFormat::Gif;
+    }
+    if bytes.starts_with(b"BM") && bytes.len() >= 14 {
+        return FileFormat::Bmp;
+    }
+    if bytes.starts_with(b"%PDF-") {
+        return FileFormat::Pdf;
+    }
     if bytes.starts_with(b"ID3")
         || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
     {
@@ -80,6 +107,12 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
             let lower = name.to_ascii_lowercase();
             if lower.ends_with(".xlsx") {
                 return FileFormat::Xlsx;
+            }
+            if lower.ends_with(".docx") {
+                return FileFormat::Docx;
+            }
+            if lower.ends_with(".pptx") {
+                return FileFormat::Pptx;
             }
         }
         return FileFormat::Zip;
@@ -96,6 +129,12 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         if lower.ends_with(".webp") {
             return FileFormat::Webp;
         }
+        if lower.ends_with(".gif") {
+            return FileFormat::Gif;
+        }
+        if lower.ends_with(".bmp") {
+            return FileFormat::Bmp;
+        }
         if lower.ends_with(".wav") {
             return FileFormat::Wav;
         }
@@ -104,6 +143,15 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         if lower.ends_with(".xlsx") {
             return FileFormat::Xlsx;
+        }
+        if lower.ends_with(".docx") {
+            return FileFormat::Docx;
+        }
+        if lower.ends_with(".pptx") {
+            return FileFormat::Pptx;
+        }
+        if lower.ends_with(".pdf") {
+            return FileFormat::Pdf;
         }
         if lower.ends_with(".csv") || lower.ends_with(".tsv") {
             return FileFormat::Csv;
@@ -130,11 +178,14 @@ pub fn inspect_and_repair(
     let report = RepairReport {
         detected_format: format,
         status: RepairStatus::Healthy,
+        verification_status: VerificationStatus::ContainerOnly,
+        plain_summary: "Initial magic-byte and header inspection completed.".to_string(),
         original_size: bytes.len(),
         repaired_size: bytes.len(),
         issues_found: Vec::new(),
         actions_taken: vec!["Completed initial magic-byte & header inspection".to_string()],
-        recovered_percentage: 100.0,
+        notes: Vec::new(),
+        recovered_percentage: None,
     };
 
     Ok(RepairOutcome {

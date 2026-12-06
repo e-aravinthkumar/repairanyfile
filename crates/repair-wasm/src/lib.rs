@@ -36,13 +36,18 @@ pub fn repair_file(
 
     let format = detect_format(bytes, filename_hint.as_deref());
     let outcome = match format {
-        FileFormat::Jpeg | FileFormat::Png | FileFormat::Webp => {
-            repair_image::repair_image(format, bytes)
-        }
+        FileFormat::Jpeg
+        | FileFormat::Png
+        | FileFormat::Webp
+        | FileFormat::Gif
+        | FileFormat::Bmp => repair_image::repair_image(format, bytes),
         FileFormat::Wav | FileFormat::Mp3 => repair_audio::repair_audio(format, bytes),
-        FileFormat::Xlsx | FileFormat::Csv | FileFormat::Zip => {
-            repair_sheet::repair_sheet(format, bytes)
-        }
+        FileFormat::Xlsx
+        | FileFormat::Docx
+        | FileFormat::Pptx
+        | FileFormat::Pdf
+        | FileFormat::Csv
+        | FileFormat::Zip => repair_sheet::repair_sheet(format, bytes),
         FileFormat::Unknown => {
             return Err(JsValue::from_str(
                 &RepairError::UnsupportedFormat.to_string(),

@@ -1,20 +1,27 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Archive,
   CheckCircle2,
   Download,
   FileWarning,
   Heart,
+  Info,
   Loader2,
   ShieldCheck,
+  Trash2,
   UploadCloud,
   Wrench,
+  XCircle,
 } from "lucide-react";
-import { repairFileLocally, type ClientRepairResult } from "@/lib/repairClient";
+import { repairFileLocally } from "@/lib/repairClient";
 import { createSampleCorruptedFile, type SampleKind } from "@/lib/sampleFiles";
+import { createStoredZipBlob } from "@/lib/zipBundle";
 import { PreviewPanel } from "@/components/PreviewPanel";
 import { DonationModal } from "@/components/DonationModal";
+import type { ClientRepairResult, QueueItem } from "@/types/repair";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -30,73 +37,188 @@ function isSupporterAlready(): boolean {
   }
 }
 
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function formatDecodeBadge(result: ClientRepairResult): {
+  label: string;
+  tone: "good" | "warn" | "bad";
+} | null {
+  const { beforeProbe, afterProbe } = result;
+  if (!afterProbe) return null;
+
+  const meta =
+    afterProbe.width && afterProbe.height
+      ? ` (${afterProbe.width}×${afterProbe.height})`
+      : afterProbe.durationSec !== undefined
+        ? ` (${afterProbe.durationSec.toFixed(1)}s)`
+        : "";
+
+  if (beforeProbe && !beforeProbe.decodable && afterProbe.decodable) {
+    return {
+      label: `Before: Failed to open -> After: Opens cleanly${meta}`,
+      tone: "good",
+    };
+  }
+  if (afterProbe.decodable) {
+    return { label: `Opens cleanly${meta}`, tone: "good" };
+  }
+  return { label: "Decoder check failed", tone: "bad" };
+}
+
 export function RepairDropzone() {
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedName, setSelectedName] = useState<string | null>(null);
-  const [result, setResult] = useState<ClientRepairResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [donationOpen, setDonationOpen] = useState(false);
+  const isRunningRef = useRef(false);
+  const queueRef = useRef<QueueItem[]>([]);
 
-  async function handleFile(file: File) {
-    setError(null);
-    setResult(null);
-    setDonationOpen(false);
-    setSelectedName(file.name);
-    setIsProcessing(true);
+  const [isDragging, setIsDragging] = useState(false);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [isBundlingZip, setIsBundlingZip] = useState(false);
+  const [donationContext, setDonationContext] = useState<{
+    filename: string;
+    recoveredPercentage: number | null;
+    durationMs: number;
+  } | null>(null);
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+
+  async function processQueueSequentially() {
+    if (isRunningRef.current) return;
+    isRunningRef.current = true;
 
     try {
-      const repaired = await repairFileLocally(file);
-      setResult(repaired);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to inspect file");
+      while (true) {
+        const nextItem = queueRef.current.find((item) => item.status === "pending");
+        if (!nextItem) break;
+
+        setQueue((prev) =>
+          prev.map((item) =>
+            item.id === nextItem.id ? { ...item, status: "processing" } : item,
+          ),
+        );
+
+        try {
+          const result = await repairFileLocally(nextItem.file);
+          setQueue((prev) =>
+            prev.map((item) =>
+              item.id === nextItem.id
+                ? { ...item, status: "done", result }
+                : item,
+            ),
+          );
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Failed to inspect file";
+          setQueue((prev) =>
+            prev.map((item) =>
+              item.id === nextItem.id
+                ? { ...item, status: "error", error: message }
+                : item,
+            ),
+          );
+        }
+      }
     } finally {
-      setIsProcessing(false);
+      isRunningRef.current = false;
     }
   }
 
+  function enqueueFiles(files: File[]) {
+    if (files.length === 0) return;
+    const newItems: QueueItem[] = files.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      status: "pending",
+    }));
+    const updated = [...queueRef.current, ...newItems];
+    queueRef.current = updated;
+    setQueue(updated);
+    void processQueueSequentially();
+  }
+
   function onInputChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (file) {
-      void handleFile(file);
-    }
+    enqueueFiles(files);
   }
 
   function onDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) {
-      void handleFile(file);
-    }
+    const files = Array.from(event.dataTransfer.files ?? []);
+    enqueueFiles(files);
   }
 
-  function onDownload() {
-    if (!result || !selectedName) return;
-    const url = URL.createObjectURL(result.repairedBlob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `repaired_${selectedName}`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+  function onDownloadItem(item: QueueItem) {
+    if (!item.result) return;
+    const { result } = item;
+    const prefix =
+      result.report.status === "healthy" ? "checked_" : "repaired_";
+    triggerBlobDownload(result.repairedBlob, `${prefix}${item.file.name}`);
 
     const wasRecovered =
       result.report.status === "repaired" ||
       result.report.status === "partially_repaired";
     if (wasRecovered && !isSupporterAlready()) {
-      setDonationOpen(true);
+      setDonationContext({
+        filename: item.file.name,
+        recoveredPercentage: result.report.recoveredPercentage,
+        durationMs: result.durationMs,
+      });
     }
   }
 
-  const showSupportBanner =
-    result !== null &&
-    (result.report.status === "repaired" ||
-      result.report.status === "partially_repaired");
+  const recoverableItems = queue.filter(
+    (item) =>
+      item.status === "done" &&
+      item.result &&
+      item.result.report.status !== "unrecoverable",
+  );
+
+  async function onDownloadAllZip() {
+    if (recoverableItems.length < 2) return;
+    setIsBundlingZip(true);
+    try {
+      const entries = recoverableItems.map((item) => ({
+        name: `${item.result!.report.status === "healthy" ? "checked_" : "repaired_"}${item.file.name}`,
+        blob: item.result!.repairedBlob,
+      }));
+      const zipBlob = await createStoredZipBlob(entries);
+      triggerBlobDownload(zipBlob, "repaired_files.zip");
+
+      const anyRecovered = recoverableItems.some(
+        (item) =>
+          item.result!.report.status === "repaired" ||
+          item.result!.report.status === "partially_repaired",
+      );
+      if (anyRecovered && !isSupporterAlready()) {
+        const totalDuration = recoverableItems.reduce(
+          (sum, item) => sum + item.result!.durationMs,
+          0,
+        );
+        setDonationContext({
+          filename: "repaired_files.zip",
+          recoveredPercentage: null,
+          durationMs: totalDuration,
+        });
+      }
+    } finally {
+      setIsBundlingZip(false);
+    }
+  }
+
+  const isAnyProcessing = queue.some((item) => item.status === "processing");
 
   return (
     <section aria-label="Local file repair workspace" className="w-full max-w-3xl mx-auto">
@@ -117,12 +239,13 @@ export function RepairDropzone() {
           ref={fileInputRef}
           id={inputId}
           type="file"
+          multiple
           onChange={onInputChange}
           className="sr-only"
         />
 
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-          {isProcessing ? (
+          {isAnyProcessing ? (
             <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
           ) : (
             <UploadCloud className="h-7 w-7" aria-hidden="true" />
@@ -130,13 +253,13 @@ export function RepairDropzone() {
         </div>
 
         <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-          {isProcessing
-            ? `Repairing ${selectedName ?? "file"} locally...`
-            : "Drop a corrupted file to repair"}
+          {isAnyProcessing
+            ? "Repairing files locally..."
+            : "Drop corrupted files to repair"}
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Supports JPEG, PNG, WebP, WAV, MP3, XLSX, CSV, and ZIP. Runs 100% in your
-          browser via WebAssembly.
+          Supports JPEG, PNG, WebP, GIF, BMP, WAV, MP3, XLSX, DOCX, PPTX, PDF,
+          CSV, and ZIP. Runs 100% in your browser via WebAssembly.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -145,7 +268,7 @@ export function RepairDropzone() {
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
-            Choose File
+            Choose Files
           </label>
         </div>
 
@@ -161,9 +284,8 @@ export function RepairDropzone() {
             <button
               key={sample.kind}
               type="button"
-              disabled={isProcessing}
-              onClick={() => void handleFile(createSampleCorruptedFile(sample.kind))}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              onClick={() => enqueueFiles([createSampleCorruptedFile(sample.kind)])}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               {sample.label}
             </button>
@@ -176,111 +298,266 @@ export function RepairDropzone() {
         </div>
       </div>
 
-      <div aria-live="polite" className="mt-6">
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
-          >
-            <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <p className="font-semibold">Unable to process file</p>
-              <p className="mt-1">{error}</p>
-            </div>
-          </div>
-        )}
-
-        {result && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <CheckCircle2
-                  className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
-                  aria-hidden="true"
-                />
-                <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">
-                    {selectedName}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Format:{" "}
-                    <span className="font-mono uppercase">
-                      {result.report.detectedFormat}
-                    </span>{" "}
-                    • Status:{" "}
-                    <span className="font-medium capitalize">
-                      {result.report.status.replace("_", " ")}
-                    </span>{" "}
-                    • {result.durationMs} ms (WASM v{result.engineVersion})
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={onDownload}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                Download ({formatBytes(result.report.repairedSize)})
-              </button>
-            </div>
-
-            {result.report.issuesFound.length > 0 && (
-              <div className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                <p className="font-semibold mb-1">Issues Detected</p>
-                <ul className="list-disc pl-4 space-y-0.5">
-                  {result.report.issuesFound.map((issue) => (
-                    <li key={issue}>{issue}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {result.report.actionsTaken.length > 0 && (
-              <ul className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                {result.report.actionsTaken.map((action) => (
-                  <li key={action} className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span>{action}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <PreviewPanel
-              format={result.report.detectedFormat}
-              blob={result.repairedBlob}
-              filename={selectedName ?? "file"}
-            />
-
-            {showSupportBanner && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                <span className="text-emerald-900 dark:text-emerald-200">
-                  Saved your file locally with zero uploads. Want to help keep
-                  RepairAnyFile free?
-                </span>
+      {queue.length > 0 && (
+        <div className="mt-6 space-y-4" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {queue.length} file{queue.length === 1 ? "" : "s"} in session
+            </p>
+            <div className="flex items-center gap-2">
+              {recoverableItems.length >= 2 && (
                 <button
                   type="button"
-                  onClick={() => setDonationOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                  disabled={isBundlingZip}
+                  onClick={() => void onDownloadAllZip()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-                  Support Project
+                  <Archive className="h-4 w-4" aria-hidden="true" />
+                  {isBundlingZip
+                    ? "Packaging ZIP..."
+                    : `Download All Repaired (${recoverableItems.length})`}
                 </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                disabled={isAnyProcessing}
+                onClick={() => setQueue([])}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear
+              </button>
+            </div>
           </div>
-        )}
-      </div>
 
-      {result && selectedName && (
+          {queue.map((item) => {
+            if (item.status === "pending" || item.status === "processing") {
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex items-center gap-3">
+                    <Loader2
+                      className={`h-5 w-5 text-emerald-600 ${
+                        item.status === "processing" ? "animate-spin" : "opacity-40"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold">{item.file.name}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {item.status === "processing"
+                          ? "Inspecting & repairing locally..."
+                          : "Queued"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (item.status === "error") {
+              return (
+                <div
+                  key={item.id}
+                  role="alert"
+                  className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+                >
+                  <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">{item.file.name}</p>
+                    <p className="mt-0.5 text-xs">{item.error}</p>
+                  </div>
+                </div>
+              );
+            }
+
+            const result = item.result!;
+            const { report } = result;
+            const decodeBadge = formatDecodeBadge(result);
+            const showSupportBanner =
+              report.status === "repaired" ||
+              report.status === "partially_repaired";
+
+            const statusLabel =
+              report.status === "healthy"
+                ? "No Header Issues Found"
+                : report.status === "repaired"
+                  ? "Repaired"
+                  : report.status === "partially_repaired"
+                    ? "Partially Repaired"
+                    : "Unrecoverable";
+
+            return (
+              <div
+                key={item.id}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                {/* 1. Verdict */}
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    {report.status === "repaired" && (
+                      <CheckCircle2
+                        className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {report.status === "partially_repaired" && (
+                      <AlertTriangle
+                        className="h-6 w-6 text-amber-500"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {report.status === "healthy" && (
+                      <Info
+                        className="h-6 w-6 text-sky-600 dark:text-sky-400"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {report.status === "unrecoverable" && (
+                      <XCircle
+                        className="h-6 w-6 text-rose-600 dark:text-rose-400"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                        {item.file.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Format:{" "}
+                        <span className="font-mono uppercase">
+                          {report.detectedFormat}
+                        </span>{" "}
+                        • Verdict: <span className="font-medium">{statusLabel}</span>{" "}
+                        • {result.durationMs} ms (WASM v{result.engineVersion})
+                      </p>
+                      {decodeBadge && (
+                        <p
+                          className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium ${
+                            decodeBadge.tone === "good"
+                              ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                              : "bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                          }`}
+                        >
+                          {decodeBadge.label}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {report.status !== "unrecoverable" && (
+                    <button
+                      type="button"
+                      onClick={() => onDownloadItem(item)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      {report.status === "healthy"
+                        ? `Download Checked (${formatBytes(report.repairedSize)})`
+                        : `Download Repaired (${formatBytes(report.repairedSize)})`}
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. What We Fixed / Why Not Repaired */}
+                <div
+                  className={`mt-4 rounded-xl p-3 text-xs ${
+                    report.status === "unrecoverable"
+                      ? "bg-rose-50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                      : "bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-200"
+                  }`}
+                >
+                  <p className="font-semibold">{report.plainSummary}</p>
+                  {report.notes && report.notes.length > 0 && (
+                    <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
+                      {report.notes.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* 3. Technical Log (Collapsed) */}
+                {(report.issuesFound.length > 0 ||
+                  report.actionsTaken.length > 0) && (
+                  <details className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+                    <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-400">
+                      Technical Log ({report.issuesFound.length} issue
+                      {report.issuesFound.length === 1 ? "" : "s"},{" "}
+                      {report.actionsTaken.length} action
+                      {report.actionsTaken.length === 1 ? "" : "s"})
+                    </summary>
+                    {report.issuesFound.length > 0 && (
+                      <div className="mt-2">
+                        <p className="font-semibold text-amber-800 dark:text-amber-300">
+                          Issues Detected
+                        </p>
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                          {report.issuesFound.map((issue) => (
+                            <li key={issue}>{issue}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {report.actionsTaken.length > 0 && (
+                      <div className="mt-2">
+                        <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                          Actions Taken
+                        </p>
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                          {report.actionsTaken.map((action) => (
+                            <li key={action}>{action}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </details>
+                )}
+
+                <PreviewPanel
+                  format={report.detectedFormat}
+                  blob={result.repairedBlob}
+                  filename={item.file.name}
+                  afterProbe={result.afterProbe}
+                />
+
+                {showSupportBanner && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                    <span className="text-emerald-900 dark:text-emerald-200">
+                      Saved your file locally with zero uploads. Want to help keep
+                      RepairAnyFile free?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDonationContext({
+                          filename: item.file.name,
+                          recoveredPercentage: report.recoveredPercentage,
+                          durationMs: result.durationMs,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                      Support Project
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {donationContext && (
         <DonationModal
-          open={donationOpen}
-          onClose={() => setDonationOpen(false)}
-          filename={selectedName}
-          recoveredPercentage={result.report.recoveredPercentage}
-          durationMs={result.durationMs}
+          open={true}
+          onClose={() => setDonationContext(null)}
+          filename={donationContext.filename}
+          recoveredPercentage={donationContext.recoveredPercentage}
+          durationMs={donationContext.durationMs}
         />
       )}
     </section>

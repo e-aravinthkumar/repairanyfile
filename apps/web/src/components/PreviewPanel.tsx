@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { FileFormat } from "@/types/repair";
+import { Download } from "lucide-react";
+import { salvageImageViaCanvas } from "@/lib/mediaProbe";
+import type { FileFormat, MediaProbeResult } from "@/types/repair";
 
 interface PreviewPanelProps {
   format: FileFormat;
   blob: Blob;
   filename: string;
+  afterProbe?: MediaProbeResult;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -42,9 +45,24 @@ function parseCsvPreview(text: string): string[][] {
     .map((line) => splitCsvLine(line).slice(0, 8));
 }
 
-export function PreviewPanel({ format, blob, filename }: PreviewPanelProps) {
+function cleanFilename(filename: string, ext: ".jpg" | ".png"): string {
+  const dotIdx = filename.lastIndexOf(".");
+  const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+  return `clean_${stem}${ext}`;
+}
+
+export function PreviewPanel({
+  format,
+  blob,
+  filename,
+  afterProbe,
+}: PreviewPanelProps) {
   const objectUrl = useMemo(() => URL.createObjectURL(blob), [blob]);
   const [csvRows, setCsvRows] = useState<string[][] | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [isSalvaging, setIsSalvaging] = useState(false);
+  const [salvageError, setSalvageError] = useState<string | null>(null);
+  const decodeFailed = failedUrl === objectUrl;
 
   useEffect(() => {
     return () => {
@@ -67,18 +85,74 @@ export function PreviewPanel({ format, blob, filename }: PreviewPanelProps) {
     };
   }, [blob, format]);
 
-  if (format === "jpeg" || format === "png" || format === "webp") {
+  async function handleSaveCleanCopy() {
+    setSalvageError(null);
+    setIsSalvaging(true);
+    try {
+      const isJpeg = format === "jpeg";
+      const targetMime = isJpeg ? "image/jpeg" : "image/png";
+      const cleanBlob = await salvageImageViaCanvas(blob, targetMime);
+      const url = URL.createObjectURL(cleanBlob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = cleanFilename(filename, isJpeg ? ".jpg" : ".png");
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setSalvageError(
+        err instanceof Error ? err.message : "Canvas re-encoding failed",
+      );
+    } finally {
+      setIsSalvaging(false);
+    }
+  }
+
+  if (
+    format === "jpeg" ||
+    format === "png" ||
+    format === "webp" ||
+    format === "gif" ||
+    format === "bmp"
+  ) {
     return (
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
-        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Recovered Image Preview
-        </p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={objectUrl}
-          alt={`Preview of repaired ${filename}`}
-          className="mx-auto max-h-80 rounded-lg object-contain"
-        />
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Image Preview
+          </p>
+          {afterProbe?.decodable && !decodeFailed && (
+            <button
+              type="button"
+              disabled={isSalvaging}
+              onClick={() => void handleSaveCleanCopy()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
+            </button>
+          )}
+        </div>
+        {salvageError && (
+          <p className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+            {salvageError}
+          </p>
+        )}
+        {decodeFailed ? (
+          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+            Browser decoder could not render this image — the compressed pixel
+            bitstream is damaged beyond container-level repair.
+          </p>
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={objectUrl}
+            alt={`Preview of ${filename}`}
+            onError={() => setFailedUrl(objectUrl)}
+            className="mx-auto max-h-80 rounded-lg object-contain"
+          />
+        )}
       </div>
     );
   }
@@ -87,11 +161,23 @@ export function PreviewPanel({ format, blob, filename }: PreviewPanelProps) {
     return (
       <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
         <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Recovered Audio Playback
+          Audio Playback
         </p>
-        <audio controls src={objectUrl} className="w-full">
-          Your browser does not support audio playback.
-        </audio>
+        {decodeFailed ? (
+          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+            Browser audio decoder could not play this file — the audio stream may
+            be damaged beyond header repair.
+          </p>
+        ) : (
+          <audio
+            controls
+            src={objectUrl}
+            onError={() => setFailedUrl(objectUrl)}
+            className="w-full"
+          >
+            Your browser does not support audio playback.
+          </audio>
+        )}
       </div>
     );
   }
@@ -117,7 +203,10 @@ export function PreviewPanel({ format, blob, filename }: PreviewPanelProps) {
             {body.map((row, rIdx) => (
               <tr key={rIdx}>
                 {row.map((cell, cIdx) => (
-                  <td key={cIdx} className="px-3 py-1.5 text-slate-700 dark:text-slate-300">
+                  <td
+                    key={cIdx}
+                    className="px-3 py-1.5 text-slate-700 dark:text-slate-300"
+                  >
                     {cell}
                   </td>
                 ))}
