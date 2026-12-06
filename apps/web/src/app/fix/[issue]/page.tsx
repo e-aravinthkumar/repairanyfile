@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Lock } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { RepairDropzone } from "@/components/RepairDropzone";
-import { FIX_ISSUE_PAGES } from "@/data/formats";
+import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
+import type { SampleKind } from "@/lib/sampleFiles";
 
 export function generateStaticParams() {
   return FIX_ISSUE_PAGES.map((item) => ({ issue: item.slug }));
@@ -36,6 +37,8 @@ export default async function FixIssuePage({
   const entry = FIX_ISSUE_PAGES.find((item) => item.slug === issue);
   if (!entry) notFound();
 
+  const formatEntry = FORMAT_SEO_PAGES.find((f) => f.slug === entry.formatSlug);
+
   return (
     <>
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
@@ -58,7 +61,7 @@ export default async function FixIssuePage({
             className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to {entry.formatSlug.toUpperCase()} repair
+            Back to {formatEntry?.name ?? entry.formatSlug.toUpperCase()} repair
           </Link>
 
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -70,7 +73,11 @@ export default async function FixIssuePage({
         </div>
 
         <div className="mt-8">
-          <RepairDropzone />
+          <RepairDropzone
+            targetFormatName={formatEntry?.name ?? entry.formatSlug.toUpperCase()}
+            accept={formatEntry?.extensions.join(",")}
+            defaultSample={entry.formatSlug as SampleKind}
+          />
         </div>
 
         <section className="mx-auto mt-12 max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
@@ -78,6 +85,30 @@ export default async function FixIssuePage({
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             {entry.howWeFixIt}
           </p>
+          {formatEntry && (
+            <>
+              <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                {formatEntry.repairs.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-5">
+                <Link
+                  href={`/repair/${formatEntry.slug}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Open full {formatEntry.name} repair guide &amp; FAQs
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </>
+          )}
         </section>
       </main>
     </>

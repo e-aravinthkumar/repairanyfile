@@ -17,7 +17,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { repairFileLocally } from "@/lib/repairClient";
-import { createSampleCorruptedFile, type SampleKind } from "@/lib/sampleFiles";
+import {
+  createSampleCorruptedFile,
+  SAMPLE_LABELS,
+  type SampleKind,
+} from "@/lib/sampleFiles";
 import { createStoredZipBlob } from "@/lib/zipBundle";
 import { PreviewPanel } from "@/components/PreviewPanel";
 import { DonationModal } from "@/components/DonationModal";
@@ -74,7 +78,17 @@ function formatDecodeBadge(result: ClientRepairResult): {
   return { label: "Decoder check failed", tone: "bad" };
 }
 
-export function RepairDropzone() {
+interface RepairDropzoneProps {
+  targetFormatName?: string;
+  accept?: string;
+  defaultSample?: SampleKind;
+}
+
+export function RepairDropzone({
+  targetFormatName,
+  accept,
+  defaultSample,
+}: RepairDropzoneProps = {}) {
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
@@ -240,6 +254,7 @@ export function RepairDropzone() {
           id={inputId}
           type="file"
           multiple
+          accept={accept}
           onChange={onInputChange}
           className="sr-only"
         />
@@ -255,11 +270,14 @@ export function RepairDropzone() {
         <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
           {isAnyProcessing
             ? "Repairing files locally..."
-            : "Drop corrupted files to repair"}
+            : targetFormatName
+              ? `Drop corrupted ${targetFormatName} files to repair`
+              : "Drop corrupted files to repair"}
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Supports JPEG, PNG, WebP, GIF, BMP, WAV, MP3, XLSX, DOCX, PPTX, PDF,
-          CSV, and ZIP. Runs 100% in your browser via WebAssembly.
+          {targetFormatName && accept
+            ? `Accepts ${accept} files (or drop any supported format). Runs 100% in your browser via WebAssembly.`
+            : "Supports JPEG, PNG, WebP, GIF, BMP, WAV, MP3, XLSX, DOCX, PPTX, PDF, CSV, and ZIP. Runs 100% in your browser via WebAssembly."}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -268,26 +286,31 @@ export function RepairDropzone() {
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2"
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
-            Choose Files
+            {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
           </label>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>No file handy? Try a broken sample:</span>
-          {(
-            [
-              { kind: "png", label: "Broken PNG" },
-              { kind: "wav", label: "Broken WAV" },
-              { kind: "csv", label: "Broken CSV" },
-            ] as { kind: SampleKind; label: string }[]
-          ).map((sample) => (
+          <span>
+            {targetFormatName && defaultSample
+              ? `No ${targetFormatName} file handy? Try a broken sample:`
+              : "No file handy? Try a broken sample:"}
+          </span>
+          {(defaultSample
+            ? [defaultSample]
+            : (["jpeg", "png", "wav", "csv", "pdf"] as SampleKind[])
+          ).map((kind) => (
             <button
-              key={sample.kind}
+              key={kind}
               type="button"
-              onClick={() => enqueueFiles([createSampleCorruptedFile(sample.kind)])}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              onClick={() => enqueueFiles([createSampleCorruptedFile(kind)])}
+              className={`rounded-lg border px-2.5 py-1 font-medium transition-colors ${
+                defaultSample === kind
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
             >
-              {sample.label}
+              {SAMPLE_LABELS[kind]}
             </button>
           ))}
         </div>
