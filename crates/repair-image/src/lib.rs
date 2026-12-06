@@ -441,6 +441,14 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+fn is_webp_metadata_chunk(fourcc: &[u8]) -> bool {
+    matches!(fourcc, b"EXIF" | b"ICCP" | b"XMP ")
+}
+
+fn is_webp_image_chunk(fourcc: &[u8]) -> bool {
+    matches!(fourcc, b"VP8 " | b"VP8L" | b"VP8X" | b"ALPH" | b"ANIM" | b"ANMF")
+}
+
 fn repair_webp(bytes: &[u8]) -> RepairOutcome {
     if bytes.len() < 12 {
         return RepairOutcome {
@@ -462,39 +470,134 @@ fn repair_webp(bytes: &[u8]) -> RepairOutcome {
 
     let mut issues = Vec::new();
     let mut actions = Vec::new();
-    let mut out = bytes.to_vec();
+    let mut out = Vec::with_capacity(bytes.len() + 16);
 
-    if &out[0..4] != b"RIFF" {
-        out[0..4].copy_from_slice(b"RIFF");
+    if &bytes[0..4] != b"RIFF" {
         issues.push("Corrupted RIFF header in WebP".to_string());
         actions.push("Restored RIFF signature".to_string());
     }
-    if &out[8..12] != b"WEBP" {
-        out[8..12].copy_from_slice(b"WEBP");
+    if &bytes[8..12] != b"WEBP" {
         issues.push("Corrupted WEBP FourCC marker".to_string());
         actions.push("Restored WEBP FourCC marker".to_string());
     }
+
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&[0u8; 4]); // placeholder for RIFF size
+    out.extend_from_slice(b"WEBP");
+
+    let mut pos = 12usize;
+    let mut has_image_chunk = false;
+
+    while pos + 8 <= bytes.len() {
+        let fourcc = &bytes[pos..pos + 4];
+        if !fourcc
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || b == b' ')
+        {
+            issues.push(format!("Stopped at invalid WebP chunk FourCC at offset {pos}"));
+            actions.push("Trimmed trailing non-chunk garbage".to_string());
+            break;
+        }
+
+        let declared_size =
+            u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]])
+                as usize;
+        let data_start = pos + 8;
+        let available = bytes.len() - data_start;
+
+        if declared_size > available {
+            let chunk_name = String::from_utf8_lossy(fourcc);
+            if is_webp_metadata_chunk(fourcc) {
+                issues.push(format!(
+                    "Truncated {chunk_name} metadata chunk (declared {declared_size} B, available {available} B)"
+                ));
+                actions.push(format!("Removed truncated {chunk_name} metadata chunk"));
+                break;
+            }
+            issues.push(format!(
+                "Truncated {chunk_name} chunk (declared {declared_size} B, available {available} B)"
+            ));
+            actions.push(format!("Clamped {chunk_name} chunk size to {available} bytes"));
+            out.extend_from_slice(fourcc);
+            out.extend_from_slice(&(available as u32).to_le_bytes());
+            out.extend_from_slice(&bytes[data_start..]);
+            if available % 2 == 1 {
+                out.push(0x00);
+                actions.push("Added even-byte RIFF padding".to_string());
+            }
+            if is_webp_image_chunk(fourcc) {
+                has_image_chunk = true;
+            }
+            pos = bytes.len();
+            break;
+        }
+
+        if is_webp_image_chunk(fourcc) {
+            has_image_chunk = true;
+        }
+
+        out.extend_from_slice(fourcc);
+        out.extend_from_slice(&(declared_size as u32).to_le_bytes());
+        out.extend_from_slice(&bytes[data_start..data_start + declared_size]);
+
+        let mut next_pos = data_start + declared_size;
+        if declared_size % 2 == 1 {
+            if next_pos < bytes.len() && bytes[next_pos] == 0x00 {
+                out.push(0x00);
+                next_pos += 1;
+            } else {
+                out.push(0x00);
+                issues.push("Missing RIFF even-byte padding after odd-sized WebP chunk".to_string());
+                actions.push("Inserted missing RIFF pad byte".to_string());
+            }
+        }
+        pos = next_pos;
+    }
+
+    if pos < bytes.len() && bytes.len() - pos < 8 {
+        issues.push("Truncated trailing WebP chunk header".to_string());
+        actions.push("Removed incomplete trailing chunk bytes".to_string());
+    }
+
+    if !has_image_chunk && bytes.len() > 12 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Webp,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid WebP image chunks (VP8, VP8L, VP8X, or ANMF) were found.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["No valid WebP image chunk found after RIFF header".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid WebP image requires at least one VP8, VP8L, or ANMF bitstream chunk.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     let expected_size = (out.len() - 8) as u32;
-    let current_size = u32::from_le_bytes([out[4], out[5], out[6], out[7]]);
+    let current_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    out[4..8].copy_from_slice(&expected_size.to_le_bytes());
     if current_size != expected_size {
-        out[4..8].copy_from_slice(&expected_size.to_le_bytes());
         issues.push("Mismatched RIFF payload size in WebP header".to_string());
         actions.push("Recalculated RIFF payload size".to_string());
     }
 
     let mut notes = Vec::new();
     let status = if issues.is_empty() {
-        actions.push("Verified WebP RIFF container header".to_string());
-        notes.push("WebP RIFF header is intact. If the image still fails to render, the VP8/VP8L bitstream payload is corrupted.".to_string());
+        actions.push("Verified WebP RIFF header and chunk structure".to_string());
+        notes.push("WebP RIFF header and chunks are intact. If the image still fails to render, the VP8/VP8L bitstream payload is corrupted.".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
     };
 
     let plain_summary = if status == RepairStatus::Healthy {
-        "WebP container header is already valid; no structural changes were needed.".to_string()
+        "WebP container and chunks are already valid; no structural changes were needed.".to_string()
     } else {
-        "Repaired WebP RIFF container signature or payload size header.".to_string()
+        "Repaired WebP RIFF container header and chunk structure.".to_string()
     };
 
     RepairOutcome {
@@ -767,6 +870,46 @@ mod tests {
     #[test]
     fn rejects_undersized_webp_as_unrecoverable() {
         let outcome = repair_image(FileFormat::Webp, b"RIFF1234");
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn repairs_webp_odd_chunk_padding_and_truncated_exif() {
+        let mut webp = Vec::new();
+        webp.extend_from_slice(b"RIFF");
+        webp.extend_from_slice(&0u32.to_le_bytes());
+        webp.extend_from_slice(b"WEBP");
+        // Odd-sized VP8 chunk (5 bytes) missing its 0x00 RIFF pad byte
+        webp.extend_from_slice(b"VP8 ");
+        webp.extend_from_slice(&5u32.to_le_bytes());
+        webp.extend_from_slice(&[1, 2, 3, 4, 5]);
+        // Truncated EXIF chunk (claims 100 bytes, only 4 available)
+        webp.extend_from_slice(b"EXIF");
+        webp.extend_from_slice(&100u32.to_le_bytes());
+        webp.extend_from_slice(&[0xAA, 0xBB, 0xCC, 0xDD]);
+
+        let outcome = repair_image(FileFormat::Webp, &webp);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        // Should be: 12 (RIFF header) + 8 (VP8 header) + 5 (payload) + 1 (pad) = 26 bytes
+        assert_eq!(outcome.data.len(), 26);
+        assert_eq!(
+            u32::from_le_bytes(outcome.data[4..8].try_into().unwrap()),
+            18
+        );
+        assert_eq!(outcome.data[25], 0x00);
+    }
+
+    #[test]
+    fn rejects_webp_without_image_chunks_as_unrecoverable() {
+        let mut webp = Vec::new();
+        webp.extend_from_slice(b"RIFF");
+        webp.extend_from_slice(&16u32.to_le_bytes());
+        webp.extend_from_slice(b"WEBP");
+        webp.extend_from_slice(b"EXIF");
+        webp.extend_from_slice(&4u32.to_le_bytes());
+        webp.extend_from_slice(&[1, 2, 3, 4]);
+
+        let outcome = repair_image(FileFormat::Webp, &webp);
         assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
     }
 
