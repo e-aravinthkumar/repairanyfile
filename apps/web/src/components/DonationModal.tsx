@@ -31,6 +31,43 @@ interface DonationModalProps {
   durationMs: number;
 }
 
+let supportsDisplayTransition: boolean | undefined;
+function canTransitionDisplay(): boolean {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  void getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit(): boolean {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
+async function closeTopLayer(dialog: HTMLDialogElement) {
+  if (!dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute("data-closing", "");
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 500)),
+      ]);
+    }
+    if (!dialog.hasAttribute("data-closing")) return;
+    dialog.removeAttribute("data-closing");
+  }
+  dialog.close();
+}
+
 export function DonationModal({
   open,
   onClose,
@@ -46,11 +83,24 @@ export function DonationModal({
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      dialog.removeAttribute("data-closing");
       dialog.showModal();
     } else if (!open && dialog.open) {
-      dialog.close();
+      void closeTopLayer(dialog);
     }
   }, [open]);
+
+  // Route native cancel (Esc) through closeTopLayer so exit animations play
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onCancel = (e: Event) => {
+      e.preventDefault();
+      void closeTopLayer(dialog);
+    };
+    dialog.addEventListener("cancel", onCancel);
+    return () => dialog.removeEventListener("cancel", onCancel);
+  }, []);
 
   // Fallback light-dismiss for browsers without native `closedby="any"` support (e.g. Safari)
   useEffect(() => {
@@ -72,7 +122,7 @@ export function DonationModal({
     };
     const onPointerUp = (e: PointerEvent) => {
       if (pressedOutside && isOutside(e)) {
-        dialog.close();
+        void closeTopLayer(dialog);
       }
     };
 
@@ -111,7 +161,7 @@ export function DonationModal({
         </div>
         <button
           type="button"
-          onClick={() => dialogRef.current?.close()}
+          onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
           aria-label="Close contribution dialog"
           className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
@@ -197,7 +247,7 @@ export function DonationModal({
       <div className="mt-5 flex justify-end">
         <button
           type="button"
-          onClick={() => dialogRef.current?.close()}
+          onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
           className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400"
         >
           Maybe later

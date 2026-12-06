@@ -99,7 +99,7 @@ export default function HomePage() {
         <section
           id="supported-formats"
           aria-labelledby="supported-formats-heading"
-          className="mx-auto mt-16 max-w-5xl"
+          className="deferred-section mx-auto mt-16 max-w-5xl"
         >
           <div className="mb-8 text-center">
             <h2
@@ -155,7 +155,7 @@ export default function HomePage() {
         <section
           id="how-it-works"
           aria-labelledby="how-it-works-heading"
-          className="mx-auto mt-16 max-w-5xl"
+          className="deferred-section mx-auto mt-16 max-w-5xl"
         >
           <h2
             id="how-it-works-heading"
@@ -215,7 +215,7 @@ export default function HomePage() {
         <section
           id="error-guides"
           aria-labelledby="error-guides-heading"
-          className="mx-auto mt-16 max-w-5xl"
+          className="deferred-section mx-auto mt-16 max-w-5xl"
         >
           <div className="mb-6 text-center">
             <h2
