@@ -65,8 +65,8 @@ export interface QueueItem {
 
 export interface RepairWorkerRequest {
   id: string;
-  filename: string;
-  buffer: ArrayBuffer;
+  file: File;
+  maxInMemoryBytes: number;
 }
 
 export type RepairWorkerResponse =
@@ -74,7 +74,7 @@ export type RepairWorkerResponse =
       id: string;
       ok: true;
       report: RepairReport;
-      repairedBuffer: ArrayBuffer;
+      repairedBlob: Blob;
       durationMs: number;
       engineVersion: string;
     }

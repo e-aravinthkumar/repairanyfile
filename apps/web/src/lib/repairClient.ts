@@ -20,15 +20,28 @@ function getWorker(): Worker {
   return workerInstance;
 }
 
-const MAX_LOCAL_FILE_BYTES = 512 * 1024 * 1024; // 512 MB guard for 32-bit WASM memory
+const DESKTOP_IN_MEMORY_CAP = 512 * 1024 * 1024; // 512 MB
+const MOBILE_IN_MEMORY_CAP = 150 * 1024 * 1024; // 150 MB
+
+export function getSafeInMemoryCapBytes(): number {
+  if (typeof navigator === "undefined") {
+    return DESKTOP_IN_MEMORY_CAP;
+  }
+  const deviceMem = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(
+    navigator.userAgent,
+  );
+  if (isMobileUa || (deviceMem !== undefined && deviceMem <= 4)) {
+    return MOBILE_IN_MEMORY_CAP;
+  }
+  return DESKTOP_IN_MEMORY_CAP;
+}
 
 export async function repairFileLocally(file: File): Promise<ClientRepairResult> {
-  if (file.size > MAX_LOCAL_FILE_BYTES) {
-    throw new Error("File exceeds the 512 MB browser WebAssembly memory limit.");
-  }
   const worker = getWorker();
   const id = crypto.randomUUID();
-  const buffer = await file.arrayBuffer();
+  const maxInMemoryBytes = getSafeInMemoryCapBytes();
 
   const workerOutput = await new Promise<{
     report: ClientRepairResult["report"];
@@ -46,10 +59,9 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
         return;
       }
 
-      const mimeType = file.type || "application/octet-stream";
       resolve({
         report: event.data.report,
-        repairedBlob: new Blob([event.data.repairedBuffer], { type: mimeType }),
+        repairedBlob: event.data.repairedBlob,
         durationMs: event.data.durationMs,
         engineVersion: event.data.engineVersion,
       });
@@ -70,10 +82,10 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
 
     const request: RepairWorkerRequest = {
       id,
-      filename: file.name,
-      buffer,
+      file,
+      maxInMemoryBytes,
     };
-    worker.postMessage(request, [buffer]);
+    worker.postMessage(request);
   });
 
   const [beforeProbe, afterProbe] = await Promise.all([
