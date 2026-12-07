@@ -1,0 +1,18 @@
+// Cloudflare Workers (static assets) config for repairanyfile.com.
+//
+// The site is a fully static Next.js export (`output: "export"` → ./out).
+// Without `not_found_handling`, Workers static assets answers unknown URLs
+// with an empty 404 body. "404-page" serves the nearest 404.html (Next emits
+// out/404.html from src/app/not-found.tsx) with a real 404 status.
+//
+// Security headers live in public/_headers (copied into ./out at build time),
+// which Workers static assets reads natively.
+{
+  "name": "repairanyfile",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}
