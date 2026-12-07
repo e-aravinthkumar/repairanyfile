@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
+import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
+import { FORMAT_SEO_PAGES } from "@/data/formats";
 
 export const dynamic = "force-static";
 

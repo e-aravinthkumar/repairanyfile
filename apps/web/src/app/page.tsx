@@ -15,7 +15,8 @@ import {
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RepairDropzone } from "@/components/RepairDropzone";
-import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
+import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
+import { FORMAT_SEO_PAGES } from "@/data/formats";
 
 const CATEGORY_CARDS: {
   id: string;

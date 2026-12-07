@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, FileQuestion, FileWarning } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
-import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
+import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
+import { FORMAT_SEO_PAGES } from "@/data/formats";
 
 export const metadata: Metadata = {
   title: "Page Not Found (404) — RepairAnyFile",
