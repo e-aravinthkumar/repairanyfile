@@ -10,9 +10,12 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { JsonLd } from "@/components/JsonLd";
 import { RepairDropzone } from "@/components/RepairDropzone";
-import { FIX_ISSUE_PAGES, FORMAT_SEO_PAGES } from "@/data/formats";
-import type { SampleKind } from "@/lib/sampleFiles";
+import { fixGuidesForFormat } from "@/data/fixGuides";
+import { FORMAT_SEO_PAGES } from "@/data/formats";
+import { isSampleKind } from "@/lib/sampleKinds";
+import { breadcrumbList, faqPage } from "@/lib/structuredData";
 
 export function generateStaticParams() {
   return FORMAT_SEO_PAGES.map((item) => ({ format: item.slug }));
@@ -56,9 +59,7 @@ export default async function RepairFormatPage({
   const entry = FORMAT_SEO_PAGES.find((item) => item.slug === format);
   if (!entry) notFound();
 
-  const relatedIssues = FIX_ISSUE_PAGES.filter(
-    (issue) => issue.formatSlug === entry.slug,
-  );
+  const relatedIssues = fixGuidesForFormat(entry.slug);
   const siblingFormats = FORMAT_SEO_PAGES.filter(
     (item) => item.category === entry.category && item.slug !== entry.slug,
   );
@@ -78,38 +79,39 @@ export default async function RepairFormatPage({
         },
         description: entry.metaDescription,
       },
-      {
-        "@type": "FAQPage",
-        mainEntity: entry.faqs.map((faq) => ({
-          "@type": "Question",
-          name: faq.question,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: faq.answer,
-          },
-        })),
-      },
+      faqPage(entry.faqs),
+      breadcrumbList([
+        { name: "Home", path: "/" },
+        { name: `${entry.name} repair`, path: `/repair/${entry.slug}` },
+      ]),
     ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={jsonLd} />
 
       <Header />
 
-      <main className="flex-1 px-4 py-10 sm:px-6">
+      <main id="main-content" className="flex-1 px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            All supported formats
-          </Link>
+          <nav aria-label="Breadcrumb">
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+              <li>
+                <Link
+                  href="/#supported-formats"
+                  className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  All formats
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="text-slate-700 dark:text-slate-300">
+                {entry.name} repair
+              </li>
+            </ol>
+          </nav>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -131,13 +133,29 @@ export default async function RepairFormatPage({
           <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
             {entry.summary}
           </p>
+          {relatedIssues.length > 0 && (
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+              Seeing a specific error?{" "}
+              {relatedIssues.map((issue, index) => (
+                <span key={issue.slug}>
+                  {index > 0 && " · "}
+                  <Link
+                    href={`/fix/${issue.slug}`}
+                    className="font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
+                  >
+                    {issue.headline}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
 
         <div className="mt-8">
           <RepairDropzone
             targetFormatName={entry.name}
             accept={entry.extensions.join(",")}
-            defaultSample={entry.slug as SampleKind}
+            defaultSample={isSampleKind(entry.slug) ? entry.slug : undefined}
           />
         </div>
 

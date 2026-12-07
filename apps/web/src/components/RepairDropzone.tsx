@@ -16,16 +16,28 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
-import { repairFileLocally } from "@/lib/repairClient";
-import {
-  createSampleCorruptedFile,
-  SAMPLE_LABELS,
-  type SampleKind,
-} from "@/lib/sampleFiles";
-import { createStoredZipBlob } from "@/lib/zipBundle";
-import { PreviewPanel } from "@/components/PreviewPanel";
-import { DonationModal } from "@/components/DonationModal";
+import dynamic from "next/dynamic";
+import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
+
+// Everything below is only needed after the visitor selects or drops a file,
+// so it is code-split out of the landing bundle and fetched on demand:
+// - the repair client (spawns the Web Worker, which in turn fetches the WASM
+//   engine from /wasm/ on its first job),
+// - sample-file generators, the ZIP bundler, the preview panel, and the
+//   donation dialog.
+const loadRepairClient = () => import("@/lib/repairClient");
+const loadSampleFiles = () => import("@/lib/sampleFiles");
+const loadZipBundle = () => import("@/lib/zipBundle");
+
+const PreviewPanel = dynamic(
+  () => import("@/components/PreviewPanel").then((mod) => mod.PreviewPanel),
+  { ssr: false },
+);
+const DonationModal = dynamic(
+  () => import("@/components/DonationModal").then((mod) => mod.DonationModal),
+  { ssr: false },
+);
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -82,12 +94,15 @@ interface RepairDropzoneProps {
   targetFormatName?: string;
   accept?: string;
   defaultSample?: SampleKind;
+  /** Human-readable list of supported formats, derived from the formats data on the server. */
+  supportedFormatsLabel?: string;
 }
 
 export function RepairDropzone({
   targetFormatName,
   accept,
   defaultSample,
+  supportedFormatsLabel,
 }: RepairDropzoneProps = {}) {
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +140,7 @@ export function RepairDropzone({
         );
 
         try {
+          const { repairFileLocally } = await loadRepairClient();
           const result = await repairFileLocally(nextItem.file);
           setQueue((prev) =>
             prev.map((item) =>
@@ -164,6 +180,17 @@ export function RepairDropzone({
       resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     void processQueueSequentially();
+  }
+
+  async function enqueueSample(kind: SampleKind) {
+    const { createSampleCorruptedFile } = await loadSampleFiles();
+    enqueueFiles([createSampleCorruptedFile(kind)]);
+  }
+
+  // Start fetching the repair client as soon as the visitor shows intent
+  // (hover/focus/drag), so the first repair doesn't wait on the network.
+  function warmRepairEngine() {
+    void loadRepairClient();
   }
 
   function onInputChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -218,6 +245,7 @@ export function RepairDropzone({
         name: `${item.result!.report.status === "healthy" ? "checked_" : "repaired_"}${item.file.name}`,
         blob: item.result!.repairedBlob,
       }));
+      const { createStoredZipBlob } = await loadZipBundle();
       const zipBlob = await createStoredZipBlob(entries);
       triggerBlobDownload(zipBlob, "repaired_files.zip");
 
@@ -251,6 +279,9 @@ export function RepairDropzone({
           e.preventDefault();
           setIsDragging(true);
         }}
+        onDragEnter={warmRepairEngine}
+        onPointerEnter={warmRepairEngine}
+        onFocusCapture={warmRepairEngine}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
         className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-all ${
@@ -287,7 +318,9 @@ export function RepairDropzone({
         <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
           {targetFormatName && accept
             ? `Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`
-            : "JPEG, PNG, WebP, GIF, BMP, SVG, WAV, MP3, MP4, MOV, XLSX, DOCX, PPTX, PDF, CSV, JSON, XML & ZIP."}
+            : supportedFormatsLabel
+              ? `${supportedFormatsLabel}.`
+              : "Any supported image, audio, video, document, or archive format."}
         </p>
 
         <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -313,7 +346,7 @@ export function RepairDropzone({
             <button
               key={kind}
               type="button"
-              onClick={() => enqueueFiles([createSampleCorruptedFile(kind)])}
+              onClick={() => void enqueueSample(kind)}
               className={`min-h-[34px] rounded-lg border px-3 py-1 font-medium transition-colors ${
                 defaultSample === kind
                   ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"

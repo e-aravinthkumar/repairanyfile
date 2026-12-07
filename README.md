@@ -26,6 +26,13 @@ npm install
 npm run dev
 ```
 
+## Deployment & Security Headers
+
+Production is a Cloudflare Worker (`repairanyfile`) serving the static export in `apps/web/out` as static assets, deployed by Cloudflare Workers Builds on pushes to `main`.
+
+- `apps/web/wrangler.jsonc` sets `assets.not_found_handling: "404-page"` so unknown URLs get the branded `404.html` with a 404 status.
+- `npm run build` runs `next build` and then `scripts/security-headers.mjs`, which writes `out/_headers` (CSP, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) and injects a per-page CSP `<meta>` whose `script-src` lists the SHA-256 hashes of that page's inline Next.js scripts. `connect-src` is `'self'` plus Cloudflare Web Analytics and the Razorpay API used by the optional donation button.
+
 ## License
 
 MIT — see [LICENSE](./LICENSE).

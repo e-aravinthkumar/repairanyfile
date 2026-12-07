@@ -13,6 +13,15 @@ function RazorpayPaymentButton({ onDonate }: { onDonate: () => void }) {
     const form = formRef.current;
     if (!form || form.querySelector("script")) return;
 
+    // payment-button.js bundles regenerator-runtime, which assigns the global
+    // `regeneratorRuntime` and, if that assignment throws in strict mode, falls
+    // back to `Function(...)` — blocked by our CSP (no 'unsafe-eval'). Declaring
+    // the global first lets the plain assignment succeed.
+    const globalScope = window as Window & { regeneratorRuntime?: unknown };
+    if (!("regeneratorRuntime" in globalScope)) {
+      globalScope.regeneratorRuntime = undefined;
+    }
+
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/payment-button.js";
     script.dataset.payment_button_id = RAZORPAY_PAYMENT_BUTTON_ID;

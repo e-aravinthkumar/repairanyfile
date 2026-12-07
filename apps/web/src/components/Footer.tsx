@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Bug, FileText, Heart, Shield } from "lucide-react";
-
-const GITHUB_REPO_URL = "https://github.com/e-aravinthkumar/repairanyfile";
+import { GITHUB_REPO_URL } from "@/lib/structuredData";
 
 export function Footer() {
   return (

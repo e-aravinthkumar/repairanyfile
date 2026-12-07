@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
 
 const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
@@ -21,8 +22,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
-  description:
-    "Repair corrupted images (JPEG, PNG, WebP, GIF, BMP, SVG), audio (WAV, MP3), and documents (PDF, XLSX, DOCX, PPTX, CSV, JSON, XML, ZIP) 100% locally in your browser.",
+  description: HOME_META_DESCRIPTION,
   metadataBase: new URL("https://repairanyfile.com"),
   alternates: {
     canonical: "/",
