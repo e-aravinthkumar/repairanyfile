@@ -3,6 +3,11 @@
  * can test RepairAnyFile locally in one click without hunting for broken files.
  */
 
+import type { SampleKind } from "./sampleKinds";
+
+export type { SampleKind } from "./sampleKinds";
+export { SAMPLE_LABELS, isSampleKind } from "./sampleKinds";
+
 function makeSampleJpeg(): File {
   const dqt = [0xff, 0xdb, 0x00, 0x43, 0x00, ...new Array(64).fill(16)];
   const sof0 = [
@@ -195,47 +200,6 @@ function makeSampleVideo(ext: "mp4" | "mov"): File {
     type: ext === "mov" ? "video/quicktime" : "video/mp4",
   });
 }
-
-export type SampleKind =
-  | "jpeg"
-  | "png"
-  | "webp"
-  | "gif"
-  | "bmp"
-  | "wav"
-  | "mp3"
-  | "mp4"
-  | "mov"
-  | "xlsx"
-  | "docx"
-  | "pptx"
-  | "pdf"
-  | "csv"
-  | "json"
-  | "xml"
-  | "svg"
-  | "zip";
-
-export const SAMPLE_LABELS: Record<SampleKind, string> = {
-  jpeg: "Broken JPEG",
-  png: "Broken PNG",
-  webp: "Broken WebP",
-  gif: "Broken GIF",
-  bmp: "Broken BMP",
-  wav: "Broken WAV",
-  mp3: "Broken MP3",
-  mp4: "Broken MP4",
-  mov: "Broken MOV",
-  xlsx: "Broken XLSX",
-  docx: "Broken DOCX",
-  pptx: "Broken PPTX",
-  pdf: "Broken PDF",
-  csv: "Broken CSV",
-  json: "Broken JSON",
-  xml: "Broken XML",
-  svg: "Broken SVG",
-  zip: "Broken ZIP",
-};
 
 export function createSampleCorruptedFile(kind: SampleKind): File {
   switch (kind) {
