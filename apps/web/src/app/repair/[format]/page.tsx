@@ -15,6 +15,7 @@ import { RepairDropzone } from "@/components/RepairDropzone";
 import { fixGuidesForFormat } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { isSampleKind } from "@/lib/sampleKinds";
+import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
 
 export function generateStaticParams() {
@@ -29,25 +30,11 @@ export async function generateMetadata({
   const { format } = await params;
   const entry = FORMAT_SEO_PAGES.find((item) => item.slug === format);
   if (!entry) return {};
-  return {
+  return pageMetadata({
     title: entry.metaTitle,
     description: entry.metaDescription,
-    alternates: {
-      canonical: `/repair/${entry.slug}`,
-    },
-    openGraph: {
-      title: entry.metaTitle,
-      description: entry.metaDescription,
-      url: `/repair/${entry.slug}`,
-      siteName: "RepairAnyFile",
-      type: "website",
-    },
-    twitter: {
-      card: "summary",
-      title: entry.metaTitle,
-      description: entry.metaDescription,
-    },
-  };
+    path: `/repair/${entry.slug}`,
+  });
 }
 
 export default async function RepairFormatPage({
@@ -159,42 +146,82 @@ export default async function RepairFormatPage({
           />
         </div>
 
-        <section
-          aria-label="Symptoms and repair coverage"
-          className="mx-auto mt-14 grid max-w-3xl gap-6 sm:grid-cols-2"
-        >
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-lg font-semibold">
-              {entry.name} Errors You Might See
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-              {entry.symptoms.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <AlertCircle
-                    className="h-4 w-4 shrink-0 text-amber-500 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <section aria-labelledby="how-format-breaks" className="mx-auto mt-14 max-w-3xl">
+          <h2 id="how-format-breaks" className="text-xl font-semibold">
+            How {entry.name} Files Break
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+            {entry.intro}
+          </p>
+          <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+            {entry.symptoms.map((item) => (
+              <li key={item} className="flex items-start gap-2.5">
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
+                  aria-hidden="true"
+                />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-lg font-semibold">
-              What We Repair Locally
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-              {entry.repairs.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+        <section aria-labelledby="error-messages" className="mx-auto mt-10 max-w-3xl">
+          <h2 id="error-messages" className="text-xl font-semibold">
+            {entry.name} Error Messages You Might See
+          </h2>
+          <ul className="mt-4 space-y-3">
+            {entry.errorMessages.map((item) => (
+              <li
+                key={item.message}
+                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <q className="block font-mono text-xs leading-relaxed text-slate-800 before:content-none after:content-none dark:text-slate-200">
+                  {item.message}
+                </q>
+                <span className="mt-1.5 block text-xs text-slate-500 dark:text-slate-400">
+                  {item.source}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section
+          aria-labelledby="can-cannot-repair"
+          className="mx-auto mt-10 max-w-3xl"
+        >
+          <h2 id="can-cannot-repair" className="text-xl font-semibold">
+            What This {entry.name} Tool Can and Cannot Repair
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/50 dark:bg-slate-900">
+              <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                Can repair
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                {entry.repairs.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5 dark:border-sky-900/50 dark:bg-sky-950/20">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-950 dark:text-sky-200">
+                <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Cannot repair
+              </h3>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-sky-900 dark:text-sky-300">
+                {entry.cannotFix.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -221,24 +248,6 @@ export default async function RepairFormatPage({
               </div>
             ))}
           </div>
-        </section>
-
-        <section
-          aria-labelledby="limitations-heading"
-          className="mx-auto mt-10 max-w-3xl rounded-2xl border border-sky-200 bg-sky-50/60 p-6 dark:border-sky-900/50 dark:bg-sky-950/20"
-        >
-          <h2
-            id="limitations-heading"
-            className="flex items-center gap-2 text-base font-semibold text-sky-950 dark:text-sky-200"
-          >
-            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-            What Cannot Be Repaired Automatically
-          </h2>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-sky-900 dark:text-sky-300">
-            {entry.cannotFix.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
         </section>
 
         {(relatedIssues.length > 0 || siblingFormats.length > 0) && (

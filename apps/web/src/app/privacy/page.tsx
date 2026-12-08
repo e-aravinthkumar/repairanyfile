@@ -3,15 +3,14 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy — RepairAnyFile",
+export const metadata: Metadata = pageMetadata({
+  title: "Privacy Policy - RepairAnyFile",
   description:
     "RepairAnyFile processes all files 100% locally in your browser using WebAssembly. Zero files or personal data are uploaded to any server.",
-  alternates: {
-    canonical: "/privacy",
-  },
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
+import { SITE_URL } from "@/lib/structuredData";
 
 const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
@@ -23,15 +24,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
   description: HOME_META_DESCRIPTION,
-  metadataBase: new URL("https://repairanyfile.com"),
-  alternates: {
-    canonical: "/",
-  },
+  // No site-wide canonical or og:url here: a layout-level canonical would be
+  // inherited by pages that forget to set their own (and by the 404 page).
+  // Every indexable page sets both through pageMetadata() in src/lib/seo.ts.
+  metadataBase: new URL(SITE_URL),
   openGraph: {
     title: "RepairAnyFile — Free Client-Side File Repair via WebAssembly",
     description:
       "Fix corrupted photos, audio recordings, PDFs, and spreadsheets locally in your browser. Zero uploads, open source, privacy first.",
-    url: "/",
     siteName: "RepairAnyFile",
     type: "website",
     images: [

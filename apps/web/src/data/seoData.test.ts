@@ -65,3 +65,41 @@ test("every guide has related errors and is linked from at least one format page
     assert.ok(linkedFrom.length >= 1, `${guide.slug}: not linked from any /repair page`);
   }
 });
+
+test("format pages use one title pattern and carry unique, format-specific copy", () => {
+  const seen = new Map<string, string>();
+  const claim = (text: string, owner: string) => {
+    assert.ok(!seen.has(text), `${owner}: repeats text from ${seen.get(text)}: "${text.slice(0, 60)}"`);
+    seen.set(text, owner);
+  };
+  for (const f of FORMAT_SEO_PAGES) {
+    assert.match(
+      f.metaTitle,
+      /^Repair Corrupted .+ Files Free \(No Upload\) - RepairAnyFile$/,
+      `${f.slug}: non-standard title`,
+    );
+    assert.ok(f.faqs.length >= 3 && f.faqs.length <= 5, `${f.slug}: needs 3-5 FAQs`);
+    assert.ok(f.errorMessages.length >= 3, `${f.slug}: needs >= 3 exact error messages`);
+    assert.ok(f.repairs.length >= 3, `${f.slug}: needs a can-repair list`);
+    assert.ok(f.cannotFix.length >= 2, `${f.slug}: needs a cannot-repair list`);
+    assert.ok(wordCount(f.intro) >= 40, `${f.slug}: intro too short`);
+    claim(f.metaTitle, f.slug);
+    claim(f.metaDescription, f.slug);
+    claim(f.intro, f.slug);
+    claim(f.summary, f.slug);
+    for (const faq of f.faqs) {
+      claim(faq.question, f.slug);
+      claim(faq.answer, f.slug);
+    }
+  }
+});
+
+test("error guide titles focus on the error and share one suffix", () => {
+  const titles = new Set<string>();
+  for (const guide of FIX_ISSUE_PAGES) {
+    assert.ok(guide.metaTitle.startsWith("Fix "), `${guide.slug}: title should start with "Fix "`);
+    assert.ok(guide.metaTitle.endsWith(" - RepairAnyFile"), `${guide.slug}: bad title suffix`);
+    assert.ok(!titles.has(guide.metaTitle), `${guide.slug}: duplicate title`);
+    titles.add(guide.metaTitle);
+  }
+});

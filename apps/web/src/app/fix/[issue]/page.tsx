@@ -16,6 +16,7 @@ import { RepairDropzone } from "@/components/RepairDropzone";
 import { FIX_ISSUE_PAGES, relatedFixGuides } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { isSampleKind } from "@/lib/sampleKinds";
+import { pageMetadata } from "@/lib/seo";
 import {
   absoluteUrl,
   breadcrumbList,
@@ -34,20 +35,12 @@ export async function generateMetadata({
   const { issue } = await params;
   const entry = FIX_ISSUE_PAGES.find((item) => item.slug === issue);
   if (!entry) return {};
-  return {
+  return pageMetadata({
     title: entry.metaTitle,
     description: entry.metaDescription,
-    alternates: {
-      canonical: `/fix/${entry.slug}`,
-    },
-    openGraph: {
-      title: entry.metaTitle,
-      description: entry.metaDescription,
-      url: `/fix/${entry.slug}`,
-      siteName: "RepairAnyFile",
-      type: "article",
-    },
-  };
+    path: `/fix/${entry.slug}`,
+    type: "article",
+  });
 }
 
 export default async function FixIssuePage({

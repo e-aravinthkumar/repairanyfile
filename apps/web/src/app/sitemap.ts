@@ -1,22 +1,28 @@
 import type { MetadataRoute } from "next";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
+import { CONTENT_LAST_UPDATED } from "@/config/site";
+import { absoluteUrl } from "@/lib/structuredData";
 
 export const dynamic = "force-static";
 
-const BASE_URL = "https://repairanyfile.com";
+/**
+ * Every <loc> goes through absoluteUrl(), the same helper the canonical tags
+ * use, so the sitemap can only contain https://repairanyfile.com URLs without
+ * a trailing slash.
+ */
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
+  const now = CONTENT_LAST_UPDATED;
   const formatRoutes = FORMAT_SEO_PAGES.map((item) => ({
-    url: `${BASE_URL}/repair/${item.slug}`,
+    url: absoluteUrl(`/repair/${item.slug}`),
     lastModified: now,
     changeFrequency: "weekly" as const,
     priority: 0.9,
   }));
 
   const fixRoutes = FIX_ISSUE_PAGES.map((item) => ({
-    url: `${BASE_URL}/fix/${item.slug}`,
+    url: absoluteUrl(`/fix/${item.slug}`),
     lastModified: now,
     changeFrequency: "weekly" as const,
     priority: 0.8,
@@ -24,19 +30,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     {
-      url: BASE_URL,
+      url: absoluteUrl("/"),
       lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: `${BASE_URL}/privacy`,
+      url: absoluteUrl("/privacy"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.4,
     },
     {
-      url: `${BASE_URL}/terms`,
+      url: absoluteUrl("/terms"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.4,
