@@ -3,15 +3,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Terms of Use — RepairAnyFile",
+export const metadata: Metadata = pageMetadata({
+  title: "Terms of Use - RepairAnyFile",
   description:
     "Terms of use and MIT open-source license notice for RepairAnyFile.",
-  alternates: {
-    canonical: "/terms",
-  },
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

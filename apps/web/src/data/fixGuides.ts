@@ -48,7 +48,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "jpeg-invalid-marker",
     formatSlug: "jpeg",
     headline: "Fix 'Invalid JPEG Marker' Error Online Free",
-    metaTitle: "Fix Invalid JPEG Marker Error Locally — RepairAnyFile",
+    metaTitle: "Fix \"Invalid JPEG Marker\" Error - RepairAnyFile",
     metaDescription:
       "Resolve 'Invalid JPEG marker' or 'Not a JPEG file' errors in seconds without uploading your photos. Learn the causes, the fix, and what can't be recovered.",
     symptom:
@@ -121,7 +121,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "png-crc-error",
     formatSlug: "png",
     headline: "Fix 'PNG CRC Error' or Missing IEND Online Free",
-    metaTitle: "Fix PNG CRC32 Checksum Error Locally — RepairAnyFile",
+    metaTitle: "Fix PNG \"CRC Error\" & Missing IEND Chunk - RepairAnyFile",
     metaDescription:
       "Repair PNG files failing with CRC32 checksum errors or missing IEND chunks 100% locally in your browser. Causes, step-by-step fix, and honest limits.",
     symptom:
@@ -194,7 +194,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "wav-file-no-sound-header-corrupted",
     formatSlug: "wav",
     headline: "Fix WAV File With No Sound or Corrupted Header",
-    metaTitle: "Fix Corrupted WAV Header & No Sound Locally — RepairAnyFile",
+    metaTitle: "Fix WAV File With No Sound or 0:00 Duration - RepairAnyFile",
     metaDescription:
       "Repair WAV audio files that fail to play or show 0:00 duration after a recording crash — 100% private in your browser. Causes, fix steps, and limits.",
     symptom:
@@ -267,7 +267,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "mp3-skipping-corrupted-frames",
     formatSlug: "mp3",
     headline: "Fix Skipping MP3 or 0:00 Duration VBR Header",
-    metaTitle: "Fix Skipping MP3 & Corrupt VBR Header Locally — RepairAnyFile",
+    metaTitle: "Fix MP3 Skipping or Wrong Duration (Corrupt VBR Header) - RepairAnyFile",
     metaDescription:
       "Resynchronize MPEG audio frames and strip broken Xing/Info VBR headers locally in your browser. Causes, step-by-step fix, and what can't be recovered.",
     symptom:
@@ -340,7 +340,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "xlsx",
     alsoAppliesTo: ["zip"],
     headline: "Fix 'Excel Cannot Open the File Because the File Format Is Not Valid'",
-    metaTitle: "Fix Excel File Format or Extension Is Not Valid — RepairAnyFile",
+    metaTitle: "Fix \"Excel File Format or Extension Is Not Valid\" - RepairAnyFile",
     metaDescription:
       "Recover .xlsx workbooks when Excel says the file format or extension is not valid. 100% client-side WebAssembly. Causes, fix steps, and limits.",
     symptom:
@@ -417,7 +417,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "pdf-xref-missing-damaged",
     formatSlug: "pdf",
     headline: "Fix 'Damaged PDF' or Missing xref Table Online Free",
-    metaTitle: "Fix Missing PDF xref Table Locally — RepairAnyFile",
+    metaTitle: "Fix PDF \"Damaged and Could Not Be Repaired\" (Missing xref) - RepairAnyFile",
     metaDescription:
       "Rebuild missing PDF xref cross-reference tables and %%EOF trailers 100% locally in your browser. Causes, step-by-step fix, and honest limits.",
     symptom:
@@ -493,7 +493,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "docx",
     alsoAppliesTo: ["zip", "pptx"],
     headline: "Fix 'Word Experienced an Error Trying to Open the File'",
-    metaTitle: "Fix Word Experienced an Error Trying to Open DOCX — RepairAnyFile",
+    metaTitle: "Fix \"Word Experienced an Error Trying to Open the File\" - RepairAnyFile",
     metaDescription:
       "Recover .docx Word documents when Microsoft Word reports an error opening the file or corrupted contents. Causes, step-by-step fix, and limits.",
     symptom:
@@ -569,7 +569,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 'End-of-Central-Directory Signature Not Found' ZIP Error",
-    metaTitle: "Fix ZIP End of Central Directory Not Found — RepairAnyFile",
+    metaTitle: "Fix ZIP \"End-of-Central-Directory Signature Not Found\" - RepairAnyFile",
     metaDescription:
       "Recover files from truncated ZIP archives failing with 'End-of-central-directory signature not found' locally. Causes, fix steps, and limits.",
     symptom:
@@ -645,7 +645,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "json-unexpected-end-of-json-input",
     formatSlug: "json",
     headline: "Fix 'Unexpected End of JSON Input' or Trailing Commas",
-    metaTitle: "Fix Unexpected End of JSON Input Locally — RepairAnyFile",
+    metaTitle: "Fix \"Unexpected End of JSON Input\" - RepairAnyFile",
     metaDescription:
       "Strip trailing commas, remove BOM/NUL bytes, and close truncated JSON braces/brackets locally in your browser. Causes, fix steps, and limits.",
     symptom:
@@ -721,7 +721,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "mp4",
     alsoAppliesTo: ["mov"],
     headline: "Fix 'moov Atom Not Found' or Truncated MP4 Video",
-    metaTitle: "Fix MP4 moov Atom & Truncated mdat Locally — RepairAnyFile",
+    metaTitle: "Fix MP4 \"moov Atom Not Found\" - RepairAnyFile",
     metaDescription:
       "Inspect MP4 atoms, repair truncated mdat media sizes, and diagnose missing moov atoms locally in your browser — with an honest look at what can be fixed.",
     symptom:

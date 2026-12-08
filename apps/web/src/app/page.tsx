@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Archive,
@@ -20,7 +21,15 @@ import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { joinFormatNames, SUPPORTED_FORMAT_NAMES } from "@/data/formatLabels";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { HOME_CATEGORIES, type HomeCategory } from "@/data/homeCategories";
+import { pageMetadata } from "@/lib/seo";
 import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
+import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Repair Corrupted Files Free & Unlimited (No Upload) - RepairAnyFile",
+  description: HOME_META_DESCRIPTION,
+  path: "/",
+});
 
 const CATEGORY_ICONS: Record<HomeCategory["id"], typeof FileImage> = {
   images: FileImage,
