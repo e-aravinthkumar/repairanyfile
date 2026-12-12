@@ -2,7 +2,7 @@ import { Laptop, Server, ShieldCheck } from "lucide-react";
 
 export function BrokenIndexDiagram() {
   return (
-    <figure className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <figure className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
         Why Corrupted Files Are Usually Recoverable
       </h3>
@@ -16,7 +16,12 @@ export function BrokenIndexDiagram() {
           <text x="8" y="20" className="fill-slate-500 text-[11px] font-mono">
             byte 0
           </text>
-          <text x="615" y="20" className="fill-slate-500 text-[11px] font-mono">
+          <text
+            x="672"
+            y="20"
+            textAnchor="end"
+            className="fill-slate-500 text-[11px] font-mono"
+          >
             end of file
           </text>
 
@@ -124,7 +129,7 @@ export function BrokenIndexDiagram() {
 
 export function WhereFileGoesDiagram() {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
         Where Your File Goes
       </h3>
