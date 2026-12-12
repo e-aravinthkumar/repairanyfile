@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Archive,
   ArrowRight,
+  CheckCircle2,
   Cpu,
   Download,
   FileAudio,
@@ -12,11 +13,16 @@ import {
   ShieldCheck,
   Sparkles,
   UploadCloud,
+  XCircle,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import { JsonLd } from "@/components/JsonLd";
+import {
+  BrokenIndexDiagram,
+  WhereFileGoesDiagram,
+} from "@/components/TrustDiagrams";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { joinFormatNames, SUPPORTED_FORMAT_NAMES } from "@/data/formatLabels";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
@@ -56,22 +62,32 @@ export default function HomePage() {
           <div className="mb-3 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
             <span className="inline-flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {FORMAT_SEO_PAGES.length} Formats
+              100% Free &amp; Unlimited
             </span>
             <span aria-hidden="true" className="text-emerald-400">•</span>
-            <span className="inline-flex items-center gap-1">
+            <Link
+              href="/verify"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+            >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               0 Bytes Uploaded
-            </span>
+            </Link>
             <span aria-hidden="true" className="hidden sm:inline text-emerald-400">•</span>
-            <span className="hidden sm:inline">Free &amp; Open Source</span>
+            <a
+              href={`${GITHUB_REPO_URL}/blob/main/LICENSE`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline underline-offset-2 hover:underline"
+            >
+              MIT Open-Source
+            </a>
           </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-5xl">
             Repair Corrupted Files Without Uploading Them
           </h1>
           <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 sm:mt-3 sm:text-lg">
-            Client-side file recovery powered by Rust and WebAssembly. Your
-            photos, audio, PDFs, and Office files never leave your device.
+            Client-side file recovery powered by Rust and WebAssembly ({FORMAT_SEO_PAGES.length} formats).
+            Your photos, audio, PDFs, and Office files never leave your device.
           </p>
           <p className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
             <a
@@ -83,16 +99,63 @@ export default function HomePage() {
               <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
                 <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
               </svg>
-              Open source on GitHub
+              MIT Open-Source on GitHub
             </a>
             <span aria-hidden="true" className="hidden sm:inline">•</span>
-            <span>
-              Verify it: open DevTools → Network while repairing — nothing uploads.
-            </span>
+            <Link
+              href="/verify"
+              className="underline-offset-2 hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
+            >
+              Verify 0 bytes uploaded (DevTools / Offline) →
+            </Link>
           </p>
         </div>
 
         <RepairDropzone supportedFormatsLabel={joinFormatNames(SUPPORTED_FORMAT_NAMES)} />
+
+        <section
+          aria-labelledby="trust-architecture-heading"
+          className="deferred-section mx-auto mt-12 max-w-5xl space-y-6"
+        >
+          <h2 id="trust-architecture-heading" className="sr-only">
+            How Local Structural Repair Works and What Can Be Fixed
+          </h2>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <BrokenIndexDiagram />
+            <WhereFileGoesDiagram />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/50 dark:bg-slate-900">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                <h3>Repairable (Broken Structure)</h3>
+              </div>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <li>Truncated files cut off mid-write or mid-transfer</li>
+                <li>
+                  Missing or damaged indexes (MP4 <code className="font-mono">moov</code> atom,
+                  ZIP central directory, PDF <code className="font-mono">xref</code> table)
+                </li>
+                <li>Broken headers, magic bytes, markers, and CRC checksums</li>
+                <li>Files recovered by data-recovery tools in an unreadable state</li>
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-rose-200 bg-white p-5 dark:border-rose-900/50 dark:bg-slate-900">
+              <div className="flex items-center gap-2 text-sm font-bold text-rose-800 dark:text-rose-300">
+                <XCircle className="h-5 w-5" aria-hidden="true" />
+                <h3>Not Repairable (Missing Data)</h3>
+              </div>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <li>Overwritten or zeroed-out bytes (all-zero or 0-byte files)</li>
+                <li>Data never written to disk (e.g., unsaved RAM buffer during a crash)</li>
+                <li>Encrypted or DRM-protected files without decryption keys</li>
+              </ul>
+            </div>
+          </div>
+        </section>
 
         <section
           id="supported-formats"

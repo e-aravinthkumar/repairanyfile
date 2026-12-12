@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
 
@@ -541,7 +542,14 @@ export function RepairDropzone({
                           {report.detectedFormat}
                         </span>{" "}
                         • Verdict: <span className="font-medium">{statusLabel}</span>{" "}
-                        • {result.durationMs} ms (WASM v{result.engineVersion})
+                        • {result.durationMs} ms (
+                        <Link
+                          href="/changelog"
+                          className="underline-offset-2 hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
+                        >
+                          WASM v{result.engineVersion}
+                        </Link>
+                        )
                       </p>
                       {decodeBadge && (
                         <p

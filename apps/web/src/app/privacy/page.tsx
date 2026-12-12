@@ -50,15 +50,16 @@ export default function PrivacyPage() {
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              2. Browser Storage (`localStorage`)
+              2. Browser Storage &amp; Privacy-First Analytics
             </h2>
             <p>
-              RepairAnyFile does not use tracking cookies or analytics scripts.
-              If you click a voluntary support link, we store a single local flag
-              (<code className="font-mono text-xs">repairanyfile_supporter=1</code>)
+              RepairAnyFile does not use tracking cookies or ad networks. We may
+              use privacy-first, cookieless Cloudflare Web Analytics for
+              aggregate page-view counts (never file contents or filenames). If
+              you click a voluntary support link, we store a single local flag (
+              <code className="font-mono text-xs">repairanyfile_supporter=1</code>)
               in your browser&apos;s <code className="font-mono text-xs">localStorage</code>{" "}
-              so we do not show the contribution prompt again. You can clear this
-              at any time in your browser settings.
+              so we do not show the contribution prompt again.
             </p>
           </section>
 
@@ -67,7 +68,7 @@ export default function PrivacyPage() {
               3. External Links &amp; Voluntary Contributions
             </h2>
             <p>
-              If you choose to support the project via Razorpay, Ko-fi, or GitHub
+              If you choose to support the project via Razorpay or GitHub
               Sponsors, those third-party sites are governed by their own privacy
               policies. RepairAnyFile never receives your payment details.
             </p>

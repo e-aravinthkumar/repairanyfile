@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, Cpu } from "lucide-react";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Changelog (WASM v0.1.0) - RepairAnyFile",
+  description:
+    "Public changelog, supported format repairs, and known limitations for the RepairAnyFile Rust/WebAssembly recovery engine.",
+  path: "/changelog",
+});
+
+export default function ChangelogPage() {
+  return (
+    <>
+      <Header />
+
+      <main className="flex-1 px-4 py-12 sm:px-6">
+        <article className="mx-auto max-w-3xl space-y-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to RepairAnyFile
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <Cpu className="h-7 w-7 text-emerald-600" aria-hidden="true" />
+            <h1 className="text-3xl font-bold tracking-tight">
+              Engine Changelog
+            </h1>
+          </div>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                WASM v0.1.0 — Public Launch
+              </h2>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                Current
+              </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>20 Formats Supported:</strong> JPEG, PNG, WebP, GIF, BMP,
+                TIFF, ICO, SVG, WAV, MP3, MP4, MOV, XLSX, DOCX, PPTX, PDF, CSV,
+                JSON, XML, and ZIP.
+              </li>
+              <li>
+                <strong>Streaming Patching (&gt;25 MB):</strong> WAV, WebP, BMP,
+                GIF, and PDF stream via <code className="font-mono text-xs">File.slice()</code>{" "}
+                in constant memory.
+              </li>
+              <li>
+                <strong>Deeper Image Recovery:</strong> WebP RIFF chunk clamping &amp;
+                padding, JPEG EXIF APP1 quarantine &amp; SOF validation, PNG IDAT
+                zlib header repair &amp; post-IEND trimming, plus Canvas PNG salvage.
+              </li>
+              <li>
+                <strong>Known Limitations:</strong> Cannot reconstruct missing
+                JPEG DQT tables, encrypted/DRM files, or zeroed-out payloads.
+              </li>
+            </ul>
+          </section>
+        </article>
+      </main>
+
+      <Footer />
+    </>
+  );
+}
