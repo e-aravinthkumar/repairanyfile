@@ -1,0 +1,31 @@
+name: Bug report
+description: A file didn't repair correctly, or the site misbehaved
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please don't attach your real file.** It may contain private data. Describe it instead."
+  - type: input
+    id: format
+    attributes:
+      label: File format
+      placeholder: e.g. MP4, DOCX, PDF
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message
+      description: The exact error the original app showed, and what RepairAnyFile reported
+    validations:
+      required: true
+  - type: textarea
+    id: origin
+    attributes:
+      label: How the file broke
+      description: Device or app that created it, what happened (crash, interrupted copy, recovery tool...), approximate size
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Chrome 140 on Windows 11
