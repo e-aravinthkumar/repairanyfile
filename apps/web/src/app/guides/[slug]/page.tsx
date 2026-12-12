@@ -151,34 +151,34 @@ export default async function TechGuidePage({
               {prevGuide ? (
                 <Link
                   href={`/guides/${prevGuide.slug}`}
-                  className="group flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
                 >
                   <ArrowLeft
                     className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-emerald-600"
                     aria-hidden="true"
                   />
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block text-xs text-slate-500 dark:text-slate-400">
                       Previous guide
                     </span>
-                    <span className="block truncate font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                    <span className="block break-words font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
                       {prevGuide.title}
                     </span>
                   </span>
                 </Link>
               ) : (
-                <div />
+                <div className="hidden sm:block" aria-hidden="true" />
               )}
               {nextGuide && (
                 <Link
                   href={`/guides/${nextGuide.slug}`}
-                  className="group flex items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-4 text-right text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex min-w-0 items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-4 text-right text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block text-xs text-slate-500 dark:text-slate-400">
                       Next guide
                     </span>
-                    <span className="block truncate font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                    <span className="block break-words font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
                       {nextGuide.title}
                     </span>
                   </span>
