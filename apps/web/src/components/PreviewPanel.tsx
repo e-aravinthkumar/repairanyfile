@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { salvageImageViaCanvas } from "@/lib/mediaProbe";
 import type { FileFormat, MediaProbeResult } from "@/types/repair";
 
@@ -10,6 +10,7 @@ interface PreviewPanelProps {
   blob: Blob;
   filename: string;
   afterProbe?: MediaProbeResult;
+  isHealthy?: boolean;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -56,9 +57,13 @@ export function PreviewPanel({
   blob,
   filename,
   afterProbe,
+  isHealthy = false,
 }: PreviewPanelProps) {
   const objectUrl = useMemo(() => URL.createObjectURL(blob), [blob]);
   const [csvRows, setCsvRows] = useState<string[][] | null>(null);
+  const [textSnippet, setTextSnippet] = useState<string | null>(null);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [isSalvaging, setIsSalvaging] = useState(false);
@@ -73,19 +78,48 @@ export function PreviewPanel({
   }, [objectUrl]);
 
   useEffect(() => {
-    if (format !== "csv") {
+    if (format !== "csv" && format !== "json" && format !== "xml") {
       return;
     }
     let cancelled = false;
-    void blob.text().then((text) => {
-      if (!cancelled) {
+    const sliceLimit = 16 * 1024;
+    void blob.slice(0, sliceLimit).text().then((text) => {
+      if (cancelled) return;
+      if (format === "csv") {
+        const allLines = text.split(/\r?\n/).filter((line) => line.length > 0);
         setCsvRows(parseCsvPreview(text));
+        setTextSnippet(null);
+        setIsTruncated(blob.size > sliceLimit || allLines.length > 15);
+      } else if (format === "json") {
+        let output: string;
+        try {
+          output = JSON.stringify(JSON.parse(text), null, 2);
+        } catch {
+          output = text;
+        }
+        setTextSnippet(output.slice(0, 4000));
+        setCsvRows(null);
+        setIsTruncated(blob.size > sliceLimit || output.length > 4000);
+      } else {
+        setTextSnippet(text.slice(0, 4000));
+        setCsvRows(null);
+        setIsTruncated(blob.size > sliceLimit || text.length > 4000);
       }
     });
     return () => {
       cancelled = true;
     };
   }, [blob, format]);
+
+  async function handleCopyPreview(content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
 
   async function handleSaveCleanCopy(forcePng = false) {
     setSalvageError(null);
@@ -101,7 +135,9 @@ export function PreviewPanel({
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
     } catch (err) {
       setSalvageError(
         err instanceof Error ? err.message : "Canvas re-encoding failed",
@@ -121,6 +157,16 @@ export function PreviewPanel({
     format === "svg"
   ) {
     const canSalvage = (afterProbe?.decodable || isImageLoaded) && !decodeFailed;
+    const hasTransparency =
+      format === "png" || format === "webp" || format === "ico";
+    const checkerboardStyle = hasTransparency
+      ? {
+          backgroundImage:
+            "linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%)",
+          backgroundSize: "16px 16px",
+          backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
+        }
+      : undefined;
     return (
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -133,7 +179,7 @@ export function PreviewPanel({
                 type="button"
                 disabled={isSalvaging}
                 onClick={() => void handleSaveCleanCopy(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
@@ -143,7 +189,7 @@ export function PreviewPanel({
                   type="button"
                   disabled={isSalvaging}
                   onClick={() => void handleSaveCleanCopy(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Salvage as PNG
@@ -168,14 +214,21 @@ export function PreviewPanel({
             bitstream is damaged beyond container-level repair.
           </p>
         ) : (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={objectUrl}
-            alt={`Preview of ${filename}`}
-            onLoad={() => setLoadedUrl(objectUrl)}
-            onError={() => setFailedUrl(objectUrl)}
-            className="mx-auto max-h-80 rounded-lg object-contain"
-          />
+          <div
+            style={checkerboardStyle}
+            className={`flex justify-center rounded-lg ${hasTransparency ? "bg-white dark:bg-slate-800" : ""}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={objectUrl}
+              alt={`Preview of ${filename}`}
+              width={afterProbe?.width}
+              height={afterProbe?.height}
+              onLoad={() => setLoadedUrl(objectUrl)}
+              onError={() => setFailedUrl(objectUrl)}
+              className="mx-auto h-auto w-auto max-h-80 rounded-lg object-contain"
+            />
+          </div>
         )}
       </div>
     );
@@ -231,38 +284,137 @@ export function PreviewPanel({
     );
   }
 
+  if (
+    (format === "csv" && csvRows === null) ||
+    ((format === "json" || format === "xml") && textSnippet === null)
+  ) {
+    return (
+      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+        Loading {format.toUpperCase()} preview…
+      </div>
+    );
+  }
+
   if (format === "csv" && csvRows && csvRows.length > 0) {
     const [header, ...body] = csvRows;
+    const csvPreviewText = csvRows.map((r) => r.join(",")).join("\n");
     return (
-      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-        <table className="w-full text-left text-xs">
-          <caption className="bg-slate-50 px-3 py-2 text-left font-medium text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-            CSV Preview (first {csvRows.length} rows)
-          </caption>
-          <thead className="bg-slate-100 dark:bg-slate-800">
-            <tr>
-              {header.map((cell, idx) => (
-                <th key={idx} scope="col" className="px-3 py-2 font-semibold">
-                  {cell}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-            {body.map((row, rIdx) => (
-              <tr key={rIdx}>
-                {row.map((cell, cIdx) => (
-                  <td
-                    key={cIdx}
-                    className="px-3 py-1.5 text-slate-700 dark:text-slate-300"
-                  >
+      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            CSV Preview (first {csvRows.length} rows{isTruncated ? " — truncated" : ""})
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleCopyPreview(csvPreviewText)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                Copied ✓
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                Copy Preview
+              </>
+            )}
+          </button>
+        </div>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={`CSV preview of ${filename}`}
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        >
+          <table className="w-full text-left text-xs">
+            <caption className="sr-only">
+              CSV Preview (first {csvRows.length} rows)
+            </caption>
+            <thead className="bg-slate-100 dark:bg-slate-800">
+              <tr>
+                {header.map((cell, idx) => (
+                  <th key={idx} scope="col" className="px-3 py-2 font-semibold">
                     {cell}
-                  </td>
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {body.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((cell, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className="px-3 py-1.5 text-slate-700 dark:text-slate-300"
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  if ((format === "json" || format === "xml") && textSnippet !== null) {
+    return (
+      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            {format.toUpperCase()} Preview (first 4 KB{isTruncated ? " — truncated" : ""})
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleCopyPreview(textSnippet)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                Copied ✓
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                Copy Preview
+              </>
+            )}
+          </button>
+        </div>
+        <pre
+          tabIndex={0}
+          role="region"
+          aria-label={`${format.toUpperCase()} preview of ${filename}`}
+          className="max-h-72 overflow-auto p-3 font-mono text-xs leading-relaxed text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-200"
+        >
+          <code>{textSnippet}</code>
+        </pre>
+      </div>
+    );
+  }
+
+  if (format === "pdf") {
+    return (
+      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          PDF Preview
+        </p>
+        <object
+          data={objectUrl}
+          type="application/pdf"
+          title={`PDF preview of ${filename}`}
+          className="h-80 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-800"
+        >
+          <p className="rounded-lg bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+            Inline PDF preview is not supported in this browser — tap{" "}
+            <strong>{isHealthy ? "Download Checked" : "Download Repaired"}</strong> above to open the PDF.
+          </p>
+        </object>
       </div>
     );
   }

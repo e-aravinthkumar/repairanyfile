@@ -1,5 +1,6 @@
 import type {
   ClientRepairResult,
+  FileInspectionResult,
   RepairWorkerRequest,
   RepairWorkerResponse,
 } from "@/types/repair";
@@ -38,7 +39,10 @@ export function getSafeInMemoryCapBytes(): number {
   return DESKTOP_IN_MEMORY_CAP;
 }
 
-export async function repairFileLocally(file: File): Promise<ClientRepairResult> {
+export async function repairFileLocally(
+  file: File,
+  referenceFile?: File,
+): Promise<ClientRepairResult> {
   const worker = getWorker();
   const id = crypto.randomUUID();
   const maxInMemoryBytes = getSafeInMemoryCapBytes();
@@ -56,6 +60,9 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
 
       if (!event.data.ok) {
         reject(new Error(event.data.error));
+        return;
+      }
+      if (event.data.mode === "inspect") {
         return;
       }
 
@@ -83,6 +90,7 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
     const request: RepairWorkerRequest = {
       id,
       file,
+      referenceFile,
       maxInMemoryBytes,
     };
     worker.postMessage(request);
@@ -106,4 +114,49 @@ export async function repairFileLocally(file: File): Promise<ClientRepairResult>
     beforeProbe,
     afterProbe,
   };
+}
+
+export async function inspectFileLocally(
+  file: File,
+): Promise<FileInspectionResult> {
+  const worker = getWorker();
+  const id = crypto.randomUUID();
+  const maxInMemoryBytes = getSafeInMemoryCapBytes();
+
+  return new Promise<FileInspectionResult>((resolve, reject) => {
+    const handleMessage = (event: MessageEvent<RepairWorkerResponse>) => {
+      if (event.data.id !== id) return;
+      worker.removeEventListener("message", handleMessage);
+      worker.removeEventListener("error", handleError);
+
+      if (!event.data.ok) {
+        reject(new Error(event.data.error));
+        return;
+      }
+      if (event.data.mode === "inspect") {
+        resolve(event.data.inspection);
+      }
+    };
+
+    const handleError = (event: ErrorEvent) => {
+      worker.removeEventListener("message", handleMessage);
+      worker.removeEventListener("error", handleError);
+      if (workerInstance === worker) {
+        worker.terminate();
+        workerInstance = null;
+      }
+      reject(new Error(event.message || "Worker inspection failed"));
+    };
+
+    worker.addEventListener("message", handleMessage);
+    worker.addEventListener("error", handleError);
+
+    const request: RepairWorkerRequest = {
+      id,
+      mode: "inspect",
+      file,
+      maxInMemoryBytes,
+    };
+    worker.postMessage(request);
+  });
 }

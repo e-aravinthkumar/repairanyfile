@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Info,
+  ChevronRight,
+  XCircle,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -17,6 +17,22 @@ import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { isSampleKind } from "@/lib/sampleKinds";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
+
+function renderInlineCode(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+      <code
+        key={i}
+        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
 
 export function generateStaticParams() {
   return FORMAT_SEO_PAGES.map((item) => ({ format: item.slug }));
@@ -69,6 +85,7 @@ export default async function RepairFormatPage({
       faqPage(entry.faqs),
       breadcrumbList([
         { name: "Home", path: "/" },
+        { name: "Formats", path: "/#supported-formats" },
         { name: `${entry.name} repair`, path: `/repair/${entry.slug}` },
       ]),
     ],
@@ -80,17 +97,25 @@ export default async function RepairFormatPage({
 
       <Header />
 
-      <main id="main-content" className="flex-1 px-4 py-10 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-10 sm:px-6 focus:outline-none">
         <div className="mx-auto max-w-3xl">
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
               <li>
                 <Link
-                  href="/#supported-formats"
-                  className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  href="/"
+                  className="hover:text-slate-900 dark:hover:text-white"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  All formats
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li>
+                <Link
+                  href="/#supported-formats"
+                  className="hover:text-slate-900 dark:hover:text-white"
+                >
+                  Formats
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
@@ -151,7 +176,7 @@ export default async function RepairFormatPage({
             How {entry.name} Files Break
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-            {entry.intro}
+            {renderInlineCode(entry.intro)}
           </p>
           <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
             {entry.symptoms.map((item) => (
@@ -160,7 +185,7 @@ export default async function RepairFormatPage({
                   className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
                   aria-hidden="true"
                 />
-                <span>{item}</span>
+                <span>{renderInlineCode(item)}</span>
               </li>
             ))}
           </ul>
@@ -206,19 +231,19 @@ export default async function RepairFormatPage({
                       className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
                       aria-hidden="true"
                     />
-                    <span>{item}</span>
+                    <span>{renderInlineCode(item)}</span>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5 dark:border-sky-900/50 dark:bg-sky-950/20">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-950 dark:text-sky-200">
-                <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="rounded-2xl border border-rose-200 bg-white p-5 dark:border-rose-900/50 dark:bg-slate-900">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-rose-800 dark:text-rose-300">
+                <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Cannot repair
               </h3>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-sky-900 dark:text-sky-300">
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
                 {entry.cannotFix.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>{renderInlineCode(item)}</li>
                 ))}
               </ul>
             </div>
@@ -243,7 +268,7 @@ export default async function RepairFormatPage({
                 </span>
                 <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  {step.detail}
+                  {renderInlineCode(step.detail)}
                 </p>
               </div>
             ))}
@@ -297,21 +322,25 @@ export default async function RepairFormatPage({
           <h2 id="faq-heading" className="text-xl font-semibold">
             Frequently Asked Questions
           </h2>
-          <dl className="mt-4 space-y-4">
+          <div className="mt-4 space-y-3">
             {entry.faqs.map((faq) => (
-              <div
+              <details
                 key={faq.question}
-                className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
               >
-                <dt className="font-semibold text-slate-900 dark:text-slate-100">
-                  {faq.question}
-                </dt>
-                <dd className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                  {faq.answer}
-                </dd>
-              </div>
+                <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-slate-900 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <span>{faq.question}</span>
+                </summary>
+                <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  {renderInlineCode(faq.answer)}
+                </div>
+              </details>
             ))}
-          </dl>
+          </div>
         </section>
       </main>
 

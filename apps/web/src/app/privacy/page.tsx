@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { SUPPORT_EMAIL } from "@/config/site";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -17,7 +18,7 @@ export default function PrivacyPage() {
     <>
       <Header />
 
-      <main className="flex-1 px-4 py-12 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-8 sm:px-6 sm:py-12 focus:outline-none">
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
@@ -28,7 +29,7 @@ export default function PrivacyPage() {
           </Link>
 
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-7 w-7 text-emerald-600" aria-hidden="true" />
+            <ShieldCheck className="h-7 w-7 shrink-0 text-emerald-600" aria-hidden="true" />
             <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
           </div>
 
@@ -73,6 +74,37 @@ export default function PrivacyPage() {
               policies. RepairAnyFile never receives your payment details.
             </p>
           </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              4. Developer Contact
+            </h2>
+            <p>
+              Questions about privacy or security can be sent directly to the
+              maintainer at{" "}
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400"
+              >
+                {SUPPORT_EMAIL}
+              </a>
+              .
+            </p>
+          </section>
+
+          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
+            <Link href="/terms" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              Terms of Use
+            </Link>
+            <span aria-hidden="true">•</span>
+            <Link href="/verify" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              Verify 0 Bytes Uploaded
+            </Link>
+            <span aria-hidden="true">•</span>
+            <Link href="/about" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              About &amp; Maintainer
+            </Link>
+          </nav>
         </article>
       </main>
 

@@ -29,6 +29,12 @@ interface RepairWasmModule {
     totalSize: number,
     filenameHint?: string,
   ): WasmStreamPatch;
+  repair_video_with_reference(
+    brokenBytes: Uint8Array,
+    referenceBytes: Uint8Array,
+    filenameHint?: string,
+  ): WasmRepairResult;
+  inspect_file_structure(bytes: Uint8Array, filenameHint?: string): string;
   engine_version(): string;
 }
 
@@ -132,7 +138,7 @@ async function repairViaStreamPatch(
 self.addEventListener(
   "message",
   async (event: MessageEvent<RepairWorkerRequest>) => {
-    const { id, file, maxInMemoryBytes } = event.data;
+    const { id, mode = "repair", file, referenceFile, maxInMemoryBytes } = event.data;
     const startedAt = performance.now();
     const mimeType = file.type || "application/octet-stream";
 
@@ -142,9 +148,57 @@ self.addEventListener(
       }
 
       const wasm = await getWasmModule();
+
+      if (mode === "inspect") {
+        // Read up to 16 MB for read-only structure inspection
+        const slice = file.slice(0, Math.min(file.size, 16 * 1024 * 1024));
+        const buf = await slice.arrayBuffer();
+        const rawJson = wasm.inspect_file_structure(new Uint8Array(buf), file.name);
+        const parsed = JSON.parse(rawJson);
+        const durationMs = Math.round(performance.now() - startedAt);
+        self.postMessage({
+          id,
+          ok: true,
+          mode: "inspect",
+          inspection: {
+            ...parsed,
+            sizeBytes: file.size,
+            durationMs,
+            engineVersion: wasm.engine_version(),
+          },
+        } satisfies RepairWorkerResponse);
+        return;
+      }
+
       let outcome: { report: RepairReport; repairedBlob: Blob };
 
-      if (file.size > STREAM_THRESHOLD_BYTES) {
+      if (referenceFile) {
+        if (file.size + referenceFile.size > maxInMemoryBytes) {
+          const limitMb = Math.round(maxInMemoryBytes / (1024 * 1024));
+          throw new Error(
+            `Combined broken + reference video exceeds ${limitMb} MB safe in-browser memory on this device.`,
+          );
+        }
+        const [brokenBuf, refBuf] = await Promise.all([
+          file.arrayBuffer(),
+          referenceFile.arrayBuffer(),
+        ]);
+        const result = wasm.repair_video_with_reference(
+          new Uint8Array(brokenBuf),
+          new Uint8Array(refBuf),
+          file.name,
+        );
+        try {
+          const report = JSON.parse(result.reportJson) as RepairReport;
+          const outputCopy = copyView(result.bytesView());
+          outcome = {
+            report,
+            repairedBlob: new Blob([outputCopy], { type: mimeType }),
+          };
+        } finally {
+          result.free();
+        }
+      } else if (file.size > STREAM_THRESHOLD_BYTES) {
         const prefixBuf = await file
           .slice(0, Math.min(file.size, HEAD_SLICE_BYTES))
           .arrayBuffer();

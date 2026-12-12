@@ -25,6 +25,7 @@ pub enum FileFormat {
     Xml,
     Svg,
     Zip,
+    Sqlite,
     Unknown,
 }
 
@@ -81,6 +82,17 @@ pub enum RepairError {
     Failed(String),
 }
 
+fn has_valid_mp3_frame_header(bytes: &[u8]) -> bool {
+    if bytes.len() < 4 || bytes[0] != 0xFF || (bytes[1] & 0xE0) != 0xE0 {
+        return false;
+    }
+    let version = (bytes[1] >> 3) & 0x03;
+    let layer = (bytes[1] >> 1) & 0x03;
+    let bitrate_idx = (bytes[2] >> 4) & 0x0F;
+    let sample_idx = (bytes[2] >> 2) & 0x03;
+    version != 0x01 && layer != 0x00 && bitrate_idx != 0x0F && sample_idx != 0x03
+}
+
 /// Detect format from leading magic bytes (with optional filename hint).
 pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -110,6 +122,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(b"%PDF-") {
         return FileFormat::Pdf;
     }
+    if bytes.starts_with(b"SQLite format 3\0") {
+        return FileFormat::Sqlite;
+    }
     if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
         if &bytes[8..12] == b"qt  "
             || filename_hint
@@ -120,9 +135,13 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         return FileFormat::Mp4;
     }
-    if bytes.starts_with(b"ID3")
-        || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
-    {
+    let is_mp3_or_unknown_ext = filename_hint
+        .map(|n| {
+            let lower = n.to_ascii_lowercase();
+            lower.ends_with(".mp3") || !lower.contains('.')
+        })
+        .unwrap_or(true);
+    if bytes.starts_with(b"ID3") || (is_mp3_or_unknown_ext && has_valid_mp3_frame_header(bytes)) {
         return FileFormat::Mp3;
     }
     if bytes.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
@@ -202,6 +221,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         if lower.ends_with(".zip") {
             return FileFormat::Zip;
+        }
+        if lower.ends_with(".db") || lower.ends_with(".sqlite") || lower.ends_with(".sqlite3") {
+            return FileFormat::Sqlite;
         }
     }
 
@@ -287,5 +309,11 @@ mod tests {
     fn falls_back_to_zip_extension_on_corrupted_magic() {
         let data = [0x00, 0x00, 0x00, 0x00];
         assert_eq!(detect_format(&data, Some("archive.zip")), FileFormat::Zip);
+    }
+
+    #[test]
+    fn detects_jpeg_missing_soi_starting_with_app0_not_mp3() {
+        let data = [0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00];
+        assert_eq!(detect_format(&data, Some("sample_broken.jpg")), FileFormat::Jpeg);
     }
 }

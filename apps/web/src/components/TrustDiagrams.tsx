@@ -1,4 +1,4 @@
-import { Laptop, Server, ShieldCheck } from "lucide-react";
+import { Download, Laptop, Server, ShieldCheck } from "lucide-react";
 
 export function BrokenIndexDiagram() {
   return (
@@ -13,14 +13,14 @@ export function BrokenIndexDiagram() {
           role="img"
           aria-label="File structure diagram from byte 0 to end of file showing file info, broken index highlighted, and intact user data as the largest block"
         >
-          <text x="8" y="20" className="fill-slate-500 text-[11px] font-mono">
+          <text x="8" y="20" className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono">
             byte 0
           </text>
           <text
             x="672"
             y="20"
             textAnchor="end"
-            className="fill-slate-500 text-[11px] font-mono"
+            className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
           >
             end of file
           </text>
@@ -129,14 +129,14 @@ export function BrokenIndexDiagram() {
 
 export function WhereFileGoesDiagram() {
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <figure className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
         Where Your File Goes
       </h3>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
             RepairAnyFile — In Your Browser
           </div>
           <ol className="mt-3 space-y-2 text-xs text-emerald-950 dark:text-emerald-100">
@@ -166,7 +166,7 @@ export function WhereFileGoesDiagram() {
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
-            <Server className="h-4 w-4" aria-hidden="true" />
+            <Server className="h-4 w-4 shrink-0" aria-hidden="true" />
             Typical Upload Tools
           </div>
           <ol className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-400">
@@ -179,12 +179,15 @@ export function WhereFileGoesDiagram() {
               <span>Stored &amp; processed remotely (often with MB/daily limits)</span>
             </li>
             <li className="flex items-center gap-2">
-              <span aria-hidden="true">↩</span>
+              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Sent back over the internet after paywall or queue</span>
             </li>
           </ol>
         </div>
       </div>
-    </div>
+      <figcaption className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+        RepairAnyFile processes files exclusively in local browser memory with zero network uploads, unlike server-based repair tools.
+      </figcaption>
+    </figure>
   );
 }

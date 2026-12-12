@@ -27,6 +27,7 @@ import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { joinFormatNames, SUPPORTED_FORMAT_NAMES } from "@/data/formatLabels";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { HOME_CATEGORIES, type HomeCategory } from "@/data/homeCategories";
+import { PROBLEM_HUB_CATEGORIES } from "@/data/problemHub";
 import { pageMetadata } from "@/lib/seo";
 import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
@@ -57,7 +58,7 @@ export default function HomePage() {
 
       <Header />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-5 sm:px-6 sm:py-12">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-5 sm:px-6 sm:py-12 focus:outline-none">
         <div className="mx-auto mb-6 max-w-3xl text-center sm:mb-8">
           <div className="mb-3 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
             <span className="inline-flex items-center gap-1">
@@ -65,31 +66,19 @@ export default function HomePage() {
               100% Free &amp; Unlimited
             </span>
             <span aria-hidden="true" className="text-emerald-400">•</span>
-            <Link
-              href="/verify"
-              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
-            >
+            <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               0 Bytes Uploaded
-            </Link>
-            <span aria-hidden="true" className="hidden sm:inline text-emerald-400">•</span>
-            <a
-              href={`${GITHUB_REPO_URL}/blob/main/LICENSE`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline underline-offset-2 hover:underline"
-            >
-              MIT Open-Source
-            </a>
+            </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
             Repair Corrupted Files Without Uploading Them
           </h1>
           <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 sm:mt-3 sm:text-lg">
             Client-side file recovery powered by Rust and WebAssembly ({FORMAT_SEO_PAGES.length} formats).
             Your photos, audio, PDFs, and Office files never leave your device.
           </p>
-          <p className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
@@ -101,14 +90,15 @@ export default function HomePage() {
               </svg>
               MIT Open-Source on GitHub
             </a>
-            <span aria-hidden="true" className="hidden sm:inline">•</span>
+            <span aria-hidden="true">•</span>
             <Link
               href="/verify"
-              className="underline-offset-2 hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
+              className="inline-flex items-center gap-1 font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
             >
-              Verify 0 bytes uploaded (DevTools / Offline) →
+              Verify 0 bytes uploaded (DevTools / Offline)
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
-          </p>
+          </div>
         </div>
 
         <RepairDropzone supportedFormatsLabel={joinFormatNames(SUPPORTED_FORMAT_NAMES)} />
@@ -117,9 +107,17 @@ export default function HomePage() {
           aria-labelledby="trust-architecture-heading"
           className="deferred-section mx-auto mt-12 max-w-5xl space-y-6"
         >
-          <h2 id="trust-architecture-heading" className="sr-only">
-            How Local Structural Repair Works and What Can Be Fixed
-          </h2>
+          <div className="text-center">
+            <h2
+              id="trust-architecture-heading"
+              className="text-2xl font-bold tracking-tight"
+            >
+              How Local Structural Repair Works
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              Files stay in your browser while Rust and WebAssembly rebuild broken headers and indexes.
+            </p>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <BrokenIndexDiagram />
@@ -154,6 +152,53 @@ export default function HomePage() {
                 <li>Encrypted or DRM-protected files without decryption keys</li>
               </ul>
             </div>
+          </div>
+        </section>
+
+        <section
+          id="pick-problem"
+          aria-labelledby="pick-problem-heading"
+          className="deferred-section mx-auto mt-16 max-w-5xl"
+        >
+          <div className="mb-8 text-center">
+            <h2
+              id="pick-problem-heading"
+              className="text-2xl font-bold tracking-tight"
+            >
+              Pick Your Exact Problem
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              Jump straight to the tool and error guide matching what your
+              device or app reported.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {PROBLEM_HUB_CATEGORIES.map((group) => (
+              <div
+                key={group.id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {group.label}
+                </h3>
+                <ul className="mt-3 space-y-2">
+                  {group.items.map((item) => (
+                    <li key={item.title}>
+                      <Link
+                        href={item.href}
+                        className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800 dark:text-slate-300 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
+                      >
+                        <span>{item.title}</span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-emerald-600"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
 

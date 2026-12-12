@@ -1,48 +1,69 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
+
+const MENU_ID = "mobile-nav-menu";
 
 const NAV_LINKS = [
   { href: "/#supported-formats", label: "Supported Formats" },
   { href: "/#how-it-works", label: "How It Works" },
   { href: "/#error-guides", label: "Error Guides" },
+  { href: "/inspect", label: "Inspect File" },
+  { href: "/guides", label: "Tech Guides" },
+  { href: "/benchmark", label: "Benchmark" },
 ];
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  const closeMenu = () => {
+    menuRef.current?.hidePopover();
+  };
 
   return (
-    <div className="relative sm:hidden">
+    <div className="md:hidden">
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        popoverTarget={MENU_ID}
+        popoverTargetAction="toggle"
+        aria-controls={MENU_ID}
         aria-expanded={open}
         aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
       >
         {open ? (
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-5 w-5" aria-hidden="true" />
         ) : (
-          <Menu className="h-4 w-4" aria-hidden="true" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-11 z-40 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-          {NAV_LINKS.map((item) => (
+      <ul
+        ref={menuRef}
+        id={MENU_ID}
+        popover="auto"
+        onToggle={(e) => {
+          const nextOpen =
+            (e.nativeEvent as ToggleEvent).newState === "open";
+          setOpen(nextOpen);
+        }}
+        className="m-0 inset-auto right-4 top-[4.25rem] w-60 max-w-[calc(100vw-2rem)] space-y-0.5 rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-lg backdrop:bg-slate-950/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+      >
+        {NAV_LINKS.map((item) => (
+          <li key={item.href}>
             <Link
-              key={item.href}
               href={item.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              onClick={closeMenu}
+              className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               {item.label}
             </Link>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

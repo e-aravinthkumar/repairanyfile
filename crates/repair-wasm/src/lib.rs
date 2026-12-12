@@ -95,7 +95,8 @@ pub fn repair_file(
         | FileFormat::Json
         | FileFormat::Xml
         | FileFormat::Svg
-        | FileFormat::Zip => repair_sheet::repair_sheet(format, bytes),
+        | FileFormat::Zip
+        | FileFormat::Sqlite => repair_sheet::repair_sheet(format, bytes),
         FileFormat::Unknown => {
             return Err(JsValue::from_str(
                 &RepairError::UnsupportedFormat.to_string(),
@@ -103,6 +104,32 @@ pub fn repair_file(
         }
     };
 
+    let report_json = serde_json::to_string(&outcome.report)
+        .map_err(|err| JsValue::from_str(&err.to_string()))?;
+
+    Ok(WasmRepairResult {
+        report_json,
+        data: outcome.data,
+    })
+}
+
+/// Reconstructs a missing `moov` atom in a broken MP4/MOV using a working reference video.
+#[wasm_bindgen]
+pub fn repair_video_with_reference(
+    broken_bytes: &[u8],
+    reference_bytes: &[u8],
+    filename_hint: Option<String>,
+) -> Result<WasmRepairResult, JsValue> {
+    if broken_bytes.is_empty() || reference_bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let detected = detect_format(broken_bytes, filename_hint.as_deref());
+    let format = if matches!(detected, FileFormat::Mov) {
+        FileFormat::Mov
+    } else {
+        FileFormat::Mp4
+    };
+    let outcome = repair_video::repair_video_with_reference(format, broken_bytes, reference_bytes);
     let report_json = serde_json::to_string(&outcome.report)
         .map_err(|err| JsValue::from_str(&err.to_string()))?;
 
@@ -489,6 +516,224 @@ pub fn engine_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+fn format_hex_prefix(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
+    let mut entries = Vec::new();
+    match format {
+        FileFormat::Png => {
+            if bytes.len() >= 8 {
+                entries.push(serde_json::json!({
+                    "offset": 0,
+                    "kind": "PNG Signature",
+                    "length": 8,
+                    "detail": if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { "Valid 8-byte signature" } else { "Corrupted signature" }
+                }));
+            }
+            let mut pos = 8usize;
+            while pos + 8 <= bytes.len() && entries.len() < 128 {
+                let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
+                let tag = String::from_utf8_lossy(&bytes[pos + 4..pos + 8]).to_string();
+                let end = pos + 12 + len;
+                let detail = if end <= bytes.len() {
+                    format!("Complete chunk ({len} B payload)")
+                } else {
+                    format!("Truncated chunk (declared {len} B)")
+                };
+                entries.push(serde_json::json!({ "offset": pos, "kind": tag, "length": len, "detail": detail }));
+                if end > bytes.len() || &bytes[pos + 4..pos + 8] == b"IEND" {
+                    break;
+                }
+                pos = end;
+            }
+        }
+        FileFormat::Jpeg => {
+            let mut pos = 0usize;
+            while pos + 1 < bytes.len() && entries.len() < 128 {
+                if bytes[pos] != 0xFF {
+                    pos += 1;
+                    continue;
+                }
+                let marker = bytes[pos + 1];
+                if marker == 0x00 || marker == 0xFF {
+                    pos += 1;
+                    continue;
+                }
+                let name = match marker {
+                    0xD8 => "SOI (Start of Image)".to_string(),
+                    0xD9 => "EOI (End of Image)".to_string(),
+                    0xDB => "DQT (Quantization Table)".to_string(),
+                    0xC0..=0xC2 => format!("SOF{} (Frame Header)", marker - 0xC0),
+                    0xC4 => "DHT (Huffman Table)".to_string(),
+                    0xDA => "SOS (Start of Scan)".to_string(),
+                    0xE0..=0xEF => format!("APP{} (Metadata)", marker - 0xE0),
+                    _ => format!("0xFF{marker:02X}"),
+                };
+                if marker == 0xD8 || marker == 0xD9 {
+                    entries.push(serde_json::json!({ "offset": pos, "kind": name, "length": 2, "detail": "Marker" }));
+                    pos += 2;
+                    if marker == 0xD9 {
+                        break;
+                    }
+                    continue;
+                }
+                if pos + 3 < bytes.len() {
+                    let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+                    entries.push(serde_json::json!({
+                        "offset": pos,
+                        "kind": name,
+                        "length": seg_len + 2,
+                        "detail": if pos + 2 + seg_len <= bytes.len() { "Valid segment" } else { "Truncated segment" }
+                    }));
+                    if marker == 0xDA {
+                        break;
+                    }
+                    pos += 2 + seg_len.max(2);
+                } else {
+                    break;
+                }
+            }
+        }
+        FileFormat::Webp | FileFormat::Wav => {
+            if bytes.len() >= 12 {
+                entries.push(serde_json::json!({
+                    "offset": 0,
+                    "kind": "RIFF Header",
+                    "length": 12,
+                    "detail": format!("Form: {}", String::from_utf8_lossy(&bytes[8..12]))
+                }));
+                let mut pos = 12usize;
+                while pos + 8 <= bytes.len() && entries.len() < 128 {
+                    let tag = String::from_utf8_lossy(&bytes[pos..pos + 4]).to_string();
+                    let size = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
+                    let padded = size + (size % 2);
+                    entries.push(serde_json::json!({
+                        "offset": pos,
+                        "kind": tag,
+                        "length": size,
+                        "detail": if pos + 8 + size <= bytes.len() { "RIFF chunk" } else { "Truncated chunk" }
+                    }));
+                    if pos + 8 + padded > bytes.len() {
+                        break;
+                    }
+                    pos += 8 + padded;
+                }
+            }
+        }
+        FileFormat::Mp4 | FileFormat::Mov => {
+            let mut pos = 0usize;
+            while pos + 8 <= bytes.len() && entries.len() < 128 {
+                let size = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
+                let tag = String::from_utf8_lossy(&bytes[pos + 4..pos + 8]).to_string();
+                entries.push(serde_json::json!({
+                    "offset": pos,
+                    "kind": tag,
+                    "length": size,
+                    "detail": if size == 0 { "Zeroed atom size" } else if pos + size <= bytes.len() { "ISOBMFF box" } else { "Truncated box" }
+                }));
+                if size < 8 || pos + size > bytes.len() {
+                    break;
+                }
+                pos += size;
+            }
+        }
+        FileFormat::Zip | FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx => {
+            let mut pos = 0usize;
+            while pos + 30 <= bytes.len() && entries.len() < 128 {
+                if bytes[pos..pos + 4] == [0x50, 0x4B, 0x03, 0x04] {
+                    let comp_size = u32::from_le_bytes([bytes[pos + 18], bytes[pos + 19], bytes[pos + 20], bytes[pos + 21]]) as usize;
+                    let name_len = u16::from_le_bytes([bytes[pos + 26], bytes[pos + 27]]) as usize;
+                    let extra_len = u16::from_le_bytes([bytes[pos + 28], bytes[pos + 29]]) as usize;
+                    let name_end = (pos + 30 + name_len).min(bytes.len());
+                    let name = String::from_utf8_lossy(&bytes[pos + 30..name_end]).to_string();
+                    entries.push(serde_json::json!({
+                        "offset": pos,
+                        "kind": "Local File Header",
+                        "length": comp_size,
+                        "detail": name
+                    }));
+                    pos = (pos + 30 + name_len + extra_len + comp_size).max(pos + 4);
+                } else if bytes[pos..pos + 4] == [0x50, 0x4B, 0x05, 0x06] {
+                    entries.push(serde_json::json!({
+                        "offset": pos,
+                        "kind": "EOCD",
+                        "length": 22,
+                        "detail": "End of Central Directory"
+                    }));
+                    break;
+                } else {
+                    pos += 1;
+                }
+            }
+        }
+        FileFormat::Sqlite => {
+            if bytes.len() >= 100 {
+                let raw_ps = u16::from_be_bytes([bytes[16], bytes[17]]) as usize;
+                let ps = if raw_ps == 1 { 65_536 } else { raw_ps };
+                let pages = u32::from_be_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]);
+                entries.push(serde_json::json!({
+                    "offset": 0,
+                    "kind": "SQLite3 Header",
+                    "length": 100,
+                    "detail": format!("Page size: {ps} B, Header page count: {pages}")
+                }));
+                if ps >= 512 && ps.is_power_of_two() {
+                    let total_pages = (bytes.len() / ps).min(32);
+                    for p in 0..total_pages {
+                        let page_off = p * ps;
+                        let hdr_off = if p == 0 { 100 } else { page_off };
+                        if hdr_off < bytes.len() {
+                            let btype = match bytes[hdr_off] {
+                                0x02 => "Interior Index B-tree",
+                                0x05 => "Interior Table B-tree",
+                                0x0A => "Leaf Index B-tree",
+                                0x0D => "Leaf Table B-tree",
+                                _ => "Data / Overflow / Freelist Page",
+                            };
+                            entries.push(serde_json::json!({
+                                "offset": page_off,
+                                "kind": format!("Page {}", p + 1),
+                                "length": ps,
+                                "detail": btype
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    entries
+}
+
+/// Read-only structure inspector returning detected format, hex prefix, and container entries.
+#[wasm_bindgen]
+pub fn inspect_file_structure(
+    bytes: &[u8],
+    filename_hint: Option<String>,
+) -> Result<String, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let entries = inspect_entries(format, bytes);
+    let payload = serde_json::json!({
+        "detectedFormat": format,
+        "sizeBytes": bytes.len(),
+        "magicHex": format_hex_prefix(bytes),
+        "entryCount": entries.len(),
+        "entries": entries,
+    });
+    Ok(payload.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,5 +761,16 @@ mod tests {
             u32::from_le_bytes(patch.head[40..44].try_into().unwrap()) as usize,
             fake_total - 44
         );
+    }
+
+    #[test]
+    fn inspects_png_chunks_without_modifying_bytes() {
+        let mut png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&[0u8; 17]);
+        let entries = inspect_entries(FileFormat::Png, &png);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[1]["kind"], "IHDR");
     }
 }

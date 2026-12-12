@@ -29,8 +29,8 @@ export const HOME_CATEGORIES: HomeCategory[] = [
     id: "data-sheets",
     title: "Data & Sheets",
     description:
-      "XLSX OOXML carving, CSV UTF-8 & quote balancing, JSON trailing commas/braces, and XML tag closure.",
-    slugs: ["xlsx", "csv", "json", "xml"],
+      "XLSX OOXML carving, CSV UTF-8 & quote balancing, JSON trailing commas/braces, XML tags, and SQLite headers.",
+    slugs: ["xlsx", "csv", "json", "xml", "sqlite"],
   },
   {
     id: "docs-archives",

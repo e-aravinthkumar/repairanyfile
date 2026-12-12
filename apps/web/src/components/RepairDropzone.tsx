@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
 
@@ -62,7 +63,9 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
 
 function formatDecodeBadge(result: ClientRepairResult): {
@@ -114,12 +117,29 @@ export function RepairDropzone({
   const [isDragging, setIsDragging] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [isBundlingZip, setIsBundlingZip] = useState(false);
+  const [zipDownloaded, setZipDownloaded] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [statusAnnouncement, setStatusAnnouncement] = useState("");
+  const [attachingRefIds, setAttachingRefIds] = useState<Record<string, boolean>>({});
+  const [refErrors, setRefErrors] = useState<Record<string, string | null>>({});
+  const [rebuiltMoovIds, setRebuiltMoovIds] = useState<Record<string, boolean>>({});
   const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
   const [donationContext, setDonationContext] = useState<{
     filename: string;
     recoveredPercentage: number | null;
     durationMs: number;
   } | null>(null);
+
+  function scrollToResults() {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   useEffect(() => {
     queueRef.current = queue;
@@ -150,6 +170,8 @@ export function RepairDropzone({
                 : item,
             ),
           );
+          const statusText = result.report.status.replace("_", " ");
+          setStatusAnnouncement(`${nextItem.file.name}: ${statusText}.`);
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "Failed to inspect file";
@@ -160,6 +182,7 @@ export function RepairDropzone({
                 : item,
             ),
           );
+          setStatusAnnouncement(`${nextItem.file.name}: ${message}`);
         }
       }
     } finally {
@@ -177,15 +200,24 @@ export function RepairDropzone({
     const updated = [...queueRef.current, ...newItems];
     queueRef.current = updated;
     setQueue(updated);
+    setStatusAnnouncement(
+      `Inspecting ${files.length} file${files.length === 1 ? "" : "s"}.`,
+    );
     requestAnimationFrame(() => {
-      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToResults();
     });
     void processQueueSequentially();
   }
 
   async function enqueueSample(kind: SampleKind) {
-    const { createSampleCorruptedFile } = await loadSampleFiles();
-    enqueueFiles([createSampleCorruptedFile(kind)]);
+    if (loadingSample) return;
+    setLoadingSample(true);
+    try {
+      const { createSampleCorruptedFile } = await loadSampleFiles();
+      enqueueFiles([await createSampleCorruptedFile(kind)]);
+    } finally {
+      setLoadingSample(false);
+    }
   }
 
   // Start fetching the repair client as soon as the visitor shows intent
@@ -231,6 +263,36 @@ export function RepairDropzone({
     }
   }
 
+  async function onAttachReferenceVideo(
+    itemId: string,
+    brokenFile: File,
+    refFile: File,
+  ) {
+    setAttachingRefIds((prev) => ({ ...prev, [itemId]: true }));
+    setRefErrors((prev) => ({ ...prev, [itemId]: null }));
+    setStatusAnnouncement(`Rebuilding moov index for ${brokenFile.name}...`);
+    try {
+      const { repairFileLocally } = await loadRepairClient();
+      const result = await repairFileLocally(brokenFile, refFile);
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.id === itemId ? { ...q, status: "done", result } : q,
+        ),
+      );
+      setRebuiltMoovIds((prev) => ({ ...prev, [itemId]: true }));
+      setStatusAnnouncement(
+        `${brokenFile.name}: ${result.report.status.replace("_", " ")}.`,
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Reference repair failed";
+      setRefErrors((prev) => ({ ...prev, [itemId]: message }));
+      setStatusAnnouncement(`Reference repair failed for ${brokenFile.name}: ${message}`);
+    } finally {
+      setAttachingRefIds((prev) => ({ ...prev, [itemId]: false }));
+    }
+  }
+
   const recoverableItems = queue.filter(
     (item) =>
       item.status === "done" &&
@@ -241,6 +303,7 @@ export function RepairDropzone({
   async function onDownloadAllZip() {
     if (recoverableItems.length < 2) return;
     setIsBundlingZip(true);
+    setZipError(null);
     try {
       const entries = recoverableItems.map((item) => ({
         name: `${item.result!.report.status === "healthy" ? "checked_" : "repaired_"}${item.file.name}`,
@@ -249,6 +312,13 @@ export function RepairDropzone({
       const { createStoredZipBlob } = await loadZipBundle();
       const zipBlob = await createStoredZipBlob(entries);
       triggerBlobDownload(zipBlob, "repaired_files.zip");
+      setZipDownloaded(true);
+      setStatusAnnouncement(
+        `Downloaded ZIP with ${recoverableItems.length} files.`,
+      );
+      setTimeout(() => {
+        setZipDownloaded(false);
+      }, 2500);
 
       const anyRecovered = recoverableItems.some(
         (item) =>
@@ -266,6 +336,11 @@ export function RepairDropzone({
           durationMs: totalDuration,
         });
       }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to bundle ZIP";
+      setZipError(message);
+      setStatusAnnouncement(`ZIP download failed: ${message}`);
     } finally {
       setIsBundlingZip(false);
     }
@@ -275,6 +350,9 @@ export function RepairDropzone({
 
   return (
     <section aria-label="Local file repair workspace" className="w-full max-w-3xl mx-auto">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {statusAnnouncement}
+      </div>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -283,7 +361,12 @@ export function RepairDropzone({
         onDragEnter={warmRepairEngine}
         onPointerEnter={warmRepairEngine}
         onFocusCapture={warmRepairEngine}
-        onDragLeave={() => setIsDragging(false)}
+        onDragLeave={(e) => {
+          if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) {
+            return;
+          }
+          setIsDragging(false);
+        }}
         onDrop={onDrop}
         className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-all ${
           isDragging
@@ -291,15 +374,6 @@ export function RepairDropzone({
             : "border-slate-300 dark:border-slate-700 bg-white shadow-xs dark:bg-slate-900"
         }`}
       >
-        <input
-          ref={fileInputRef}
-          id={inputId}
-          type="file"
-          multiple
-          accept={accept}
-          onChange={onInputChange}
-          className="sr-only"
-        />
 
         <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
           {isAnyProcessing ? (
@@ -325,9 +399,18 @@ export function RepairDropzone({
         </p>
 
         <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
+          <input
+            ref={fileInputRef}
+            id={inputId}
+            type="file"
+            multiple
+            accept={accept}
+            onChange={onInputChange}
+            className="peer sr-only"
+          />
           <label
             htmlFor={inputId}
-            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 active:bg-emerald-900 focus-within:ring-2 focus-within:ring-emerald-600 focus-within:ring-offset-2"
+            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 active:bg-emerald-900 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
             {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
@@ -347,8 +430,9 @@ export function RepairDropzone({
             <button
               key={kind}
               type="button"
+              disabled={loadingSample}
               onClick={() => void enqueueSample(kind)}
-              className={`min-h-[34px] rounded-lg border px-3 py-1 font-medium transition-colors ${
+              className={`min-h-[34px] rounded-lg border px-3 py-1 font-medium transition-colors disabled:opacity-50 ${
                 defaultSample === kind
                   ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -363,12 +447,7 @@ export function RepairDropzone({
           <div className="mt-4">
             <button
               type="button"
-              onClick={() =>
-                resultsRef.current?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                })
-              }
+              onClick={scrollToResults}
               className="inline-flex min-h-[36px] items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
             >
               {isAnyProcessing ? (
@@ -390,14 +469,21 @@ export function RepairDropzone({
           </div>
         )}
 
-        <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          <span>0 bytes uploaded • Zero server storage</span>
+        <div className="mt-5 flex flex-col items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>0 bytes uploaded • Zero server storage</span>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            WAV, WebP, BMP, GIF &amp; PDF stream via{" "}
+            <code className="font-mono">File.slice()</code> for large files;
+            other formats load in browser RAM (avoid &gt;150 MB on mobile).
+          </p>
         </div>
       </div>
 
       {queue.length > 0 && (
-        <div ref={resultsRef} className="mt-6 scroll-mt-20 space-y-4" aria-live="polite">
+        <div ref={resultsRef} className="mt-6 scroll-mt-20 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {queue.length} file{queue.length === 1 ? "" : "s"} in session
@@ -410,16 +496,29 @@ export function RepairDropzone({
                   onClick={() => void onDownloadAllZip()}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
-                  <Archive className="h-4 w-4" aria-hidden="true" />
-                  {isBundlingZip
-                    ? "Packaging ZIP..."
-                    : `Download All Repaired (${recoverableItems.length})`}
+                  {zipDownloaded ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Downloaded ✓
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="h-4 w-4" aria-hidden="true" />
+                      {isBundlingZip
+                        ? "Packaging ZIP..."
+                        : `Download All Repaired (${recoverableItems.length})`}
+                    </>
+                  )}
                 </button>
               )}
               <button
                 type="button"
                 disabled={isAnyProcessing}
-                onClick={() => setQueue([])}
+                onClick={() => {
+                  setQueue([]);
+                  setZipError(null);
+                  setStatusAnnouncement("Cleared session results.");
+                }}
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -427,6 +526,14 @@ export function RepairDropzone({
               </button>
             </div>
           </div>
+          {zipError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              ZIP download failed: {zipError}
+            </p>
+          )}
 
           {queue.map((item) => {
             if (item.status === "pending" || item.status === "processing") {
@@ -435,15 +542,15 @@ export function RepairDropzone({
                   key={item.id}
                   className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <Loader2
-                      className={`h-5 w-5 text-emerald-600 ${
+                      className={`h-5 w-5 shrink-0 text-emerald-600 ${
                         item.status === "processing" ? "animate-spin" : "opacity-40"
                       }`}
                       aria-hidden="true"
                     />
-                    <div>
-                      <p className="text-sm font-semibold">{item.file.name}</p>
+                    <div className="min-w-0">
+                      <p className="min-w-0 break-all text-sm font-semibold">{item.file.name}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {formatBytes(item.file.size)} •{" "}
                         {item.status === "processing"
@@ -463,10 +570,10 @@ export function RepairDropzone({
                   role="alert"
                   className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div>
-                      <p className="font-semibold">{item.file.name}</p>
+                    <div className="min-w-0">
+                      <p className="min-w-0 break-all font-semibold">{item.file.name}</p>
                       <p className="mt-0.5 text-xs">{item.error}</p>
                     </div>
                   </div>
@@ -497,43 +604,55 @@ export function RepairDropzone({
                 : report.status === "repaired"
                   ? "Repaired"
                   : report.status === "partially_repaired"
-                    ? "Partially Repaired"
+                    ? report.recoveredPercentage !== null
+                      ? `Partially Repaired (${Math.round(report.recoveredPercentage)}%)`
+                      : "Partially Repaired"
                     : "Unrecoverable";
+
+            const showReferencePrompt =
+              (report.detectedFormat === "mp4" ||
+                report.detectedFormat === "mov") &&
+              report.issuesFound.some((i) => i.includes("moov")) &&
+              report.status !== "repaired" &&
+              !rebuiltMoovIds[item.id];
+            const isAttachingRef = Boolean(attachingRefIds[item.id]);
+            const refError = refErrors[item.id];
+            const refInputId = `ref-video-${item.id}`;
 
             return (
               <div
                 key={item.id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
                 {/* 1. Verdict */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     {report.status === "repaired" && (
                       <CheckCircle2
-                        className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
+                        className="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400"
                         aria-hidden="true"
                       />
                     )}
                     {report.status === "partially_repaired" && (
                       <AlertTriangle
-                        className="h-6 w-6 text-amber-500"
+                        className="h-6 w-6 shrink-0 text-amber-500"
                         aria-hidden="true"
                       />
                     )}
                     {report.status === "healthy" && (
                       <Info
-                        className="h-6 w-6 text-sky-600 dark:text-sky-400"
+                        className="h-6 w-6 shrink-0 text-sky-600 dark:text-sky-400"
                         aria-hidden="true"
                       />
                     )}
                     {report.status === "unrecoverable" && (
                       <XCircle
-                        className="h-6 w-6 text-rose-600 dark:text-rose-400"
+                        className="h-6 w-6 shrink-0 text-rose-600 dark:text-rose-400"
                         aria-hidden="true"
                       />
                     )}
-                    <div>
-                      <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="min-w-0">
+                      <h3 className="min-w-0 break-all font-semibold text-slate-900 dark:text-slate-100">
                         {item.file.name}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -572,8 +691,8 @@ export function RepairDropzone({
                         onClick={() => onDownloadItem(item)}
                         className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors ${
                           downloadedIds[item.id]
-                            ? "bg-emerald-700 hover:bg-emerald-800"
-                            : "bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-800"
+                            ? "bg-emerald-800 hover:bg-emerald-900"
+                            : "bg-emerald-700 hover:bg-emerald-800"
                         }`}
                       >
                         {downloadedIds[item.id] ? (
@@ -597,7 +716,7 @@ export function RepairDropzone({
                         setQueue((prev) => prev.filter((q) => q.id !== item.id))
                       }
                       aria-label={`Remove ${item.file.name} from session`}
-                      className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -639,6 +758,82 @@ export function RepairDropzone({
                     </ul>
                   )}
                 </div>
+
+                {showReferencePrompt && (
+                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                          Have a working video from the same camera or OBS profile?
+                        </p>
+                        <p className="mt-0.5 text-emerald-800 dark:text-emerald-300">
+                          Select a healthy reference MP4/MOV to rebuild the missing{" "}
+                          <code className="font-mono">moov</code> index locally.
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        <input
+                          id={refInputId}
+                          type="file"
+                          disabled={isAttachingRef}
+                          accept="video/mp4,video/quicktime,.mp4,.mov"
+                          className="peer sr-only"
+                          onChange={(e) => {
+                            const refFile = e.target.files?.[0];
+                            e.target.value = "";
+                            if (refFile) {
+                              void onAttachReferenceVideo(
+                                item.id,
+                                item.file,
+                                refFile,
+                              );
+                            }
+                          }}
+                        />
+                        <label
+                          htmlFor={refInputId}
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
+                            isAttachingRef ? "cursor-wait opacity-60" : "cursor-pointer"
+                          }`}
+                        >
+                          {isAttachingRef ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {isAttachingRef ? "Rebuilding moov..." : "Select Reference Video"}
+                        </label>
+                      </div>
+                    </div>
+                    {refError && (
+                      <p
+                        role="alert"
+                        className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                      >
+                        {refError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {report.status === "unrecoverable" && report.detectedFormat !== "unknown" && (
+                  <div className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                    <p className="font-medium">
+                      Next steps: If the file came from an SD card or camera, avoid writing new data to that drive and try desktop recovery tools (e.g. PhotoRec or FFmpeg).
+                    </p>
+                    {FIX_ISSUE_PAGES.filter((g) => g.formatSlug === report.detectedFormat)
+                      .slice(0, 2)
+                      .map((guide) => (
+                        <Link
+                          key={guide.slug}
+                          href={`/fix/${guide.slug}`}
+                          className="mt-1 mr-3 inline-block font-semibold underline underline-offset-2 hover:text-rose-700 dark:hover:text-rose-100"
+                        >
+                          Read guide: {guide.headline} →
+                        </Link>
+                      ))}
+                  </div>
+                )}
 
                 {/* 3. Technical Log (Collapsed) */}
                 {(report.issuesFound.length > 0 ||
@@ -683,6 +878,7 @@ export function RepairDropzone({
                     blob={result.repairedBlob}
                     filename={item.file.name}
                     afterProbe={result.afterProbe}
+                    isHealthy={report.status === "healthy"}
                   />
                 )}
 
@@ -728,10 +924,19 @@ export function RepairDropzone({
                 onClick={() => void onDownloadAllZip()}
                 className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
               >
-                <Archive className="h-4 w-4" aria-hidden="true" />
-                {isBundlingZip
-                  ? "Packaging ZIP..."
-                  : `Download All Repaired (${recoverableItems.length})`}
+                {zipDownloaded ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Downloaded ✓
+                  </>
+                ) : (
+                  <>
+                    <Archive className="h-4 w-4" aria-hidden="true" />
+                    {isBundlingZip
+                      ? "Packaging ZIP..."
+                      : `Download All Repaired (${recoverableItems.length})`}
+                  </>
+                )}
               </button>
             )}
           </div>

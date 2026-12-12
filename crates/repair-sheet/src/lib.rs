@@ -15,6 +15,7 @@ pub fn repair_sheet(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         FileFormat::Csv => repair_csv(bytes),
         FileFormat::Json => repair_json(bytes),
         FileFormat::Xml | FileFormat::Svg => repair_markup(format, bytes),
+        FileFormat::Sqlite => repair_sqlite(bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
@@ -454,11 +455,32 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         bytes.to_vec()
     };
 
+    // Close an unclosed `stream` block if truncated mid-stream
+    let last_stream = out.windows(6).rposition(|w| w == b"stream");
+    let last_endstream = out.windows(9).rposition(|w| w == b"endstream");
+    if let Some(s_pos) = last_stream {
+        if last_endstream.map(|e| e < s_pos).unwrap_or(true) {
+            if !out.ends_with(b"\n") {
+                out.push(b'\n');
+            }
+            out.extend_from_slice(b"endstream\nendobj\n");
+            issues.push("Truncated PDF `stream` block missing `endstream`".to_string());
+            actions.push("Closed truncated PDF `stream` block".to_string());
+        }
+    }
+
     let has_xref = out.windows(4).any(|w| w == b"xref") || out.windows(5).any(|w| w == b"/XRef");
     let mut rebuilt_xref = false;
 
-    if !has_xref {
-        issues.push("Missing PDF cross-reference (`xref`) table".to_string());
+    if !has_xref || pdf_start > 0 {
+        if !has_xref {
+            issues.push("Missing PDF cross-reference (`xref`) table".to_string());
+        } else if pdf_start > 0 {
+            if let Some(old_xref) = out.windows(4).rposition(|w| w == b"xref") {
+                out.truncate(old_xref);
+            }
+            issues.push("PDF `xref` byte offsets were shifted by leading garbage".to_string());
+        }
         let (objs, root_obj) = parse_pdf_objects(&out);
         if !objs.is_empty() {
             if let Some(root) = root_obj {
@@ -788,6 +810,152 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+const SQLITE_MAGIC: &[u8; 16] = b"SQLite format 3\0";
+
+fn decode_sqlite_page_size(raw: u16) -> Option<usize> {
+    if raw == 1 {
+        return Some(65_536);
+    }
+    let size = raw as usize;
+    if (512..=32_768).contains(&size) && size.is_power_of_two() {
+        Some(size)
+    } else {
+        None
+    }
+}
+
+fn infer_sqlite_page_size(len: usize) -> usize {
+    for &candidate in &[4096usize, 1024, 8192, 16384, 32768, 2048, 512] {
+        if len >= candidate && len % candidate == 0 {
+            return candidate;
+        }
+    }
+    4096
+}
+
+fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 100 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Sqlite,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "File is too small (< 100 bytes) to contain a valid SQLite 3 header.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["SQLite file is smaller than the 100-byte database header".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid SQLite 3 database requires at least a 100-byte header on Page 1.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut notes = Vec::new();
+    let mut out = bytes.to_vec();
+
+    if &out[0..16] != SQLITE_MAGIC {
+        out[0..16].copy_from_slice(SQLITE_MAGIC);
+        issues.push("Corrupted 16-byte `SQLite format 3` header magic".to_string());
+        actions.push("Restored `SQLite format 3\\0` magic header".to_string());
+    }
+
+    let raw_page_size = u16::from_be_bytes([out[16], out[17]]);
+    let page_size = match decode_sqlite_page_size(raw_page_size) {
+        Some(ps) => ps,
+        None => {
+            let inferred = infer_sqlite_page_size(out.len());
+            let encoded = if inferred == 65_536 { 1u16 } else { inferred as u16 };
+            out[16..18].copy_from_slice(&encoded.to_be_bytes());
+            issues.push(format!("Invalid SQLite page size field ({raw_page_size})"));
+            actions.push(format!("Set SQLite page size to {inferred} bytes"));
+            inferred
+        }
+    };
+
+    if out[18] != 1 && out[18] != 2 {
+        out[18] = 1;
+        issues.push("Invalid SQLite write format version".to_string());
+        actions.push("Reset write format version to 1".to_string());
+    }
+    if out[19] != 1 && out[19] != 2 {
+        out[19] = 1;
+        issues.push("Invalid SQLite read format version".to_string());
+        actions.push("Reset read format version to 1".to_string());
+    }
+
+    if out.len() > page_size && out.len() % page_size != 0 {
+        let aligned_len = (out.len() / page_size) * page_size;
+        let dropped = out.len() - aligned_len;
+        out.truncate(aligned_len);
+        issues.push(format!(
+            "Truncated trailing partial page ({dropped} unaligned bytes)"
+        ));
+        actions.push(format!(
+            "Trimmed {dropped} trailing bytes to align to {page_size}-byte page boundary"
+        ));
+    }
+
+    let actual_pages = (out.len() / page_size).max(1) as u32;
+    let stored_pages = u32::from_be_bytes([out[28], out[29], out[30], out[31]]);
+    if stored_pages != actual_pages {
+        out[28..32].copy_from_slice(&actual_pages.to_be_bytes());
+        issues.push(format!(
+            "SQLite page count mismatch (header={stored_pages}, actual={actual_pages})"
+        ));
+        actions.push(format!("Updated header page count to {actual_pages}"));
+    }
+
+    let freelist_trunk = u32::from_be_bytes([out[32], out[33], out[34], out[35]]);
+    if freelist_trunk > actual_pages {
+        out[32..36].copy_from_slice(&0u32.to_be_bytes());
+        out[36..40].copy_from_slice(&0u32.to_be_bytes());
+        issues.push(format!(
+            "Out-of-bounds freelist trunk page ({freelist_trunk} > {actual_pages})"
+        ));
+        actions.push("Reset invalid freelist trunk pointer to 0".to_string());
+    }
+
+    let encoding = u32::from_be_bytes([out[56], out[57], out[58], out[59]]);
+    if !(1..=3).contains(&encoding) {
+        out[56..60].copy_from_slice(&1u32.to_be_bytes());
+        issues.push(format!("Invalid SQLite text encoding ({encoding})"));
+        actions.push("Restored text encoding to UTF-8 (1)".to_string());
+    }
+
+    let status = if issues.is_empty() {
+        actions.push("Verified SQLite 3 magic, page size, page count, and freelist header".to_string());
+        notes.push("SQLite header is intact. If queries still fail, run `PRAGMA integrity_check;` or `.recover` in the SQLite CLI to salvage damaged B-tree rows.".to_string());
+        RepairStatus::Healthy
+    } else {
+        notes.push("Repaired SQLite database header fields. If B-tree pages inside the file are damaged, run `sqlite3 repaired.db \".recover\"` for row-level extraction.".to_string());
+        RepairStatus::Repaired
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Sqlite,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary: if status == RepairStatus::Healthy {
+                "SQLite database header and page boundaries are already valid.".to_string()
+            } else {
+                "Repaired SQLite 3 database header, page size, or page count.".to_string()
+            },
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes,
+            recovered_percentage: Some(100.0),
+        },
+        data: out,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -890,5 +1058,52 @@ mod tests {
         let text = String::from_utf8(outcome.data).unwrap();
         assert!(!text.contains('\0'));
         assert!(text.ends_with("</svg>"));
+    }
+
+    #[test]
+    fn rebuilds_pdf_xref_when_leading_garbage_shifts_offsets() {
+        let mut pdf = b"GARBAGE_PREFIX%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 0 >>\nendobj\n".to_vec();
+        pdf.extend_from_slice(b"xref\n0 3\n0000000000 65535 f \n0000000023 00000 n \n0000000072 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n118\n%%EOF\n");
+
+        let outcome = repair_sheet(FileFormat::Pdf, &pdf);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let text = String::from_utf8(outcome.data).unwrap();
+        assert!(text.starts_with("%PDF-1.4"));
+        // Object 1 starts right after "%PDF-1.4\n" (offset 9)
+        assert!(text.contains("0000000009 00000 n "));
+    }
+
+    #[test]
+    fn repairs_sqlite_magic_page_count_and_freelist() {
+        let mut db = vec![0u8; 4096 * 2];
+        // Corrupt magic
+        db[0..16].copy_from_slice(b"CORRUPTED_MAGIC\0");
+        // Page size 4096
+        db[16..18].copy_from_slice(&4096u16.to_be_bytes());
+        db[18] = 1;
+        db[19] = 1;
+        // Wrong page count (99 instead of 2)
+        db[28..32].copy_from_slice(&99u32.to_be_bytes());
+        // Out-of-bounds freelist trunk (500 > 2)
+        db[32..36].copy_from_slice(&500u32.to_be_bytes());
+        db[56..60].copy_from_slice(&1u32.to_be_bytes());
+
+        let outcome = repair_sheet(FileFormat::Sqlite, &db);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(&outcome.data[0..16], SQLITE_MAGIC);
+        assert_eq!(
+            u32::from_be_bytes(outcome.data[28..32].try_into().unwrap()),
+            2
+        );
+        assert_eq!(
+            u32::from_be_bytes(outcome.data[32..36].try_into().unwrap()),
+            0
+        );
+    }
+
+    #[test]
+    fn rejects_undersized_sqlite_as_unrecoverable() {
+        let outcome = repair_sheet(FileFormat::Sqlite, b"SQLite format 3\0short");
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
     }
 }

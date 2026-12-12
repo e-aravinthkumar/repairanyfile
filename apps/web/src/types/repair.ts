@@ -19,6 +19,7 @@ export type FileFormat =
   | "xml"
   | "svg"
   | "zip"
+  | "sqlite"
   | "unknown";
 
 export type RepairStatus =
@@ -70,9 +71,28 @@ export interface QueueItem {
   error?: string;
 }
 
+export interface InspectEntry {
+  offset: number;
+  kind: string;
+  length: number;
+  detail: string;
+}
+
+export interface FileInspectionResult {
+  detectedFormat: FileFormat;
+  sizeBytes: number;
+  magicHex: string;
+  entryCount: number;
+  entries: InspectEntry[];
+  durationMs: number;
+  engineVersion: string;
+}
+
 export interface RepairWorkerRequest {
   id: string;
+  mode?: "repair" | "inspect";
   file: File;
+  referenceFile?: File;
   maxInMemoryBytes: number;
 }
 
@@ -80,10 +100,17 @@ export type RepairWorkerResponse =
   | {
       id: string;
       ok: true;
+      mode?: "repair";
       report: RepairReport;
       repairedBlob: Blob;
       durationMs: number;
       engineVersion: string;
+    }
+  | {
+      id: string;
+      ok: true;
+      mode: "inspect";
+      inspection: FileInspectionResult;
     }
   | {
       id: string;

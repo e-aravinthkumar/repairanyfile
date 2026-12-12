@@ -27,9 +27,22 @@ function RazorpayPaymentButton({ onDonate }: { onDonate: () => void }) {
     script.dataset.payment_button_id = RAZORPAY_PAYMENT_BUTTON_ID;
     script.async = true;
     form.appendChild(script);
-  }, []);
 
-  return <form ref={formRef} onClick={onDonate} className="flex justify-center pt-1" />;
+    const handleFormClick = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("a, button")
+      ) {
+        onDonate();
+      }
+    };
+    form.addEventListener("click", handleFormClick);
+    return () => {
+      form.removeEventListener("click", handleFormClick);
+    };
+  }, [onDonate]);
+
+  return <form ref={formRef} className="flex justify-center pt-1" />;
 }
 
 interface DonationModalProps {
@@ -157,22 +170,22 @@ export function DonationModal({
       aria-labelledby={titleId}
       onClose={onClose}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+      className="my-auto mx-4 sm:mx-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
             <Heart className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 id={titleId} className="text-lg font-bold">
+          <h1 id={titleId} className="text-lg font-bold">
             {durationMs === 0 ? "Support RepairAnyFile" : "File Recovered Locally"}
-          </h2>
+          </h1>
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
           aria-label="Close contribution dialog"
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -187,12 +200,12 @@ export function DonationModal({
             <span className="font-semibold text-slate-900 dark:text-white">
               {Math.round(recoveredPercentage)}%
             </span>{" "}
-            of <span className="font-mono text-xs">{filename}</span> in{" "}
+            of <span className="break-all font-mono text-xs">{filename}</span> in{" "}
             <span className="font-semibold">{durationMs} ms</span>.
           </>
         ) : (
           <>
-            Processed <span className="font-mono text-xs">{filename}</span> in{" "}
+            Processed <span className="break-all font-mono text-xs">{filename}</span> in{" "}
             <span className="font-semibold">{durationMs} ms</span>.
           </>
         )}
@@ -225,7 +238,9 @@ export function DonationModal({
                 <RazorpayPaymentButton
                   onDonate={() => {
                     markSupporter();
-                    dialogRef.current?.close();
+                    if (dialogRef.current) {
+                      void closeTopLayer(dialogRef.current);
+                    }
                   }}
                 />
               </div>
@@ -257,7 +272,7 @@ export function DonationModal({
         <button
           type="button"
           onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
-          className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400"
         >
           Maybe later
         </button>

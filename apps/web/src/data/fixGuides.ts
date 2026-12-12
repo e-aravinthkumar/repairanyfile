@@ -793,6 +793,71 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
       "jpeg-invalid-marker",
     ],
   },
+  {
+    slug: "sqlite-database-disk-image-is-malformed",
+    formatSlug: "sqlite",
+    headline: "Fix 'database disk image is malformed' in SQLite (.db / .sqlite)",
+    metaTitle: "Fix SQLite 'database disk image is malformed' - RepairAnyFile",
+    metaDescription:
+      "Repair corrupted SQLite 3 headers, invalid page sizes, mismatched page counts, and broken freelist pointers locally in your browser with zero uploads.",
+    symptom:
+      "Opening a .db or .sqlite file fails with 'database disk image is malformed' or 'file is not a database' after an interrupted copy, crash, or disk error.",
+    intro:
+      "Every SQLite 3 database begins with a strict 100-byte header on Page 1 (starting at byte 0). That header stores the 16-byte magic signature ('SQLite format 3\\0'), the database page size, the read/write format version bytes, the total 32-bit page count, the freelist trunk page pointer, and the text encoding flag. If an app crashes while flushing, a cloud sync cuts off mid-transfer, or a sector overwrites the first 100 bytes, SQLite CLI, Python sqlite3, and DB Browser immediately reject the entire database—even though the table B-tree leaf pages holding your rows are still intact inside the file.",
+    howWeFixIt:
+      "The SQLite repair module inspects the 100-byte Page 1 header, restores the 16-byte 'SQLite format 3\\0' magic string, validates or infers the database page size (512 to 65536 bytes), trims any incomplete trailing partial page so the file aligns cleanly to the page boundary, recalculates the 32-bit page count, resets out-of-bounds freelist trunk pointers, and normalizes invalid format version or UTF-8 text encoding fields—all inside your browser via WebAssembly.",
+    causes: [
+      "A file download, SCP transfer, or cloud sync (Dropbox, OneDrive, iCloud) cut off mid-page, leaving a partial trailing page and a mismatched 32-bit page count in bytes 28–31.",
+      "Corruption or zeroing in the first 16 bytes ('SQLite format 3\\0') or the page size field (bytes 16–17), causing SQLite to report 'file is not a database'.",
+      "An interrupted vacuum or crash left an out-of-bounds freelist trunk page pointer (bytes 32–35) pointing past the end of the file, triggering 'database disk image is malformed'.",
+      "WAL-mode version bytes (bytes 18–19) or text encoding bytes (bytes 56–59) were overwritten with invalid values outside SQLite's allowed range.",
+    ],
+    steps: [
+      {
+        title: "Open the SQLite database locally",
+        detail:
+          "Drop your .db, .sqlite, or .sqlite3 file into the RepairAnyFile dropzone above. Your database never leaves your device; everything runs in a local Web Worker.",
+      },
+      {
+        title: "Restore header fields & page alignment",
+        detail:
+          "The engine repairs the 16-byte magic header, infers a valid power-of-two page size if damaged, trims unaligned trailing bytes, updates the page count, and clears out-of-bounds freelist pointers.",
+      },
+      {
+        title: "Verify & extract rows if B-tree pages were damaged",
+        detail:
+          "Download the repaired .db file and open it in DB Browser or SQLite. If interior B-tree pages still report errors, run `sqlite3 repaired.db \".recover\" > dump.sql` to dump all surviving rows.",
+      },
+    ],
+    cannotRecover: [
+      "Files smaller than 100 bytes that are missing the Page 1 database header entirely.",
+      "Encrypted SQLCipher or SEE databases without the original encryption key or passphrase.",
+      "Uncommitted transactions that only lived in an accompanying `-wal` file you do not have, or Page 1 `sqlite_schema` tables overwritten with zeros.",
+    ],
+    faqs: [
+      {
+        question: "Can SQLite repair fix a truncated .db download?",
+        answer:
+          "Yes. RepairAnyFile trims incomplete trailing bytes to the nearest page boundary and updates the 32-bit page count in bytes 28–31 of the 100-byte header so SQLite can mount the intact pages.",
+      },
+      {
+        question: "Why does SQLite say 'file is not a database'?",
+        answer:
+          "SQLite checks bytes 0–15 for `SQLite format 3\\0` and validates the page size in bytes 16–17 before reading any table. Restoring those header fields lets SQLite tools open the database again.",
+      },
+      {
+        question: "What if PRAGMA integrity_check still reports B-tree errors?",
+        answer:
+          "Header repair fixes container/geometry errors. If internal B-tree index or table pages were overwritten, run `sqlite3 repaired.db \".recover\" > recovered.sql` in your terminal after downloading to extract surviving rows into a fresh database.",
+      },
+      PRIVACY_FAQ("SQLite database"),
+    ],
+    relatedGuides: [
+      "json-unexpected-end-of-json-input",
+      "excel-cannot-open-file-format-not-valid",
+      "pdf-xref-missing-damaged",
+    ],
+  },
 ];
 
 /** Guides that should be linked from a given /repair/[format] page. */

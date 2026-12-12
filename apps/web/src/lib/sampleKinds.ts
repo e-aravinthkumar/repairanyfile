@@ -21,7 +21,8 @@ export type SampleKind =
   | "json"
   | "xml"
   | "svg"
-  | "zip";
+  | "zip"
+  | "sqlite";
 
 export const SAMPLE_LABELS: Record<SampleKind, string> = {
   jpeg: "Broken JPEG",
@@ -42,6 +43,7 @@ export const SAMPLE_LABELS: Record<SampleKind, string> = {
   xml: "Broken XML",
   svg: "Broken SVG",
   zip: "Broken ZIP",
+  sqlite: "Broken SQLite",
 };
 
 export function isSampleKind(value: string): value is SampleKind {

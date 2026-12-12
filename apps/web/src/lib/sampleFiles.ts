@@ -8,7 +8,80 @@ import type { SampleKind } from "./sampleKinds";
 export type { SampleKind } from "./sampleKinds";
 export { SAMPLE_LABELS, isSampleKind } from "./sampleKinds";
 
-function makeSampleJpeg(): File {
+async function renderScenicSampleBytes(
+  mime: "image/jpeg" | "image/png",
+): Promise<Uint8Array | null> {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 200;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, 140);
+  sky.addColorStop(0, "#0f172a");
+  sky.addColorStop(0.6, "#1e3a8a");
+  sky.addColorStop(1, "#38bdf8");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 320, 200);
+
+  // Sun
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(250, 52, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mountains
+  ctx.fillStyle = "#065f46";
+  ctx.beginPath();
+  ctx.moveTo(0, 145);
+  ctx.lineTo(85, 72);
+  ctx.lineTo(170, 145);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#047857";
+  ctx.beginPath();
+  ctx.moveTo(110, 145);
+  ctx.lineTo(205, 62);
+  ctx.lineTo(320, 145);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lake / foreground
+  const water = ctx.createLinearGradient(0, 145, 0, 200);
+  water.addColorStop(0, "#0284c7");
+  water.addColorStop(1, "#0f172a");
+  ctx.fillStyle = water;
+  ctx.fillRect(0, 145, 320, 55);
+
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("RepairAnyFile Sample Photo", 16, 178);
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, mime, mime === "image/jpeg" ? 0.9 : undefined),
+  );
+  if (!blob) return null;
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+async function makeSampleJpeg(): Promise<File> {
+  const realBytes = await renderScenicSampleBytes("image/jpeg");
+  if (realBytes && realBytes.length > 64) {
+    // Strip SOI (FF D8) at start and EOI (FF D9) at end to simulate truncated header/trailer
+    const start = realBytes[0] === 0xff && realBytes[1] === 0xd8 ? 2 : 0;
+    const end =
+      realBytes[realBytes.length - 2] === 0xff &&
+      realBytes[realBytes.length - 1] === 0xd9
+        ? realBytes.length - 2
+        : realBytes.length;
+    return new File([realBytes.slice(start, end)], "sample_broken.jpg", {
+      type: "image/jpeg",
+    });
+  }
+
   const dqt = [0xff, 0xdb, 0x00, 0x43, 0x00, ...new Array(64).fill(16)];
   const sof0 = [
     0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00,
@@ -21,7 +94,16 @@ function makeSampleJpeg(): File {
   });
 }
 
-function makeSamplePng(): File {
+async function makeSamplePng(): Promise<File> {
+  const realBytes = await renderScenicSampleBytes("image/png");
+  if (realBytes && realBytes.length > 40) {
+    const corrupted = new Uint8Array(realBytes);
+    // Corrupt first 4 bytes of PNG signature and zero IHDR CRC32 (bytes 29..33)
+    corrupted.set([0x00, 0x00, 0x00, 0x00], 0);
+    corrupted.set([0x00, 0x00, 0x00, 0x00], 29);
+    return new File([corrupted], "sample_broken.png", { type: "image/png" });
+  }
+
   const bytes = new Uint8Array([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
     0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -145,14 +227,28 @@ function makeSampleZipEntry(
 }
 
 function makeSampleCsv(): File {
-  const brokenCsv =
-    'Item,Status,Amount\n"Invoice #101,Pending\0,250\n"Invoice #102",Paid,490\n';
+  const brokenCsv = [
+    "Invoice,Customer,Category,Status,Amount",
+    '"INV-101","Acme Corp","Hardware",Pending\0,$250.00',
+    '"INV-102","Northwind","Cloud Storage",Paid,$490.00',
+    '"INV-103","Globex","Data Recovery",Paid,$120.00',
+    '"INV-104","Initech","Support",Pending,$75.00',
+    '"INV-105","Umbrella","Archive",Paid,$310.00',
+  ].join("\n") + "\n";
   return new File([brokenCsv], "sample_broken.csv", { type: "text/csv" });
 }
 
 function makeSamplePdf(): File {
-  const brokenPdf =
-    "JUNK_BYTES%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 0 >>\nendobj\n";
+  const brokenPdf = [
+    "JUNK_BYTES%PDF-1.4",
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj",
+    "2 0 obj\n<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>\nendobj",
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 7 0 R >> >> >>\nendobj",
+    "4 0 obj\n<< /Length 68 >>\nstream\nBT /F1 18 Tf 72 700 Td (RepairAnyFile Sample PDF - Page 1) Tj ET\nendstream\nendobj",
+    "5 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>\nendobj",
+    "6 0 obj\n<< /Length 68 >>\nstream\nBT /F1 18 Tf 72 700 Td (RepairAnyFile Sample PDF - Page 2) Tj ET\nendstream\nendobj",
+    "7 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+  ].join("\n");
   return new File([brokenPdf], "sample_broken.pdf", {
     type: "application/pdf",
   });
@@ -201,7 +297,7 @@ function makeSampleVideo(ext: "mp4" | "mov"): File {
   });
 }
 
-export function createSampleCorruptedFile(kind: SampleKind): File {
+export async function createSampleCorruptedFile(kind: SampleKind): Promise<File> {
   switch (kind) {
     case "jpeg":
       return makeSampleJpeg();
@@ -259,5 +355,20 @@ export function createSampleCorruptedFile(kind: SampleKind): File {
         "sample_broken.zip",
         "application/zip",
       );
+    case "sqlite": {
+      const bytes = new Uint8Array(8192);
+      const view = new DataView(bytes.buffer);
+      const header = new TextEncoder().encode("CORRUPT_SQLITE_\0");
+      bytes.set(header, 0);
+      view.setUint16(16, 4096, false);
+      bytes[18] = 1;
+      bytes[19] = 1;
+      view.setUint32(28, 99, false); // wrong page count
+      view.setUint32(32, 500, false); // out-of-bounds freelist
+      view.setUint32(56, 1, false);
+      return new File([bytes], "sample_broken.db", {
+        type: "application/x-sqlite3",
+      });
+    }
   }
 }

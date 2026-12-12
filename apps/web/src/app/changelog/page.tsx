@@ -17,7 +17,11 @@ export default function ChangelogPage() {
     <>
       <Header />
 
-      <main className="flex-1 px-4 py-12 sm:px-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 px-4 py-8 sm:px-6 sm:py-12 focus:outline-none"
+      >
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
@@ -37,10 +41,56 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                WASM v0.1.0 — Public Launch
+                December 12, 2026 — Deep Recovery, File Inspector &amp; UX Polish
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
+              </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>MP4 Reference <code className="font-mono text-xs">moov</code> Reconstruction:</strong>{" "}
+                Rebuilds missing <code className="font-mono text-xs">moov</code>{" "}
+                atom metadata in truncated MP4/MOV recordings using a healthy
+                reference video from the same camera.
+              </li>
+              <li>
+                <strong>PDF <code className="font-mono text-xs">xref</code> &amp; SQLite Support:</strong>{" "}
+                Reconstructs shifted or missing PDF cross-reference tables and
+                repairs SQLite header signatures, page counts, and freelist
+                pointers.
+              </li>
+              <li>
+                <strong>New Tools &amp; Guides:</strong> Added the{" "}
+                <Link href="/inspect" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">
+                  File Structure Inspector
+                </Link>
+                ,{" "}
+                <Link href="/benchmark" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">
+                  Open-Source Benchmark
+                </Link>
+                , and{" "}
+                <Link href="/guides" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">
+                  Technical Guides
+                </Link>
+                .
+              </li>
+              <li>
+                <strong>Accessibility &amp; Mobile UX:</strong> Native popover
+                mobile navigation, skip-to-content landmarks, WCAG AA contrast
+                fixes, keyboard focus indicators, and inline repair from{" "}
+                <code className="font-mono text-xs">/inspect</code>.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                WASM v0.1.0 — Public Launch
+              </h2>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                Dec 6, 2026
               </span>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">

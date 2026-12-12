@@ -2,8 +2,20 @@
 
 :root {
   color-scheme: light dark;
-  --background: light-dark(#ffffff, #0a0a0a);
+  --background: light-dark(#ffffff, #020617);
   --foreground: light-dark(#171717, #ededed);
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+main#main-content {
+  scroll-margin-top: 5rem;
+}
+
+main#main-content:focus {
+  outline: none;
 }
 
 @theme inline {
@@ -72,13 +84,15 @@ dialog[open]:where(:not([data-closing]))::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   dialog,
-  dialog::backdrop {
-    transition-duration: 0.1s;
+  dialog::backdrop,
+  [popover],
+  [popover]::backdrop {
+    transition-duration: 0.01ms;
   }
 }
 
 /* Defer layout & paint for strictly below-the-fold sections */
 .deferred-section {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 420px;
+  contain-intrinsic-size: auto 500px;
 }

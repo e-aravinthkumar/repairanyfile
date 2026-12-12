@@ -20,7 +20,8 @@ export default function NotFound() {
 
       <main
         id="main-content"
-        className="flex flex-1 flex-col items-center px-4 py-16 text-center sm:px-6"
+        tabIndex={-1}
+        className="flex flex-1 flex-col items-center px-4 py-8 text-center sm:px-6 sm:py-12 focus:outline-none"
       >
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
           <FileQuestion className="h-7 w-7" aria-hidden="true" />

@@ -19,7 +19,7 @@ export default function AboutPage() {
     <>
       <Header />
 
-      <main className="flex-1 px-4 py-12 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-8 sm:px-6 sm:py-12 focus:outline-none">
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
@@ -30,7 +30,7 @@ export default function AboutPage() {
           </Link>
 
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-7 w-7 text-emerald-600" aria-hidden="true" />
+            <ShieldCheck className="h-7 w-7 shrink-0 text-emerald-600" aria-hidden="true" />
             <h1 className="text-3xl font-bold tracking-tight">
               About RepairAnyFile
             </h1>
@@ -85,6 +85,20 @@ export default function AboutPage() {
               </a>
             </div>
           </section>
+
+          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
+            <Link href="/verify" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              Verify 0 Bytes Uploaded
+            </Link>
+            <span aria-hidden="true">•</span>
+            <Link href="/privacy" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">•</span>
+            <Link href="/terms" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
+              Terms of Use
+            </Link>
+          </nav>
         </article>
       </main>
 

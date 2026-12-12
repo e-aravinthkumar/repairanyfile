@@ -16,3 +16,4 @@ apps/web/public/wasm/
 # OS / Editor
 .DS_Store
 *.log
+.agents/

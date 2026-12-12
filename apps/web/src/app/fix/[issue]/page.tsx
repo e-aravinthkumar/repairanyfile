@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
+  ArrowUp,
   CheckCircle2,
+  ChevronRight,
   FileWarning,
-  Info,
+  XCircle,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -22,6 +23,22 @@ import {
   breadcrumbList,
   faqPage,
 } from "@/lib/structuredData";
+
+function renderInlineCode(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+      <code
+        key={i}
+        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
 
 export function generateStaticParams() {
   return FIX_ISSUE_PAGES.map((item) => ({ issue: item.slug }));
@@ -93,7 +110,7 @@ export default async function FixIssuePage({
 
       <Header />
 
-      <main id="main-content" className="flex-1 px-4 py-10 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-10 sm:px-6 focus:outline-none">
         <div className="mx-auto max-w-3xl">
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -106,11 +123,14 @@ export default async function FixIssuePage({
               <li>
                 <Link
                   href={`/repair/${entry.formatSlug}`}
-                  className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-slate-900 dark:hover:text-white"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   {formatName} repair
                 </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="text-slate-700 dark:text-slate-300">
+                {entry.headline}
               </li>
             </ol>
           </nav>
@@ -119,11 +139,11 @@ export default async function FixIssuePage({
             {entry.headline}
           </h1>
           <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
-            {entry.symptom}
+            {renderInlineCode(entry.symptom)}
           </p>
         </div>
 
-        <div className="mt-8">
+        <div id="repair-dropzone" className="mt-8">
           <RepairDropzone
             targetFormatName={formatName}
             accept={formatEntry?.extensions.join(",")}
@@ -132,12 +152,49 @@ export default async function FixIssuePage({
         </div>
 
         <article className="mx-auto mt-12 max-w-3xl space-y-10">
+          <nav
+            aria-label="On this page"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-medium dark:border-slate-800 dark:bg-slate-900/60"
+          >
+            <span className="text-slate-500 dark:text-slate-400">Jump to:</span>
+            <a
+              href="#what-it-means"
+              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+            >
+              What it means
+            </a>
+            <a
+              href="#causes"
+              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+            >
+              Causes
+            </a>
+            <a
+              href="#how-to-fix"
+              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+            >
+              How to fix
+            </a>
+            <a
+              href="#cannot-recover"
+              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+            >
+              Limits
+            </a>
+            <a
+              href="#faq-heading"
+              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+            >
+              FAQs
+            </a>
+          </nav>
+
           <section aria-labelledby="what-it-means">
             <h2 id="what-it-means" className="text-xl font-semibold">
               What This Error Means
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {entry.intro}
+              {renderInlineCode(entry.intro)}
             </p>
           </section>
 
@@ -152,7 +209,7 @@ export default async function FixIssuePage({
                     className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
                     aria-hidden="true"
                   />
-                  <span>{cause}</span>
+                  <span>{renderInlineCode(cause)}</span>
                 </li>
               ))}
             </ul>
@@ -166,7 +223,7 @@ export default async function FixIssuePage({
               How to Fix It With RepairAnyFile
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              {entry.howWeFixIt}
+              {renderInlineCode(entry.howWeFixIt)}
             </p>
             <ol className="mt-5 space-y-4">
               {entry.steps.map((step, index) => (
@@ -177,12 +234,21 @@ export default async function FixIssuePage({
                   <div>
                     <h3 className="text-sm font-semibold">{step.title}</h3>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                      {step.detail}
+                      {renderInlineCode(step.detail)}
                     </p>
                   </div>
                 </li>
               ))}
             </ol>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a
+                href="#repair-dropzone"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+              >
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                Repair your {formatName} file above
+              </a>
+            </div>
             {formatEntry && (
               <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -195,7 +261,7 @@ export default async function FixIssuePage({
                         className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
                         aria-hidden="true"
                       />
-                      <span>{item}</span>
+                      <span>{renderInlineCode(item)}</span>
                     </li>
                   ))}
                 </ul>
@@ -205,18 +271,18 @@ export default async function FixIssuePage({
 
           <section
             aria-labelledby="cannot-recover"
-            className="rounded-2xl border border-sky-200 bg-sky-50/60 p-6 dark:border-sky-900/50 dark:bg-sky-950/20"
+            className="rounded-2xl border border-rose-200 bg-white p-6 dark:border-rose-900/50 dark:bg-slate-900"
           >
             <h2
               id="cannot-recover"
-              className="flex items-center gap-2 text-base font-semibold text-sky-950 dark:text-sky-200"
+              className="flex items-center gap-2 text-base font-semibold text-rose-800 dark:text-rose-300"
             >
-              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               What Can&apos;t Be Recovered
             </h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-sky-900 dark:text-sky-300">
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
               {entry.cannotRecover.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>{renderInlineCode(item)}</li>
               ))}
             </ul>
           </section>
@@ -225,21 +291,25 @@ export default async function FixIssuePage({
             <h2 id="faq-heading" className="text-xl font-semibold">
               Frequently Asked Questions
             </h2>
-            <dl className="mt-4 space-y-4">
+            <div className="mt-4 space-y-3">
               {entry.faqs.map((faq) => (
-                <div
+                <details
                   key={faq.question}
-                  className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                  className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <dt className="font-semibold text-slate-900 dark:text-slate-100">
-                    {faq.question}
-                  </dt>
-                  <dd className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                    {faq.answer}
-                  </dd>
-                </div>
+                  <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-slate-900 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <span>{faq.question}</span>
+                  </summary>
+                  <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    {renderInlineCode(faq.answer)}
+                  </div>
+                </details>
               ))}
-            </dl>
+            </div>
           </section>
 
           {related.length > 0 && (
@@ -262,7 +332,7 @@ export default async function FixIssuePage({
                         <span className="block font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
                           {guide.headline}
                         </span>
-                        <span className="mt-0.5 block font-mono text-xs uppercase text-slate-500">
+                        <span className="mt-0.5 block font-mono text-xs uppercase text-slate-500 dark:text-slate-400">
                           {guide.formatSlug}
                         </span>
                       </span>
