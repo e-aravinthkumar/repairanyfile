@@ -10,8 +10,8 @@ export const DONATION_PRESETS = [3, 5, 10] as const;
 const ALL_RAILS: DonationRail[] = [
   {
     id: "razorpay",
-    label: "UPI / Cards (Razorpay)",
-    description: "Zero monthly fee • UPI, RuPay, and international cards",
+    label: "Send a One-Time Tip (UPI / Card)",
+    description: "One-time tip • UPI, RuPay, and cards",
     url: process.env.NEXT_PUBLIC_RAZORPAY_URL || "https://rzp.io/rzp/zYG531VB",
   },
   ...(process.env.NEXT_PUBLIC_KOFI_URL
