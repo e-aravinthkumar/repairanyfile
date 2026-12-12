@@ -7,7 +7,7 @@
  * Version of the Rust/WASM engine. Must match `[workspace.package] version`
  * in the root Cargo.toml (checked by src/data/seoData.test.ts).
  */
-export const ENGINE_VERSION = "0.1.0";
+export const ENGINE_VERSION = "0.2.0";
 
 /** Date the site copy was last reviewed; used as the sitemap <lastmod>. */
 export const CONTENT_LAST_UPDATED = "2026-12-12";

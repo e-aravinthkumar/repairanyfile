@@ -96,14 +96,14 @@ dependencies = [
 
 [[package]]
 name = "repair-audio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "repair-core",
 ]
 
 [[package]]
 name = "repair-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "repair-image"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crc32fast",
  "repair-core",
@@ -119,21 +119,21 @@ dependencies = [
 
 [[package]]
 name = "repair-sheet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "repair-core",
 ]
 
 [[package]]
 name = "repair-video"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "repair-core",
 ]
 
 [[package]]
 name = "repair-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "js-sys",
  "repair-audio",

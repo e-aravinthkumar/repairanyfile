@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Open-Source Repair Benchmark - RepairAnyFile",
   description:
-    "Reproducible Rust benchmark results across all 20 supported formats, including honest partial-recovery and unrecoverable cases.",
+    "Reproducible Rust benchmark results across all 21 supported formats, including honest partial-recovery and unrecoverable cases.",
   path: "/benchmark",
 });
 
@@ -71,7 +71,7 @@ export default function BenchmarkPage() {
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Unlike closed-source tools that claim &ldquo;100% recovery&rdquo;,
             RepairAnyFile ships a reproducible Rust benchmark harness testing{" "}
-            {BENCHMARK_ROWS.length} corruption scenarios across all 20 formats—including cases that
+            {BENCHMARK_ROWS.length} corruption scenarios across all 21 formats—including cases that
             honestly report Partial or Unrecoverable.
           </p>
 

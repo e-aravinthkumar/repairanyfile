@@ -34,7 +34,7 @@ export default function PrivacyPage() {
           </div>
 
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Last updated: December 6, 2026
+            Last updated: December 12, 2026
           </p>
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
