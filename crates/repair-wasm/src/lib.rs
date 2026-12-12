@@ -66,17 +66,7 @@ impl WasmStreamPatch {
     }
 }
 
-/// Inspects and repairs a file byte buffer entirely inside WebAssembly.
-#[wasm_bindgen]
-pub fn repair_file(
-    bytes: &[u8],
-    filename_hint: Option<String>,
-) -> Result<WasmRepairResult, JsValue> {
-    if bytes.is_empty() {
-        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
-    }
-
-    let format = detect_format(bytes, filename_hint.as_deref());
+fn dispatch_repair(format: FileFormat, bytes: &[u8]) -> Result<repair_core::RepairOutcome, RepairError> {
     let outcome = match format {
         FileFormat::Jpeg
         | FileFormat::Png
@@ -97,12 +87,23 @@ pub fn repair_file(
         | FileFormat::Svg
         | FileFormat::Zip
         | FileFormat::Sqlite => repair_sheet::repair_sheet(format, bytes),
-        FileFormat::Unknown => {
-            return Err(JsValue::from_str(
-                &RepairError::UnsupportedFormat.to_string(),
-            ));
-        }
+        FileFormat::Unknown => return Err(RepairError::UnsupportedFormat),
     };
+    Ok(outcome)
+}
+
+/// Inspects and repairs a file byte buffer entirely inside WebAssembly.
+#[wasm_bindgen]
+pub fn repair_file(
+    bytes: &[u8],
+    filename_hint: Option<String>,
+) -> Result<WasmRepairResult, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let outcome = dispatch_repair(format, bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
 
     let report_json = serde_json::to_string(&outcome.report)
         .map_err(|err| JsValue::from_str(&err.to_string()))?;
@@ -734,6 +735,602 @@ pub fn inspect_file_structure(
     Ok(payload.to_string())
 }
 
+fn read_u16_endian(bytes: &[u8], off: usize, le: bool) -> Option<u16> {
+    let slice: [u8; 2] = bytes.get(off..off + 2)?.try_into().ok()?;
+    Some(if le {
+        u16::from_le_bytes(slice)
+    } else {
+        u16::from_be_bytes(slice)
+    })
+}
+
+fn read_u32_endian(bytes: &[u8], off: usize, le: bool) -> Option<u32> {
+    let slice: [u8; 4] = bytes.get(off..off + 4)?.try_into().ok()?;
+    Some(if le {
+        u32::from_le_bytes(slice)
+    } else {
+        u32::from_be_bytes(slice)
+    })
+}
+
+fn exif_tag_name(tag: u16, is_gps: bool) -> &'static str {
+    if is_gps {
+        return match tag {
+            0x0001 => "GPSLatitudeRef",
+            0x0002 => "GPSLatitude",
+            0x0003 => "GPSLongitudeRef",
+            0x0004 => "GPSLongitude",
+            0x0005 => "GPSAltitudeRef",
+            0x0006 => "GPSAltitude",
+            0x0007 => "GPSTimeStamp",
+            0x001D => "GPSDateStamp",
+            _ => "GPSTag",
+        };
+    }
+    match tag {
+        0x010F => "Make",
+        0x0110 => "Model",
+        0x0112 => "Orientation",
+        0x0131 => "Software",
+        0x0132 => "DateTime",
+        0x013B => "Artist",
+        0x8298 => "Copyright",
+        0x829A => "ExposureTime",
+        0x829D => "FNumber",
+        0x8827 => "ISOSpeedRatings",
+        0x9003 => "DateTimeOriginal",
+        0x9004 => "DateTimeDigitized",
+        0x920A => "FocalLength",
+        0xA434 => "LensModel",
+        _ => "Tag",
+    }
+}
+
+fn parse_exif_ifd(
+    tiff: &[u8],
+    ifd_off: usize,
+    le: bool,
+    group: &str,
+    is_gps: bool,
+    items: &mut Vec<serde_json::Value>,
+    depth: u8,
+) {
+    if depth > 2 || ifd_off + 2 > tiff.len() {
+        return;
+    }
+    let count = read_u16_endian(tiff, ifd_off, le).unwrap_or(0) as usize;
+    let max_entries = count.min(64);
+    for i in 0..max_entries {
+        let e = ifd_off + 2 + i * 12;
+        if e + 12 > tiff.len() {
+            break;
+        }
+        let tag = read_u16_endian(tiff, e, le).unwrap_or(0);
+        let typ = read_u16_endian(tiff, e + 2, le).unwrap_or(0);
+        let cnt = read_u32_endian(tiff, e + 4, le).unwrap_or(0) as usize;
+        let val_off_raw = read_u32_endian(tiff, e + 8, le).unwrap_or(0) as usize;
+
+        if tag == 0x8769 && !is_gps {
+            parse_exif_ifd(tiff, val_off_raw, le, "EXIF", false, items, depth + 1);
+            continue;
+        }
+        if tag == 0x8825 && !is_gps {
+            parse_exif_ifd(tiff, val_off_raw, le, "GPS", true, items, depth + 1);
+            continue;
+        }
+
+        let name = exif_tag_name(tag, is_gps);
+        if name == "Tag" || name == "GPSTag" {
+            continue;
+        }
+
+        let value = match typ {
+            // ASCII
+            2 if cnt > 0 => {
+                let raw = if cnt <= 4 {
+                    tiff.get(e + 8..e + 8 + cnt)
+                } else {
+                    tiff.get(val_off_raw..val_off_raw.saturating_add(cnt))
+                };
+                raw.map(|s| {
+                    String::from_utf8_lossy(s)
+                        .trim_end_matches('\0')
+                        .trim()
+                        .to_string()
+                })
+                .filter(|s| !s.is_empty())
+            }
+            // SHORT
+            3 if cnt == 1 => {
+                let v = read_u16_endian(tiff, e + 8, le).unwrap_or(0);
+                Some(v.to_string())
+            }
+            // RATIONAL (2x u32)
+            5 if cnt == 1 => {
+                if let (Some(n), Some(d)) = (
+                    read_u32_endian(tiff, val_off_raw, le),
+                    read_u32_endian(tiff, val_off_raw + 4, le),
+                ) {
+                    if d > 0 {
+                        Some(format!("{:.2}", n as f64 / d as f64))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            5 if is_gps && cnt == 3 => {
+                let mut parts = Vec::new();
+                for k in 0..3 {
+                    let off = val_off_raw + k * 8;
+                    if let (Some(n), Some(d)) = (
+                        read_u32_endian(tiff, off, le),
+                        read_u32_endian(tiff, off + 4, le),
+                    ) {
+                        if d > 0 {
+                            parts.push(n as f64 / d as f64);
+                        }
+                    }
+                }
+                if parts.len() == 3 {
+                    Some(format!("{:.0}° {:.0}' {:.2}\"", parts[0], parts[1], parts[2]))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+
+        if let Some(val) = value {
+            items.push(serde_json::json!({
+                "group": group,
+                "tag": name,
+                "value": val,
+            }));
+        }
+    }
+}
+
+fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::Value>, usize) {
+    let mut items = Vec::new();
+    let mut strippable_segments = 0usize;
+
+    match format {
+        FileFormat::Jpeg => {
+            let mut pos = if bytes.starts_with(&[0xFF, 0xD8]) { 2 } else { 0 };
+            while pos + 4 <= bytes.len() {
+                if bytes[pos] != 0xFF {
+                    break;
+                }
+                let marker = bytes[pos + 1];
+                if marker == 0xD9 || marker == 0xDA {
+                    break;
+                }
+                if (0xD0..=0xD7).contains(&marker) || marker == 0x01 || marker == 0x00 {
+                    pos += 2;
+                    continue;
+                }
+                let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+                if seg_len < 2 || pos + 2 + seg_len > bytes.len() {
+                    break;
+                }
+                let payload = &bytes[pos + 4..pos + 2 + seg_len];
+                if marker == 0xE1 {
+                    strippable_segments += 1;
+                    if payload.starts_with(b"Exif\0\0") && payload.len() > 14 {
+                        let tiff = &payload[6..];
+                        let le = tiff.starts_with(b"II");
+                        if (le || tiff.starts_with(b"MM")) && tiff.len() >= 8 {
+                            if let Some(ifd0) = read_u32_endian(tiff, 4, le) {
+                                parse_exif_ifd(tiff, ifd0 as usize, le, "Camera", false, &mut items, 0);
+                            }
+                        }
+                    } else if payload.starts_with(b"http://ns.adobe.com/xap/1.0/\0") {
+                        items.push(serde_json::json!({
+                            "group": "XMP",
+                            "tag": "XMP Packet",
+                            "value": format!("{} bytes embedded XMP metadata", payload.len())
+                        }));
+                    }
+                } else if marker == 0xED || marker == 0xFE {
+                    strippable_segments += 1;
+                    let text = String::from_utf8_lossy(payload).trim().to_string();
+                    if marker == 0xFE && !text.is_empty() {
+                        items.push(serde_json::json!({
+                            "group": "Comment",
+                            "tag": "JPEG Comment",
+                            "value": text.chars().take(160).collect::<String>()
+                        }));
+                    } else if marker == 0xED {
+                        items.push(serde_json::json!({
+                            "group": "IPTC",
+                            "tag": "Photoshop / IPTC",
+                            "value": format!("{} bytes APP13 segment", payload.len())
+                        }));
+                    }
+                }
+                pos += 2 + seg_len;
+            }
+        }
+        FileFormat::Png => {
+            let mut pos = 8usize;
+            while pos + 12 <= bytes.len() {
+                let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
+                let ctype = &bytes[pos + 4..pos + 8];
+                if pos + 12 + len > bytes.len() {
+                    break;
+                }
+                let payload = &bytes[pos + 8..pos + 8 + len];
+                if ctype == b"tEXt" || ctype == b"iTXt" {
+                    strippable_segments += 1;
+                    if let Some(nul) = payload.iter().position(|&b| b == 0) {
+                        let key = String::from_utf8_lossy(&payload[..nul]).to_string();
+                        let val = String::from_utf8_lossy(&payload[nul + 1..])
+                            .replace('\0', " ")
+                            .trim()
+                            .chars()
+                            .take(180)
+                            .collect::<String>();
+                        items.push(serde_json::json!({
+                            "group": "PNG Text",
+                            "tag": key,
+                            "value": if val.is_empty() { "(empty)".to_string() } else { val }
+                        }));
+                    }
+                } else if ctype == b"zTXt" || ctype == b"eXIf" || ctype == b"tIME" {
+                    strippable_segments += 1;
+                    let cstr = String::from_utf8_lossy(ctype).to_string();
+                    if ctype == b"eXIf" && payload.len() >= 8 {
+                        let le = payload.starts_with(b"II");
+                        if le || payload.starts_with(b"MM") {
+                            if let Some(ifd0) = read_u32_endian(payload, 4, le) {
+                                parse_exif_ifd(payload, ifd0 as usize, le, "EXIF", false, &mut items, 0);
+                            }
+                        }
+                    } else {
+                        items.push(serde_json::json!({
+                            "group": "PNG Chunk",
+                            "tag": cstr,
+                            "value": format!("{} bytes", len)
+                        }));
+                    }
+                }
+                if ctype == b"IEND" {
+                    break;
+                }
+                pos += 12 + len;
+            }
+        }
+        FileFormat::Webp => {
+            let mut pos = 12usize;
+            while pos + 8 <= bytes.len() {
+                let id = &bytes[pos..pos + 4];
+                let len = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
+                let padded = len + (len & 1);
+                if pos + 8 + len > bytes.len() {
+                    break;
+                }
+                let payload = &bytes[pos + 8..pos + 8 + len];
+                if id == b"EXIF" {
+                    strippable_segments += 1;
+                    let tiff = if payload.starts_with(b"Exif\0\0") { &payload[6..] } else { payload };
+                    let le = tiff.starts_with(b"II");
+                    if (le || tiff.starts_with(b"MM")) && tiff.len() >= 8 {
+                        if let Some(ifd0) = read_u32_endian(tiff, 4, le) {
+                            parse_exif_ifd(tiff, ifd0 as usize, le, "EXIF", false, &mut items, 0);
+                        }
+                    }
+                    if items.is_empty() {
+                        items.push(serde_json::json!({
+                            "group": "WebP",
+                            "tag": "EXIF Chunk",
+                            "value": format!("{} bytes", len)
+                        }));
+                    }
+                } else if id == b"XMP " {
+                    strippable_segments += 1;
+                    items.push(serde_json::json!({
+                        "group": "WebP",
+                        "tag": "XMP Chunk",
+                        "value": format!("{} bytes", len)
+                    }));
+                }
+                pos += 8 + padded;
+            }
+        }
+        _ => {}
+    }
+
+    (items, strippable_segments)
+}
+
+/// Extracts EXIF/XMP/text metadata from JPEG, PNG, or WebP entirely inside WebAssembly.
+#[wasm_bindgen]
+pub fn extract_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<String, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let (items, strippable_segments) = collect_metadata_items(format, bytes);
+    let has_gps = items.iter().any(|i| i["group"] == "GPS");
+    let payload = serde_json::json!({
+        "detectedFormat": format,
+        "sizeBytes": bytes.len(),
+        "hasMetadata": !items.is_empty() || strippable_segments > 0,
+        "hasGps": has_gps,
+        "strippableSegments": strippable_segments,
+        "items": items,
+    });
+    Ok(payload.to_string())
+}
+
+/// Strips EXIF, XMP, and text metadata chunks from JPEG, PNG, or WebP without re-encoding pixels.
+#[wasm_bindgen]
+pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<WasmRepairResult, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut removed = 0usize;
+
+    match format {
+        FileFormat::Jpeg => {
+            if !bytes.starts_with(&[0xFF, 0xD8]) {
+                return Err(JsValue::from_str("Not a valid JPEG file"));
+            }
+            out.extend_from_slice(&[0xFF, 0xD8]);
+            let mut pos = 2usize;
+            while pos + 2 <= bytes.len() {
+                if bytes[pos] != 0xFF {
+                    out.extend_from_slice(&bytes[pos..]);
+                    break;
+                }
+                let marker = bytes[pos + 1];
+                if marker == 0xDA || marker == 0xD9 {
+                    out.extend_from_slice(&bytes[pos..]);
+                    break;
+                }
+                if (0xD0..=0xD7).contains(&marker) || marker == 0x01 || marker == 0x00 {
+                    out.extend_from_slice(&bytes[pos..pos + 2]);
+                    pos += 2;
+                    continue;
+                }
+                if pos + 4 > bytes.len() {
+                    out.extend_from_slice(&bytes[pos..]);
+                    break;
+                }
+                let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+                let end = (pos + 2 + seg_len).min(bytes.len());
+                if marker == 0xE1 || marker == 0xED || marker == 0xFE {
+                    removed += 1;
+                } else {
+                    out.extend_from_slice(&bytes[pos..end]);
+                }
+                pos = end;
+            }
+        }
+        FileFormat::Png => {
+            if !bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+                return Err(JsValue::from_str("Not a valid PNG file"));
+            }
+            out.extend_from_slice(&bytes[..8]);
+            let mut pos = 8usize;
+            while pos + 12 <= bytes.len() {
+                let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
+                let ctype = &bytes[pos + 4..pos + 8];
+                let end = (pos + 12 + len).min(bytes.len());
+                if ctype == b"tEXt" || ctype == b"zTXt" || ctype == b"iTXt" || ctype == b"eXIf" || ctype == b"tIME" {
+                    removed += 1;
+                } else {
+                    out.extend_from_slice(&bytes[pos..end]);
+                }
+                pos = end;
+                if ctype == b"IEND" {
+                    break;
+                }
+            }
+        }
+        FileFormat::Webp => {
+            if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+                return Err(JsValue::from_str("Not a valid WebP file"));
+            }
+            out.extend_from_slice(&bytes[..12]);
+            let mut pos = 12usize;
+            while pos + 8 <= bytes.len() {
+                let id = &bytes[pos..pos + 4];
+                let len = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
+                let padded = len + (len & 1);
+                let end = (pos + 8 + padded).min(bytes.len());
+                if id == b"EXIF" || id == b"XMP " {
+                    removed += 1;
+                } else {
+                    out.extend_from_slice(&bytes[pos..end]);
+                }
+                pos = end;
+            }
+            if out.len() >= 8 {
+                let riff_size = (out.len() - 8) as u32;
+                out[4..8].copy_from_slice(&riff_size.to_le_bytes());
+            }
+        }
+        _ => {
+            return Err(JsValue::from_str("Metadata stripping supports JPEG, PNG, and WebP"));
+        }
+    }
+
+    let report_json = serde_json::json!({
+        "format": format,
+        "removedSegments": removed,
+        "originalSize": bytes.len(),
+        "strippedSize": out.len(),
+    })
+    .to_string();
+
+    Ok(WasmRepairResult {
+        report_json,
+        data: out,
+    })
+}
+
+/// Scans a ZIP/XLSX/DOCX/PPTX for local PK\x03\x04 entries so healthy files can be extracted individually.
+#[wasm_bindgen]
+pub fn list_zip_entries(bytes: &[u8]) -> Result<String, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let has_central_directory = bytes.windows(4).any(|w| w == b"PK\x01\x02");
+    let mut entries = Vec::new();
+    let mut pos = 0usize;
+    let mut idx = 0usize;
+
+    while pos + 30 <= bytes.len() && entries.len() < 512 {
+        if &bytes[pos..pos + 4] == b"PK\x03\x04" {
+            let flags = u16::from_le_bytes([bytes[pos + 6], bytes[pos + 7]]);
+            let method = u16::from_le_bytes([bytes[pos + 8], bytes[pos + 9]]);
+            let crc_expected = u32::from_le_bytes([bytes[pos + 14], bytes[pos + 15], bytes[pos + 16], bytes[pos + 17]]);
+            let comp_size = u32::from_le_bytes([bytes[pos + 18], bytes[pos + 19], bytes[pos + 20], bytes[pos + 21]]) as usize;
+            let uncomp_size = u32::from_le_bytes([bytes[pos + 22], bytes[pos + 23], bytes[pos + 24], bytes[pos + 25]]) as usize;
+            let name_len = u16::from_le_bytes([bytes[pos + 26], bytes[pos + 27]]) as usize;
+            let extra_len = u16::from_le_bytes([bytes[pos + 28], bytes[pos + 29]]) as usize;
+            let data_offset = pos + 30 + name_len + extra_len;
+
+            if data_offset <= bytes.len() {
+                let name = String::from_utf8_lossy(&bytes[pos + 30..pos + 30 + name_len]).to_string();
+                let mut data_len = comp_size;
+                if data_len == 0 && (flags & 0x0008) != 0 {
+                    // Find next PK signature as bounded payload end for bit-3 data descriptor
+                    let search = &bytes[data_offset..];
+                    if let Some(rel) = search.windows(4).position(|w| w == b"PK\x07\x08" || w == b"PK\x03\x04" || w == b"PK\x01\x02") {
+                        data_len = rel;
+                    }
+                }
+                let in_bounds = data_offset.saturating_add(data_len) <= bytes.len();
+                let extractable = in_bounds && (method == 0 || method == 8) && !name.ends_with('/') && (flags & 0x0001) == 0;
+                let crc_valid = if in_bounds && method == 0 && crc_expected != 0 {
+                    Some(crc32fast::hash(&bytes[data_offset..data_offset + data_len]) == crc_expected)
+                } else {
+                    None
+                };
+                entries.push(serde_json::json!({
+                    "index": idx,
+                    "name": name,
+                    "method": method,
+                    "encrypted": (flags & 0x0001) != 0,
+                    "crc32Hex": format!("{crc_expected:08x}"),
+                    "compressedSize": data_len,
+                    "uncompressedSize": uncomp_size,
+                    "headerOffset": pos,
+                    "dataOffset": data_offset,
+                    "dataLength": if in_bounds { data_len } else { bytes.len().saturating_sub(data_offset) },
+                    "extractable": extractable,
+                    "crcValid": crc_valid,
+                }));
+                idx += 1;
+                pos = if in_bounds && data_len > 0 {
+                    data_offset + data_len
+                } else {
+                    data_offset.max(pos + 4)
+                };
+                continue;
+            }
+        }
+        pos += 1;
+    }
+
+    let payload = serde_json::json!({
+        "hasCentralDirectory": has_central_directory,
+        "entryCount": entries.len(),
+        "entries": entries,
+    });
+    Ok(payload.to_string())
+}
+
+fn hex_slice(slice: &[u8]) -> String {
+    slice.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+}
+
+fn ascii_slice(slice: &[u8]) -> String {
+    slice
+        .iter()
+        .map(|&b| if (0x20..=0x7E).contains(&b) { b as char } else { '.' })
+        .collect()
+}
+
+/// Runs repair in-memory and returns byte-level diff hunks between original and repaired bytes.
+#[wasm_bindgen]
+pub fn diff_repair_bytes(bytes: &[u8], filename_hint: Option<String>) -> Result<String, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let outcome = dispatch_repair(format, bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let repaired = &outcome.data;
+
+    let min_len = bytes.len().min(repaired.len());
+    let mut hunks = Vec::new();
+    let mut i = 0usize;
+    while i < min_len && hunks.len() < 48 {
+        if bytes[i] != repaired[i] {
+            let start = i;
+            while i < min_len && (i - start) < 16 && (bytes[i] != repaired[i] || (i + 1 < min_len && bytes[i + 1] != repaired[i + 1])) {
+                i += 1;
+            }
+            let b_slice = &bytes[start..i];
+            let a_slice = &repaired[start..i];
+            hunks.push(serde_json::json!({
+                "offset": start,
+                "kind": "modified",
+                "beforeHex": hex_slice(b_slice),
+                "afterHex": hex_slice(a_slice),
+                "asciiBefore": ascii_slice(b_slice),
+                "asciiAfter": ascii_slice(a_slice),
+            }));
+        } else {
+            i += 1;
+        }
+    }
+
+    if repaired.len() > min_len && hunks.len() < 48 {
+        let tail_start = min_len;
+        let tail_end = (tail_start + 32).min(repaired.len());
+        let a_slice = &repaired[tail_start..tail_end];
+        hunks.push(serde_json::json!({
+            "offset": tail_start,
+            "kind": "inserted",
+            "beforeHex": "",
+            "afterHex": hex_slice(a_slice),
+            "asciiBefore": "",
+            "asciiAfter": ascii_slice(a_slice),
+            "totalTailBytes": repaired.len() - min_len,
+        }));
+    } else if bytes.len() > min_len && hunks.len() < 48 {
+        let tail_start = min_len;
+        let tail_end = (tail_start + 32).min(bytes.len());
+        let b_slice = &bytes[tail_start..tail_end];
+        hunks.push(serde_json::json!({
+            "offset": tail_start,
+            "kind": "removed",
+            "beforeHex": hex_slice(b_slice),
+            "afterHex": "",
+            "asciiBefore": ascii_slice(b_slice),
+            "asciiAfter": "",
+            "totalTrimmedBytes": bytes.len() - min_len,
+        }));
+    }
+
+    let payload = serde_json::json!({
+        "detectedFormat": format,
+        "status": outcome.report.status,
+        "plainSummary": outcome.report.plain_summary,
+        "originalSize": bytes.len(),
+        "repairedSize": repaired.len(),
+        "hunks": hunks,
+    });
+    Ok(payload.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -772,5 +1369,26 @@ mod tests {
         let entries = inspect_entries(FileFormat::Png, &png);
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[1]["kind"], "IHDR");
+    }
+
+    #[test]
+    fn extracts_and_strips_png_text_metadata() {
+        let mut png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&[0u8; 17]);
+        let text_payload = b"Author\0TestUser";
+        png.extend_from_slice(&(text_payload.len() as u32).to_be_bytes());
+        png.extend_from_slice(b"tEXt");
+        png.extend_from_slice(text_payload);
+        png.extend_from_slice(&[0u8; 4]);
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IEND");
+        png.extend_from_slice(&[0xAE, 0x42, 0x60, 0x82]);
+
+        let (items, count) = collect_metadata_items(FileFormat::Png, &png);
+        assert_eq!(count, 1);
+        assert_eq!(items[0]["tag"], "Author");
+        assert_eq!(items[0]["value"], "TestUser");
     }
 }

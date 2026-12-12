@@ -1,8 +1,13 @@
 import type {
   ClientRepairResult,
   FileInspectionResult,
+  MetadataExtractionResult,
+  RepairDiffResult,
   RepairWorkerRequest,
   RepairWorkerResponse,
+  StripMetadataResult,
+  WorkerMode,
+  ZipListResult,
 } from "@/types/repair";
 import { probeMediaDecodability } from "@/lib/mediaProbe";
 import { resolveVerificationStatus } from "@/lib/repairStatus";
@@ -62,7 +67,7 @@ export async function repairFileLocally(
         reject(new Error(event.data.error));
         return;
       }
-      if (event.data.mode === "inspect") {
+      if (event.data.mode && event.data.mode !== "repair") {
         return;
       }
 
@@ -116,14 +121,16 @@ export async function repairFileLocally(
   };
 }
 
-export async function inspectFileLocally(
+async function runWorkerMode<T>(
+  mode: WorkerMode,
   file: File,
-): Promise<FileInspectionResult> {
+  extract: (msg: Extract<RepairWorkerResponse, { ok: true }>) => T | undefined,
+): Promise<T> {
   const worker = getWorker();
   const id = crypto.randomUUID();
   const maxInMemoryBytes = getSafeInMemoryCapBytes();
 
-  return new Promise<FileInspectionResult>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const handleMessage = (event: MessageEvent<RepairWorkerResponse>) => {
       if (event.data.id !== id) return;
       worker.removeEventListener("message", handleMessage);
@@ -133,8 +140,9 @@ export async function inspectFileLocally(
         reject(new Error(event.data.error));
         return;
       }
-      if (event.data.mode === "inspect") {
-        resolve(event.data.inspection);
+      const value = extract(event.data);
+      if (value !== undefined) {
+        resolve(value);
       }
     };
 
@@ -145,7 +153,7 @@ export async function inspectFileLocally(
         worker.terminate();
         workerInstance = null;
       }
-      reject(new Error(event.message || "Worker inspection failed"));
+      reject(new Error(event.message || "Worker task failed"));
     };
 
     worker.addEventListener("message", handleMessage);
@@ -153,10 +161,50 @@ export async function inspectFileLocally(
 
     const request: RepairWorkerRequest = {
       id,
-      mode: "inspect",
+      mode,
       file,
       maxInMemoryBytes,
     };
     worker.postMessage(request);
   });
+}
+
+export async function inspectFileLocally(
+  file: File,
+): Promise<FileInspectionResult> {
+  return runWorkerMode("inspect", file, (msg) =>
+    msg.mode === "inspect" ? msg.inspection : undefined,
+  );
+}
+
+export async function extractMetadataLocally(
+  file: File,
+): Promise<MetadataExtractionResult> {
+  return runWorkerMode("extract-metadata", file, (msg) =>
+    msg.mode === "extract-metadata" ? msg.metadata : undefined,
+  );
+}
+
+export async function stripMetadataLocally(
+  file: File,
+): Promise<StripMetadataResult> {
+  return runWorkerMode("strip-metadata", file, (msg) =>
+    msg.mode === "strip-metadata" ? msg.stripped : undefined,
+  );
+}
+
+export async function listZipEntriesLocally(
+  file: File,
+): Promise<ZipListResult> {
+  return runWorkerMode("list-zip", file, (msg) =>
+    msg.mode === "list-zip" ? msg.zipList : undefined,
+  );
+}
+
+export async function diffRepairLocally(
+  file: File,
+): Promise<RepairDiffResult> {
+  return runWorkerMode("diff-repair", file, (msg) =>
+    msg.mode === "diff-repair" ? msg.diff : undefined,
+  );
 }

@@ -95,7 +95,11 @@ fn has_valid_mp3_frame_header(bytes: &[u8]) -> bool {
 
 /// Detect format from leading magic bytes (with optional filename hint).
 pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF])
+        || (bytes.len() >= 8
+            && ((bytes.starts_with(&[0xFF, 0xE0]) && &bytes[4..8] == b"JFIF")
+                || (bytes.starts_with(&[0xFF, 0xE1]) && &bytes[4..8] == b"Exif")))
+    {
         return FileFormat::Jpeg;
     }
     if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
@@ -315,5 +319,6 @@ mod tests {
     fn detects_jpeg_missing_soi_starting_with_app0_not_mp3() {
         let data = [0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00];
         assert_eq!(detect_format(&data, Some("sample_broken.jpg")), FileFormat::Jpeg);
+        assert_eq!(detect_format(&data, Some("unknown_file.bin")), FileFormat::Jpeg);
     }
 }

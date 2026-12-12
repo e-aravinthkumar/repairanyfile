@@ -6,11 +6,11 @@ import { GITHUB_REPO_URL } from "@/lib/structuredData";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white/60 py-10 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
+    <footer className="border-t border-zinc-200 bg-white py-10 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div className="max-w-xs space-y-2">
-            <p className="font-semibold text-slate-900 dark:text-white">
+            <p className="font-semibold text-zinc-950 dark:text-zinc-50">
               RepairAnyFile
             </p>
             <p className="inline-flex flex-wrap items-center gap-1.5 text-xs leading-relaxed">
@@ -30,10 +30,42 @@ export function Footer() {
               <ul className="space-y-1">
                 <li>
                   <Link
+                    href="/tools"
+                    className="inline-flex min-h-[36px] items-center hover:text-slate-900 dark:hover:text-white"
+                  >
+                    All Browser Tools
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/inspect"
                     className="inline-flex min-h-[36px] items-center hover:text-slate-900 dark:hover:text-white"
                   >
                     Inspect File
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/tools/file-identifier"
+                    className="inline-flex min-h-[36px] items-center hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Magic Bytes ID
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/tools/exif-privacy"
+                    className="inline-flex min-h-[36px] items-center hover:text-slate-900 dark:hover:text-white"
+                  >
+                    EXIF Stripper
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/tools/zip-salvage"
+                    className="inline-flex min-h-[36px] items-center hover:text-slate-900 dark:hover:text-white"
+                  >
+                    ZIP Entry Extractor
                   </Link>
                 </li>
                 <li>

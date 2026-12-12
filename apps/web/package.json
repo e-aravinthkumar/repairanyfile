@@ -11,10 +11,14 @@
     "check:seo": "node scripts/check-seo-html.mjs"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "lucide-react": "^1.88.0",
+    "motion": "^15.0.2",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

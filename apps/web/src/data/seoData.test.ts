@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { FIX_ISSUE_PAGES, fixGuidesForFormat, relatedFixGuides } from "./fixGuides.ts";
 import { FORMAT_SEO_PAGES } from "./formats.ts";
 import { HOME_CATEGORIES } from "./homeCategories.ts";
+import { RECOVERY_SCENARIOS } from "./recoveryScenarios.ts";
 
 const formatSlugs = new Set(FORMAT_SEO_PAGES.map((f) => f.slug));
 const guideSlugs = new Set(FIX_ISSUE_PAGES.map((g) => g.slug));
@@ -91,6 +92,38 @@ test("format pages use one title pattern and carry unique, format-specific copy"
       claim(faq.question, f.slug);
       claim(faq.answer, f.slug);
     }
+  }
+});
+
+test("recovery scenarios reference real formats and carry substantial unique content", () => {
+  const seenSlugs = new Set<string>();
+  const seenTitles = new Set<string>();
+  for (const s of RECOVERY_SCENARIOS) {
+    assert.ok(!seenSlugs.has(s.slug), `duplicate recovery scenario ${s.slug}`);
+    seenSlugs.add(s.slug);
+    assert.ok(!seenTitles.has(s.metaTitle), `duplicate title on ${s.slug}`);
+    seenTitles.add(s.metaTitle);
+    assert.ok(formatSlugs.has(s.primaryFormatSlug), `${s.slug}: unknown primary format`);
+    for (const f of s.recommendedFormats) {
+      assert.ok(formatSlugs.has(f), `${s.slug}: unknown recommended format ${f}`);
+    }
+    assert.ok(s.causes.length >= 3, `${s.slug}: needs >= 3 causes`);
+    assert.ok(s.steps.length >= 3, `${s.slug}: needs >= 3 steps`);
+    assert.ok(s.cannotRecover.length >= 2, `${s.slug}: needs >= 2 limits`);
+    assert.ok(s.faqs.length >= 3 && s.faqs.length <= 4, `${s.slug}: needs 3-4 FAQs`);
+    const words = wordCount(
+      [
+        s.headline,
+        s.situation,
+        s.intro,
+        s.howWeFixIt,
+        ...s.causes,
+        ...s.steps.flatMap((st) => [st.title, st.detail]),
+        ...s.cannotRecover,
+        ...s.faqs.flatMap((faq) => [faq.question, faq.answer]),
+      ].join(" "),
+    );
+    assert.ok(words >= 550, `${s.slug}: only ${words} words`);
   }
 });
 

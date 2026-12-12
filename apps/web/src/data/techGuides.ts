@@ -89,4 +89,84 @@ export const TECH_GUIDES: TechGuide[] = [
       },
     ],
   },
+  {
+    slug: "magic-bytes-and-file-signatures",
+    title: "Magic Bytes & File Signatures: How Corrupted Extensions Are Detected",
+    metaTitle: "Magic Bytes & File Signatures Explained - RepairAnyFile",
+    metaDescription:
+      "Learn how binary magic numbers identify JPEG, PNG, PDF, ZIP, MP4, and SQLite files even when extensions are lost or renamed to .chk or .bin.",
+    summary:
+      "Filename extensions are just labels. Real format detection inspects leading binary signatures (magic bytes) like `FF D8 FF` for JPEG, `%PDF-` for PDF, and `PK\\x03\\x04` for ZIP/Office.",
+    formatSlug: "jpeg",
+    sections: [
+      {
+        heading: "1. Why Magic Bytes Beat Filename Extensions",
+        body: "When CHKDSK recovers orphaned clusters into `FILE0000.CHK` or a browser saves an incomplete download as `.tmp`, the extension no longer matches the contents. Inspecting the first 16 bytes reveals the true container immediately.",
+      },
+      {
+        heading: "2. Handling Corrupted Leading Bytes",
+        body: "When the very first bytes are zeroed or shifted, RepairAnyFile falls back to scanning secondary markers (`IHDR` for PNG, `ftyp` for MP4/MOV, `APP0`/`DQT` for JPEG, `PK\\x03\\x04` for ZIP) alongside the filename hint.",
+      },
+    ],
+  },
+  {
+    slug: "sqlite-header-and-btree-recovery",
+    title: "SQLite 100-Byte Header, Page Boundaries, and Malformed Database Recovery",
+    metaTitle: "SQLite Header & Malformed Database Recovery - RepairAnyFile",
+    metaDescription:
+      "Understand the 100-byte SQLite3 header, page size, freelist pointers, and how container repair fixes 'database disk image is malformed'.",
+    summary:
+      "Every SQLite database begins with a 100-byte header storing the `SQLite format 3\\0` magic string, page size, and 32-bit page count. Fixing header geometry lets SQLite mount intact B-tree pages.",
+    formatSlug: "sqlite",
+    sections: [
+      {
+        heading: "1. Anatomy of the 100-Byte SQLite Header",
+        body: "Bytes 0–15 store `SQLite format 3\\0`, bytes 16–17 store the page size (512–65536), and bytes 28–31 store the total page count. If a crash leaves those fields out of sync with file length, SQLite refuses to open the database.",
+      },
+      {
+        heading: "2. Page Alignment & Safe Trimming",
+        body: "RepairAnyFile restores the magic header, aligns truncated trailing bytes to the nearest full page boundary, updates the page count, and clears broken freelist trunk pointers.",
+      },
+    ],
+  },
+  {
+    slug: "exif-metadata-and-jpeg-markers",
+    title: "EXIF APP1 Metadata, Privacy Risks, and Lossless Marker Stripping",
+    metaTitle: "EXIF APP1 Metadata & Lossless Stripping - RepairAnyFile",
+    metaDescription:
+      "See how JPEG APP1 EXIF, PNG eXIf/tEXt, and WebP EXIF chunks store GPS and camera data—and why stripping them at the container level preserves 100% pixel quality.",
+    summary:
+      "Cameras embed GPS coordinates, timestamps, and device serials inside `APP1` (`0xFFE1`) segments. Stripping those segments removes private metadata without re-compressing a single pixel.",
+    formatSlug: "jpeg",
+    sections: [
+      {
+        heading: "1. Where Photos Hide Private Data",
+        body: "JPEGs store TIFF-formatted IFD directories inside `FFE1` (`Exif\\0\\0`) and XMP packets; PNGs store `tEXt`, `iTXt`, and `eXIf` chunks; WebPs store `EXIF` and `XMP ` RIFF subchunks.",
+      },
+      {
+        heading: "2. Lossless Removal vs. Re-Encoding",
+        body: "Re-saving a JPEG in an image editor degrades quality with a second lossy pass. Container-level marker stripping drops only metadata segments and copies the compressed `SOS` scan untouched.",
+      },
+    ],
+  },
+  {
+    slug: "wav-riff-chunks-and-audio-headers",
+    title: "WAV RIFF Chunks, Data Alignment, and Why Recordings Show 0:00 Duration",
+    metaTitle: "WAV RIFF Chunks & 0:00 Duration Fix Explained - RepairAnyFile",
+    metaDescription:
+      "Learn how WAV RIFF and data chunk sizes control audio duration, why power-loss leaves 0x00000000 headers, and how streaming patching fixes multi-GB WAVs.",
+    summary:
+      "Voice recorders write `RIFF` and `data` chunk sizes as `0` until recording stops. Patching those two 32-bit integers via `File.slice()` restores full playback on even multi-gigabyte recordings.",
+    formatSlug: "wav",
+    sections: [
+      {
+        heading: "1. Two Size Fields That Break WAV Playback",
+        body: "Offset 4 stores `file_size - 8` (`RIFF` size) and the `data` subchunk header stores the PCM payload byte count. When a recorder crashes, both stay `0` and players report 0:00 duration.",
+      },
+      {
+        heading: "2. Block Alignment & Streaming Patching",
+        body: "RepairAnyFile trims trailing partial PCM frames to match `nBlockAlign` and patches the header in constant memory—even for 2 GB+ studio recordings.",
+      },
+    ],
+  },
 ];

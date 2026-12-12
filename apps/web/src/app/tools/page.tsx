@@ -1,0 +1,165 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  Archive,
+  ArrowRight,
+  Binary,
+  FileCode2,
+  FileSearch,
+  GitCompare,
+  Lock,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import { JsonLd } from "@/components/JsonLd";
+import { pageMetadata } from "@/lib/seo";
+import { absoluteUrl, breadcrumbList } from "@/lib/structuredData";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Free Browser File Diagnostic & Privacy Tools - RepairAnyFile",
+  description:
+    "Inspect binary headers, identify unknown file signatures, strip EXIF GPS metadata, verify SHA-256/CRC32 hashes, diff repairs, and salvage ZIP entries locally.",
+  path: "/tools",
+});
+
+const TOOLS = [
+  {
+    href: "/inspect",
+    title: "File Structure & Hex Inspector",
+    description:
+      "Inspect JPEG markers, PNG chunks, MP4 atoms, ZIP entries, PDF xref tables, and leading hex bytes without modifying the file.",
+    icon: Binary,
+    badge: "Diagnostics",
+  },
+  {
+    href: "/tools/file-identifier",
+    title: "Magic Bytes & File Type Identifier",
+    description:
+      "Identify unknown .bin, .tmp, or .chk files by reading binary magic signatures, fix wrong extensions, or repair them inline.",
+    icon: FileSearch,
+    badge: "Identification",
+  },
+  {
+    href: "/tools/exif-privacy",
+    title: "EXIF & Photo Metadata Stripper",
+    description:
+      "View hidden camera model, timestamps, and GPS coordinates inside JPEG, PNG, and WebP photos—and strip them losslessly in 1 click.",
+    icon: ShieldCheck,
+    badge: "Privacy",
+  },
+  {
+    href: "/tools/hash-check",
+    title: "SHA-256 & CRC32 Checksum Verifier",
+    description:
+      "Compute SHA-256, SHA-1, SHA-512, and IEEE CRC32 hashes locally and compare against an expected checksum.",
+    icon: Lock,
+    badge: "Integrity",
+  },
+  {
+    href: "/tools/hex-diff",
+    title: "Corrupted vs. Repaired Hex Diff",
+    description:
+      "See the exact header, table, and trailer bytes modified, inserted, or trimmed by the Rust/WASM repair engine.",
+    icon: GitCompare,
+    badge: "Developer",
+  },
+  {
+    href: "/tools/zip-salvage",
+    title: "Damaged ZIP & Office Entry Extractor",
+    description:
+      "Browse local PK headers inside corrupted ZIP, XLSX, DOCX, or PPTX archives and extract healthy files individually.",
+    icon: Archive,
+    badge: "Archives",
+  },
+  {
+    href: "/tools/data-validator",
+    title: "JSON, XML & CSV Validator & Fixer",
+    description:
+      "Validate, auto-repair unclosed braces/tags/quotes, pretty-print JSON, and download clean structured data locally.",
+    icon: FileCode2,
+    badge: "Data",
+  },
+];
+
+export default function ToolsHubPage() {
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      breadcrumbList([
+        { name: "Home", path: "/" },
+        { name: "Tools", path: "/tools" },
+      ]),
+      {
+        "@type": "CollectionPage",
+        name: "RepairAnyFile Browser Tools",
+        url: absoluteUrl("/tools"),
+      },
+    ],
+  };
+
+  return (
+    <>
+      <JsonLd data={schema} />
+      <Header />
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 px-4 py-8 sm:px-6 sm:py-12 focus:outline-none"
+      >
+        <div className="mx-auto max-w-5xl space-y-8">
+          <header className="space-y-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              7 Client-Side Utilities • 0 Bytes Uploaded
+            </span>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+              Browser File Diagnostic &amp; Privacy Tools
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+              Every tool below runs 100% locally in your browser using Rust/WebAssembly and WebCrypto. Inspect headers, strip EXIF GPS tags, verify checksums, and salvage damaged archives with zero server uploads.
+            </p>
+          </header>
+
+          <section aria-label="Available browser tools" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {TOOLS.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.href}
+                  href={tool.href}
+                  className="group flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500/50"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {tool.badge}
+                      </span>
+                    </div>
+                    <h2 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-300">
+                      {tool.title}
+                    </h2>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      {tool.description}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    Open tool
+                    <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              );
+            })}
+          </section>
+        </div>
+      </main>
+
+      <Footer />
+    </>
+  );
+}

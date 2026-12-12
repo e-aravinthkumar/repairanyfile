@@ -135,6 +135,7 @@ dependencies = [
 name = "repair-wasm"
 version = "0.2.0"
 dependencies = [
+ "crc32fast",
  "js-sys",
  "repair-audio",
  "repair-core",

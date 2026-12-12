@@ -88,9 +88,89 @@ export interface FileInspectionResult {
   engineVersion: string;
 }
 
+export interface MetadataItem {
+  group: string;
+  tag: string;
+  value: string;
+}
+
+export interface MetadataExtractionResult {
+  detectedFormat: FileFormat;
+  sizeBytes: number;
+  hasMetadata: boolean;
+  hasGps: boolean;
+  strippableSegments: number;
+  items: MetadataItem[];
+  durationMs: number;
+  engineVersion: string;
+}
+
+export interface StripMetadataResult {
+  format: FileFormat;
+  removedSegments: number;
+  originalSize: number;
+  strippedSize: number;
+  strippedBlob: Blob;
+  durationMs: number;
+  engineVersion: string;
+}
+
+export interface ZipEntryInfo {
+  index: number;
+  name: string;
+  method: number;
+  encrypted: boolean;
+  crc32Hex: string;
+  compressedSize: number;
+  uncompressedSize: number;
+  headerOffset: number;
+  dataOffset: number;
+  dataLength: number;
+  extractable: boolean;
+  crcValid: boolean | null;
+}
+
+export interface ZipListResult {
+  hasCentralDirectory: boolean;
+  entryCount: number;
+  entries: ZipEntryInfo[];
+  durationMs: number;
+  engineVersion: string;
+}
+
+export interface RepairDiffHunk {
+  offset: number;
+  kind: "modified" | "inserted" | "removed";
+  beforeHex: string;
+  afterHex: string;
+  asciiBefore: string;
+  asciiAfter: string;
+  totalTailBytes?: number;
+  totalTrimmedBytes?: number;
+}
+
+export interface RepairDiffResult {
+  detectedFormat: FileFormat;
+  status: RepairStatus;
+  plainSummary: string;
+  originalSize: number;
+  repairedSize: number;
+  hunks: RepairDiffHunk[];
+  durationMs: number;
+  engineVersion: string;
+}
+
+export type WorkerMode =
+  | "repair"
+  | "inspect"
+  | "extract-metadata"
+  | "strip-metadata"
+  | "list-zip"
+  | "diff-repair";
+
 export interface RepairWorkerRequest {
   id: string;
-  mode?: "repair" | "inspect";
+  mode?: WorkerMode;
   file: File;
   referenceFile?: File;
   maxInMemoryBytes: number;
@@ -111,6 +191,30 @@ export type RepairWorkerResponse =
       ok: true;
       mode: "inspect";
       inspection: FileInspectionResult;
+    }
+  | {
+      id: string;
+      ok: true;
+      mode: "extract-metadata";
+      metadata: MetadataExtractionResult;
+    }
+  | {
+      id: string;
+      ok: true;
+      mode: "strip-metadata";
+      stripped: StripMetadataResult;
+    }
+  | {
+      id: string;
+      ok: true;
+      mode: "list-zip";
+      zipList: ZipListResult;
+    }
+  | {
+      id: string;
+      ok: true;
+      mode: "diff-repair";
+      diff: RepairDiffResult;
     }
   | {
       id: string;

@@ -5,9 +5,14 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
+  Copy,
   Download,
+  FileAudio,
+  FileSpreadsheet,
+  FileText,
   FileWarning,
   Heart,
+  Image as ImageIcon,
   Info,
   Loader2,
   ShieldCheck,
@@ -16,8 +21,11 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { toast } from "sonner";
+import { CountUpNumber } from "@/components/CountUpNumber";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
@@ -172,6 +180,14 @@ export function RepairDropzone({
           );
           const statusText = result.report.status.replace("_", " ");
           setStatusAnnouncement(`${nextItem.file.name}: ${statusText}.`);
+          if (
+            result.report.status === "repaired" ||
+            result.report.status === "partially_repaired"
+          ) {
+            toast.success("Repaired locally — 0 bytes uploaded", {
+              description: `${nextItem.file.name} (${result.durationMs} ms)`,
+            });
+          }
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "Failed to inspect file";
@@ -353,7 +369,9 @@ export function RepairDropzone({
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {statusAnnouncement}
       </div>
-      <div
+      <m.div
+        animate={{ scale: isDragging ? 1.012 : 1 }}
+        transition={{ type: "spring", stiffness: 400, damping: 28 }}
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragging(true);
@@ -368,10 +386,10 @@ export function RepairDropzone({
           setIsDragging(false);
         }}
         onDrop={onDrop}
-        className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-all ${
+        className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
           isDragging
-            ? "border-emerald-500 bg-emerald-50/80 ring-4 ring-emerald-500/20 dark:bg-emerald-950/30"
-            : "border-slate-300 dark:border-slate-700 bg-white shadow-xs dark:bg-slate-900"
+            ? "border-emerald-500 bg-emerald-500/10 ring-4 ring-emerald-500/20"
+            : "border-zinc-300 bg-white shadow-xs hover:border-emerald-500/60 dark:border-zinc-700 dark:bg-[#111113]"
         }`}
       >
 
@@ -426,21 +444,32 @@ export function RepairDropzone({
           {(defaultSample
             ? [defaultSample]
             : (["jpeg", "png", "wav", "csv", "pdf"] as SampleKind[])
-          ).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              disabled={loadingSample}
-              onClick={() => void enqueueSample(kind)}
-              className={`min-h-[34px] rounded-lg border px-3 py-1 font-medium transition-colors disabled:opacity-50 ${
-                defaultSample === kind
-                  ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              }`}
-            >
-              {SAMPLE_LABELS[kind]}
-            </button>
-          ))}
+          ).map((kind) => {
+            const SampleIcon =
+              kind === "jpeg" || kind === "png" || kind === "webp" || kind === "gif" || kind === "bmp"
+                ? ImageIcon
+                : kind === "wav" || kind === "mp3"
+                  ? FileAudio
+                  : kind === "csv" || kind === "xlsx"
+                    ? FileSpreadsheet
+                    : FileText;
+            return (
+              <button
+                key={kind}
+                type="button"
+                disabled={loadingSample}
+                onClick={() => void enqueueSample(kind)}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1 font-medium transition-all active:scale-[0.98] disabled:opacity-50 ${
+                  defaultSample === kind
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-500"
+                }`}
+              >
+                <SampleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                {SAMPLE_LABELS[kind]}
+              </button>
+            );
+          })}
         </div>
 
         {queue.length > 0 && (
@@ -480,10 +509,11 @@ export function RepairDropzone({
             other formats load in browser RAM (avoid &gt;150 MB on mobile).
           </p>
         </div>
-      </div>
+      </m.div>
 
       {queue.length > 0 && (
         <div ref={resultsRef} className="mt-6 scroll-mt-20 space-y-4">
+          <AnimatePresence initial={false}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {queue.length} file{queue.length === 1 ? "" : "s"} in session
@@ -540,25 +570,48 @@ export function RepairDropzone({
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                  className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Loader2
-                      className={`h-5 w-5 shrink-0 text-emerald-600 ${
-                        item.status === "processing" ? "animate-spin" : "opacity-40"
-                      }`}
+                  {item.status === "processing" && (
+                    <div
                       aria-hidden="true"
+                      className="animate-scanner-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-emerald-500/15 to-transparent"
                     />
-                    <div className="min-w-0">
-                      <p className="min-w-0 break-all text-sm font-semibold">{item.file.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {formatBytes(item.file.size)} •{" "}
-                        {item.status === "processing"
-                          ? "Inspecting & repairing locally..."
-                          : "Queued"}
-                      </p>
+                  )}
+                  <div className="relative flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Loader2
+                        className={`h-5 w-5 shrink-0 text-emerald-600 ${
+                          item.status === "processing" ? "animate-spin" : "opacity-40"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="min-w-0 break-all text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                          {item.file.name}
+                        </p>
+                        <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                          {formatBytes(item.file.size)} •{" "}
+                          {item.status === "processing"
+                            ? "Running WASM Pipeline..."
+                            : "Queued"}
+                        </p>
+                      </div>
                     </div>
                   </div>
+                  {item.status === "processing" && (
+                    <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                        1. Reading Local Bytes
+                      </li>
+                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                        2. Rebuilding Structure
+                      </li>
+                      <li className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+                        3. Verifying Decode
+                      </li>
+                    </ol>
+                  )}
                 </div>
               );
             }
@@ -620,9 +673,13 @@ export function RepairDropzone({
             const refInputId = `ref-video-${item.id}`;
 
             return (
-              <div
+              <m.div
                 key={item.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+                className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6 shadow-sm dark:border-zinc-800 dark:bg-[#111113]"
               >
                 {/* 1. Verdict */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -660,8 +717,16 @@ export function RepairDropzone({
                         <span className="font-mono uppercase">
                           {report.detectedFormat}
                         </span>{" "}
-                        • Verdict: <span className="font-medium">{statusLabel}</span>{" "}
-                        • {result.durationMs} ms (
+                        • Verdict:{" "}
+                        <m.span
+                          initial={{ scale: 0.92 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 24 }}
+                          className="inline-block font-semibold text-zinc-900 dark:text-zinc-100"
+                        >
+                          {statusLabel}
+                        </m.span>{" "}
+                        • <span className="font-mono"><CountUpNumber value={result.durationMs} /> ms</span> (
                         <Link
                           href="/changelog"
                           className="underline-offset-2 hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
@@ -838,13 +903,39 @@ export function RepairDropzone({
                 {/* 3. Technical Log (Collapsed) */}
                 {(report.issuesFound.length > 0 ||
                   report.actionsTaken.length > 0) && (
-                  <details className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
-                    <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-400">
-                      Technical Log ({report.issuesFound.length} issue
-                      {report.issuesFound.length === 1 ? "" : "s"},{" "}
-                      {report.actionsTaken.length} action
-                      {report.actionsTaken.length === 1 ? "" : "s"})
+                  <details className="mt-3 rounded-xl border border-zinc-200 px-3.5 py-2.5 text-xs dark:border-zinc-800">
+                    <summary className="flex cursor-pointer items-center justify-between font-mono font-medium text-zinc-600 dark:text-zinc-400">
+                      <span>
+                        Technical Log (<CountUpNumber value={report.issuesFound.length} /> issue
+                        {report.issuesFound.length === 1 ? "" : "s"},{" "}
+                        {report.actionsTaken.length} action
+                        {report.actionsTaken.length === 1 ? "" : "s"} •{" "}
+                        <CountUpNumber value={result.durationMs} /> ms)
+                      </span>
                     </summary>
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const logText = [
+                            `File: ${item.file.name}`,
+                            `Format: ${report.detectedFormat} | Status: ${report.status} | Time: ${result.durationMs} ms`,
+                            ...report.issuesFound.map((x) => `ISSUE: ${x}`),
+                            ...report.actionsTaken.map((x) => `ACTION: ${x}`),
+                          ].join("\n");
+                          try {
+                            await navigator.clipboard.writeText(logText);
+                            toast.success("Technical log copied");
+                          } catch {
+                            // Ignore clipboard errors
+                          }
+                        }}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        Copy Log
+                      </button>
+                    </div>
                     {report.issuesFound.length > 0 && (
                       <div className="mt-2">
                         <p className="font-semibold text-amber-800 dark:text-amber-300">
@@ -904,9 +995,10 @@ export function RepairDropzone({
                     </button>
                   </div>
                 )}
-              </div>
+              </m.div>
             );
           })}
+          </AnimatePresence>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
             <button

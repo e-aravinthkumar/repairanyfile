@@ -858,6 +858,893 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
       "pdf-xref-missing-damaged",
     ],
   },
+  {
+    slug: "windows-media-player-0xc00d36c4",
+    formatSlug: "mp4",
+    alsoAppliesTo: ["mov"],
+    headline: "Fix Windows Media Player Error 0xc00d36c4 on MP4 & MOV Files",
+    metaTitle: "Fix Error 0xc00d36c4 Unplayable MP4 Video (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix Windows Media Player error 0xc00d36c4 locally in your browser. Repairs truncated mdat sizes and rebuilds missing moov atoms using a healthy reference video.",
+    symptom:
+      "Windows Media Player or Films & TV refuses to open an MP4/MOV clip with 'Can't play — This item is unplayable, please reacquire the content (0xc00d36c4)'.",
+    intro:
+      "Error 0xc00d36c4 means Windows Media Foundation could not parse the MP4/MOV container header or locate valid sample tables inside the moov atom. This commonly happens when a camera, drone, or screen recorder stops abruptly before writing the final moov index or updating the mdat atom size. Even though the file is large on disk, Windows refuses to play it until the container boundaries and track index are restored.",
+    howWeFixIt:
+      "RepairAnyFile inspects the `ftyp`, `mdat`, and `moov` boxes in WebAssembly, fixes zeroed or truncated `mdat` lengths, and—if the `moov` atom is missing—lets you attach a healthy reference clip from the same camera to reconstruct a playable `moov` index locally with zero server uploads.",
+    causes: [
+      "Recording stopped mid-stream due to dead battery, full SD card, or OBS/browser crash before finalizing the MP4 container.",
+      "The `mdat` box header still reports `0` or an oversized length that points past the actual end of the file, causing Windows Media Foundation to abort.",
+      "A partial download or USB transfer cut off the trailing `moov` atom at the end of the file.",
+      "Leading junk bytes or corrupted `ftyp` brand headers prevent Windows Media Foundation from recognizing the container.",
+    ],
+    steps: [
+      {
+        title: "Drop the unplayable MP4 or MOV file",
+        detail:
+          "Select the video showing 0xc00d36c4 in the dropzone above. Videos stay on your device in WebAssembly memory (up to 512 MB on desktop, 150 MB on mobile).",
+      },
+      {
+        title: "Repair container atoms locally",
+        detail:
+          "The engine validates `ftyp` and recalculates `mdat` box bounds. If `moov` is intact, the video is immediately patched and verified in your browser.",
+      },
+      {
+        title: "Attach a reference clip if moov is missing",
+        detail:
+          "If the report says `moov` is missing, click Select Reference Video and choose a short healthy clip recorded on the same device and settings so the engine can rebuild `moov`.",
+      },
+      {
+        title: "Download and test playback",
+        detail:
+          "Save the repaired MP4/MOV and test it in Windows Media Player or VLC, keeping your original file untouched.",
+      },
+    ],
+    cannotRecover: [
+      "Files whose `mdat` media payload itself is zeroed out or overwritten with random sector garbage.",
+      "Videos encrypted with FairPlay, PlayReady, or camera-specific DRM.",
+      "Clips exceeding the safe browser memory cap (512 MB desktop / 150 MB mobile); use desktop `untrunc` for multi-gigabyte 4K videos.",
+    ],
+    faqs: [
+      {
+        question: "Why does Windows show 0xc00d36c4 when the MP4 file size is large?",
+        answer:
+          "The raw H.264/HEVC video frames are still inside `mdat`, which is why the file is large—Windows just cannot find a valid `moov` index or matching `mdat` length to decode them.",
+      },
+      {
+        question: "Do I need a reference video for every 0xc00d36c4 error?",
+        answer:
+          "Only when the `moov` atom is completely missing. If `moov` is present and only `mdat` size or `ftyp` is damaged, RepairAnyFile fixes it in one pass.",
+      },
+      {
+        question: "Does RepairAnyFile convert or re-encode my video?",
+        answer:
+          "No. It performs lossless container-level atom repair in WebAssembly without re-encoding video or audio frames.",
+      },
+      PRIVACY_FAQ("MP4 video"),
+    ],
+    relatedGuides: [
+      "mp4-moov-atom-not-found",
+      "quicktime-cannot-open-mov",
+      "wav-file-no-sound-header-corrupted",
+    ],
+  },
+  {
+    slug: "quicktime-cannot-open-mov",
+    formatSlug: "mov",
+    alsoAppliesTo: ["mp4"],
+    headline: "Fix QuickTime 'The Document Could Not Be Opened' on MOV Videos",
+    metaTitle: "Fix QuickTime Cannot Open MOV File (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair unplayable QuickTime MOV files locally in your browser. Fixes broken ftyp/mdat container sizes and rebuilds missing moov atoms from a reference MOV.",
+    symptom:
+      "QuickTime Player on macOS displays 'The document could not be opened. The file is not compatible with QuickTime Player' or 'An unknown error occurred'.",
+    intro:
+      "QuickTime MOV files share the ISO Base Media File Format atom layout with MP4. When an iPhone, DSLR, or screen recording cuts out before writing the `moov` atom or finalizing `mdat`, QuickTime rejects the file immediately with 'The document could not be opened'—even though the raw video frames and audio samples are still sitting inside the `mdat` box on disk.",
+    howWeFixIt:
+      "RepairAnyFile validates the `ftyp` header, clamps `mdat` box lengths to the real file size, and reconstructs missing `moov` sample tables when paired with a healthy reference MOV from the same camera—all 100% locally in your browser with zero uploads.",
+    causes: [
+      "Camera or iPhone lost power or ran out of storage while recording before the `moov` box could be written.",
+      "SD card was removed from a macOS Mac before the MOV write buffer flushed, leaving an unfinalized `mdat` length.",
+      "AirDrop, iCloud, or browser transfer truncated the trailing `moov` atom at the end of the video.",
+      "Corrupted `mdat` atom length makes QuickTime seek past EOF and abort immediately.",
+      "A broken `ftyp` brand header prevents QuickTime Player from identifying the container stream.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the unplayable MOV",
+        detail:
+          "Save an untouched copy of your original `.mov` clip on disk before attempting any container or metadata edits.",
+      },
+      {
+        title: "Load the broken MOV locally",
+        detail:
+          "Drop the `.mov` file into the repair box above (up to 512 MB on desktop, 150 MB on mobile). Nothing is uploaded—all atom scanning runs inside WebAssembly.",
+      },
+      {
+        title: "Check atom diagnostics",
+        detail:
+          "See whether `ftyp`, `mdat`, and `moov` were detected. Damaged or zeroed `mdat` sizes are patched automatically to match the real end of the file.",
+      },
+      {
+        title: "Rebuild missing moov if needed",
+        detail:
+          "If `moov` is absent, record a 5-second working `.mov` clip from the same camera/resolution and attach it as a reference video to reconstruct the track index.",
+      },
+      {
+        title: "Download and open in QuickTime or VLC",
+        detail:
+          "Download the repaired copy and test playback locally. Note that ProRes/HEVC clips may still require QuickTime or VLC on desktop even if browser preview cannot decode them.",
+      },
+    ],
+    cannotRecover: [
+      "Overwritten or zeroed `mdat` media frames inside the recording.",
+      "Clips larger than 512 MB on desktop (150 MB on mobile).",
+      "Corrupted H.264/ProRes elementary bitstream errors inside intact containers.",
+      "DRM-protected iTunes or QuickTime movie files.",
+    ],
+    faqs: [
+      {
+        question: "Why won't my repaired ProRes MOV preview inside Chrome?",
+        answer:
+          "Browsers only decode H.264/VP9/AV1 in `<video>` tags. Download the repaired MOV and open it in QuickTime Player or VLC to verify full playback of ProRes or HEVC streams.",
+      },
+      {
+        question: "Can a reference MP4 fix a broken MOV?",
+        answer:
+          "For best results, use a working `.mov` clip recorded with the exact same camera, resolution, and frame rate so the reconstructed `stsd` codec box matches your broken footage.",
+      },
+      {
+        question: "Is my private video uploaded to any cloud server?",
+        answer:
+          "No. Everything runs locally in your browser's WebAssembly sandbox with zero bytes sent over the network.",
+      },
+      PRIVACY_FAQ("MOV video"),
+    ],
+    relatedGuides: [
+      "mp4-moov-atom-not-found",
+      "windows-media-player-0xc00d36c4",
+      "mp3-skipping-corrupted-frames",
+    ],
+  },
+  {
+    slug: "photoshop-invalid-jpeg-marker",
+    formatSlug: "jpeg",
+    headline: "Fix Photoshop 'Unknown or Invalid JPEG Marker Type Is Found'",
+    metaTitle: "Fix Photoshop Unknown or Invalid JPEG Marker Error - RepairAnyFile",
+    metaDescription:
+      "Fix Photoshop's 'unknown or invalid JPEG marker type is found' error locally in your browser by repairing SOI, DHT, EXIF APP1, and EOI markers.",
+    symptom:
+      "Adobe Photoshop refuses to open a JPG with 'Could not complete your request because an unknown or invalid JPEG marker type is found', even when the photo thumbnail still appears in Windows Explorer or Finder.",
+    intro:
+      "JPEG files are structured as `0xFF` marker segments (`SOI`, `APP0/APP1`, `DQT`, `SOF0`, `DHT`, `SOS`, `EOI`). If a single `APP1` EXIF segment has a corrupted length, an unescaped `0xFF` byte appears, or leading garbage precedes `0xFF 0xD8`, Photoshop halts with an invalid marker error before ever attempting to decode the compressed scan data. Repairing the marker stream lets Photoshop and browsers read the untouched pixels cleanly.",
+    howWeFixIt:
+      "RepairAnyFile strips junk bytes before `SOI`, quarantines malformed `APP1` EXIF segments, injects standard baseline `DHT` Huffman tables if missing, trims dangling trailing `0xFF` bytes, and ensures a valid `EOI` (`0xFF 0xD9`)—all locally in WebAssembly without re-compressing pixels. You can also inspect the exact marker bytes patched using `/tools/hex-diff`.",
+    causes: [
+      "Corrupted `APP1` EXIF metadata or oversized segment length written by buggy camera firmware or a photo editor.",
+      "Leading garbage bytes prepended before the `FF D8` Start of Image marker during disk recovery or file transfer.",
+      "Missing standard `DHT` Huffman tables in raw camera, scanner, or MJPEG-derived JPEGs.",
+      "Truncated download or SD card write leaving a dangling `0xFF` without `0xD9` EOI.",
+      "Embedded Photoshop `APP13` IPTC or `COM` comment markers with invalid lengths.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the original JPEG",
+        detail:
+          "Leave your original file untouched on disk. RepairAnyFile reads a copy into browser memory and writes a separate repaired download.",
+      },
+      {
+        title: "Load locally into the browser engine",
+        detail:
+          "Drop the `.jpg` or `.jpeg` file above. The Rust/WASM image engine scans every `0xFF` marker segment in milliseconds with zero network uploads.",
+      },
+      {
+        title: "Quarantine broken metadata & fix markers",
+        detail:
+          "Invalid EXIF `APP1` headers are safely stripped while preserving `DQT` quantization tables, `SOF` dimensions, and compressed `SOS` scan data, and missing `DHT` / `EOI` markers are restored.",
+      },
+      {
+        title: "Verify in browser & download",
+        detail:
+          "Check the repaired preview directly in the UI—and if the photo was truncated mid-frame, use Export Salvaged PNG to lock in the visible portion for Photoshop.",
+      },
+    ],
+    cannotRecover: [
+      "JPEGs missing both `DQT` quantization tables and `SOF` frame headers, because image dimensions and decoding tables cannot be guessed.",
+      "Encrypted or completely zeroed-out scan payloads where no compressed image blocks survive.",
+      "Pixels below the truncation point in cut-off photos (only the intact top portion can be salvaged via Canvas PNG export).",
+    ],
+    faqs: [
+      {
+        question: "Will stripping broken EXIF APP1 change my photo's resolution?",
+        answer:
+          "No. Removing malformed EXIF metadata does not touch pixel dimensions, color quantization tables, or image sharpness—it only removes the broken metadata header segment.",
+      },
+      {
+        question: "What if Photoshop still won't open a half-downloaded JPEG?",
+        answer:
+          "Use our built-in Canvas PNG salvage button on partially decoded JPEGs to export the visible image as a clean, standard PNG that Photoshop can open immediately.",
+      },
+      {
+        question: "Can I batch-fix multiple JPEGs from an SD card?",
+        answer:
+          "Yes. Drop multiple JPEGs at once and download all repaired photos in a single ZIP archive without uploading any files.",
+      },
+      PRIVACY_FAQ("JPEG photo"),
+    ],
+    relatedGuides: [
+      "jpeg-invalid-marker",
+      "windows-photos-unsupported-file-format",
+      "png-crc-error",
+    ],
+  },
+  {
+    slug: "windows-photos-unsupported-file-format",
+    formatSlug: "webp",
+    alsoAppliesTo: ["jpeg", "png"],
+    headline: "Fix Windows Photos 'It Looks Like We Don't Support This File Format'",
+    metaTitle: "Fix Windows Photos 'Don't Support This File Format' - RepairAnyFile",
+    metaDescription:
+      "Fix WebP, JPEG, and PNG images that trigger 'It looks like we don't support this file format' in Windows Photos by repairing RIFF, SOI, and chunk headers locally.",
+    symptom:
+      "Windows Photos opens a black screen with 'It looks like we don't support this file format' even though the file has a .webp, .jpg, or .png extension and a normal file size.",
+    intro:
+      "When a WebP file has a broken `RIFF`/`WEBP` header, odd chunk padding mismatch, or truncated `EXIF` chunk—or when a JPEG/PNG has a wrong extension or damaged signature—Windows Photos reports an unsupported format error instead of a corruption message. Fixing the container header and chunk alignment restores compatibility immediately.",
+    howWeFixIt:
+      "RepairAnyFile detects the true binary format from magic bytes, repairs `RIFF` chunk sizes and odd-byte padding in WebP (or `SOI`/PNG signature headers), and verifies the output decodes cleanly in your browser with zero server uploads. Even if a messaging app saved a WebP image with a `.jpg` filename, the engine handles it accurately.",
+    causes: [
+      "A `.webp` image saved with a `.jpg` or `.png` extension by a chat app, or with a truncated `RIFF` chunk size.",
+      "Odd-length WebP subchunks missing the required `0x00` RIFF alignment pad byte, causing Windows Photos to abort.",
+      "Truncated `EXIF` or `XMP` chunk appended at the end of an otherwise valid image.",
+      "Damaged JPEG `FF D8` or PNG `89 50 4E 47` signature bytes from a broken download or SD card write.",
+      "Leading junk bytes prepended before the `RIFF` or `SOI` header.",
+    ],
+    steps: [
+      {
+        title: "Drop the image file",
+        detail:
+          "Drop the `.webp`, `.jpg`, or `.png` file above—even if its extension is wrong, the WASM detector inspects leading magic bytes first.",
+      },
+      {
+        title: "Repair container & chunk alignment",
+        detail:
+          "For WebP, RepairAnyFile clamps chunk sizes, inserts missing `0x00` RIFF padding bytes, and recalculates the total `RIFF` length. For JPEG and PNG, it restores signatures, markers, and CRC32 checksums.",
+      },
+      {
+        title: "Check real format if extension was wrong",
+        detail:
+          "If a messaging app saved a WebP image as `.jpg`, you can also use `/tools/file-identifier` to download it with its true `.webp` extension.",
+      },
+      {
+        title: "Preview and download",
+        detail:
+          "Confirm the image renders cleanly in the preview panel and download the repaired file to open in Windows Photos.",
+      },
+    ],
+    cannotRecover: [
+      "Files whose `VP8`/`VP8L` bitstream or `IDAT` pixel data is completely overwritten with zeros or random bytes, leaving no decodable image blocks.",
+      "Unsupported proprietary RAW camera formats (.cr3, .nef, .arw) outside our 21 supported formats.",
+      "HEIC/AVIF files that require vendor decoders not included in the container repair engine.",
+    ],
+    faqs: [
+      {
+        question: "Why does Windows Photos say unsupported format for a .jpg file?",
+        answer:
+          "Often the file is actually a WebP or PNG saved with a `.jpg` extension by a messaging app, or its leading magic bytes were corrupted. Use our Magic Bytes Identifier tool (`/tools/file-identifier`) to check the true format.",
+      },
+      {
+        question: "Does WebP repair preserve transparency (alpha channel)?",
+        answer:
+          "Yes. Container chunk alignment and RIFF size fixes leave the underlying `VP8L` or `ALPH` pixel data completely untouched.",
+      },
+      {
+        question: "Can I convert a partially repaired image to PNG?",
+        answer:
+          "Yes. If the browser decodes part of the image, the Preview panel offers a 1-click PNG export so you can open it anywhere.",
+      },
+      PRIVACY_FAQ("image"),
+    ],
+    relatedGuides: [
+      "jpeg-invalid-marker",
+      "png-crc-error",
+      "photoshop-invalid-jpeg-marker",
+    ],
+  },
+  {
+    slug: "png-idat-decompression-error",
+    formatSlug: "png",
+    headline: "Fix PNG 'IDAT Decompression Error' & Zlib Stream Corruption",
+    metaTitle: "Fix PNG IDAT Zlib Decompression Error (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair PNG images failing with IDAT zlib header or CRC32 errors locally in your browser. Fixes IHDR/IDAT chunk CRCs, zlib headers, and missing IEND.",
+    symptom:
+      "Image viewers, browsers, or Python/PIL fail on a PNG with 'IDAT: invalid stored block lengths', 'zlib decompression error', or 'broken data stream' before rendering the image.",
+    intro:
+      "PNG pixel data is stored across one or more `IDAT` chunks compressed with a zlib stream (`CMF`/`FLG` header bytes like `0x78 0x9C`). If the 8-byte PNG signature, `IHDR` CRC, `IDAT` zlib header, or trailing `IEND` chunk is corrupted, decoders refuse to render the image and abort with zlib decompression or CRC errors even when the image rows are intact. Fixing those chunk headers and recalculating CRC32 checksums restores decoding without re-encoding pixels.",
+    howWeFixIt:
+      "RepairAnyFile restores truncated 8-byte PNG signatures, repairs invalid `IDAT` zlib headers (`0x78 0x9C`), recomputes IEEE CRC32 checksums on every chunk, trims garbage after `IEND`, and appends a valid `IEND` trailer—all inside local WebAssembly. Truncated PNGs whose upper rows still decode can also be exported cleanly via Canvas.",
+    causes: [
+      "HTTP or FTP transfer in ASCII mode mangled `0x0D 0x0A` bytes inside the 8-byte PNG signature or `IDAT` stream.",
+      "Corrupted 2-byte zlib `CMF`/`FLG` header at the start of the first `IDAT` chunk (`0x78 0x9C`).",
+      "Zeroed or mismatched 4-byte CRC32 checksums on `IHDR` or `IDAT` after metadata editing.",
+      "Missing `IEND` chunk at the end of a truncated download or trailing junk bytes appended after `IEND`.",
+      "Incorrect chunk length fields in `tEXt` or `eXIf` metadata chunks.",
+    ],
+    steps: [
+      {
+        title: "Drop the broken PNG",
+        detail:
+          "Drop the `.png` file above. The Rust/WASM PNG engine parses every chunk (`IHDR`, `PLTE`, `IDAT`, `IEND`) from byte 0 without uploading your image.",
+      },
+      {
+        title: "Repair signature, zlib header & CRCs",
+        detail:
+          "Truncated 8-byte signatures and damaged `IDAT` zlib headers (`0x78 0x9C`) are patched, invalid chunk CRCs are recalculated, and missing `IEND` trailers are appended automatically.",
+      },
+      {
+        title: "Verify pixel decoding in browser",
+        detail:
+          "The browser image decoder tests the repaired PNG immediately so you can see the result right away.",
+      },
+      {
+        title: "Check visual preview & salvage if truncated",
+        detail:
+          "If the PNG stops mid-image, the browser Canvas salvage option exports all decoded rows into a fresh, valid PNG.",
+      },
+    ],
+    cannotRecover: [
+      "PNGs with `IHDR` width or height set to `0` or completely missing `IDAT` pixel chunks, because no pixel rows exist to decode.",
+      "Corrupted deflate compressed bits deep inside the middle of an `IDAT` chunk (though rows above the break can often be Canvas-salvaged into a clean PNG).",
+      "Zeroed-out PNG files that contain no valid image chunks or `IHDR` metadata.",
+    ],
+    faqs: [
+      {
+        question: "Can PNG chunk CRC32 errors be fixed without losing pixels?",
+        answer:
+          "Yes, when only the CRC32 trailer or `IDAT` zlib header bytes were damaged, recomputing the checksum restores the exact original pixels losslessly.",
+      },
+      {
+        question: "What if bytes after IEND were appended by malware or a broken uploader?",
+        answer:
+          "RepairAnyFile detects and trims trailing garbage bytes after the `IEND` chunk cleanly so strict decoders stop rejecting the file.",
+      },
+      {
+        question: "Can partially downloaded PNGs still be saved?",
+        answer:
+          "Yes. After container repair, if the browser decodes the top rows of a truncated PNG, you can export the visible portion via Canvas PNG salvage.",
+      },
+      PRIVACY_FAQ("PNG image"),
+    ],
+    relatedGuides: [
+      "png-crc-error",
+      "windows-photos-unsupported-file-format",
+      "gif-image-truncated-before-trailer",
+    ],
+  },
+  {
+    slug: "gif-image-truncated-before-trailer",
+    formatSlug: "gif",
+    headline: "Fix Truncated GIF Images & Corrupted GIF89a Headers",
+    metaTitle: "Fix Corrupted or Truncated GIF File (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair GIF images with damaged GIF87a/GIF89a headers or missing 0x3B trailer bytes locally in your browser with zero file uploads.",
+    symptom:
+      "A GIF animation or image fails to load, freezes on the first frame, or triggers 'unexpected end of file' or 'corrupt image' in web browsers, Photoshop, and desktop image viewers.",
+    intro:
+      "Every GIF begins with a 6-byte `GIF87a` or `GIF89a` signature and must terminate with a single `0x3B` (`;`) trailer byte. When a download cuts short, a messaging app drops the final packet, or a header byte is overwritten, viewers and editors reject the whole file or freeze instead of playing the intact frames. Restoring the 6-byte header and appending the missing `0x3B` trailer allows every complete frame before the truncation point to animate cleanly again.",
+    howWeFixIt:
+      "RepairAnyFile validates and restores the `GIF89a` signature when damaged and appends the missing `0x3B` trailer byte (streaming files over 25 MB in constant memory via `File.slice()`), letting browsers and editors render every intact frame. Because streaming edge-patching only reads the head and tail of large GIFs, even multi-hundred-megabyte animations repair in milliseconds without exhausting RAM.",
+    causes: [
+      "Browser or messaging app interrupted a GIF download before the final `0x3B` trailer byte arrived.",
+      "Corrupted first 6 bytes (`GIF89a` or `GIF87a`) from storage, email encoding, or copy errors.",
+      "Trailing junk bytes appended after the `0x3B` trailer causing strict parsers to fail.",
+      "Truncated animation loop where the final image block was cut off mid-write.",
+    ],
+    steps: [
+      {
+        title: "Keep a copy of the original GIF",
+        detail:
+          "Save a backup of the broken `.gif` on your drive before testing repairs so you never lose the raw animation frames.",
+      },
+      {
+        title: "Drop the corrupted GIF",
+        detail:
+          "Drop any `.gif` file above—large animated GIFs over 25 MB stream cleanly via `File.slice()` in constant memory without uploading.",
+      },
+      {
+        title: "Restore header & 0x3B trailer",
+        detail:
+          "The engine repairs a damaged `GIF89a` signature, trims trailing junk bytes if needed, and appends a valid `0x3B` terminator.",
+      },
+      {
+        title: "Verify playback in the browser preview",
+        detail:
+          "Check that the repaired GIF animates and decodes cleanly in the preview panel, or inspect the exact patched header and trailer bytes in `/tools/hex-diff`.",
+      },
+      {
+        title: "Download the clean GIF",
+        detail:
+          "Save the repaired `.gif` copy to your device while keeping your original file untouched on disk.",
+      },
+    ],
+    cannotRecover: [
+      "Animated frames located beyond the truncation point in a cut-off file—playback stops cleanly at the last complete frame rather than crashing.",
+      "Zeroed-out LZW image data blocks inside the middle of a frame that cannot be decompressed.",
+      "Files whose Logical Screen Descriptor width and height are both zeroed out, preventing viewers from allocating a canvas.",
+    ],
+    faqs: [
+      {
+        question: "Will repairing a truncated GIF keep all surviving animation frames?",
+        answer:
+          "Yes. Appending the `0x3B` trailer lets browsers and editors play every complete frame present before the cut without re-encoding.",
+      },
+      {
+        question: "Does this work for large animated GIFs?",
+        answer:
+          "Yes. GIFs over 25 MB use streaming edge-patching so they patch in constant memory without exhausting browser RAM.",
+      },
+      {
+        question: "Can I inspect the exact bytes patched in the GIF header or trailer?",
+        answer:
+          "Yes—drop the GIF into our Corrupted vs. Repaired Hex Diff tool (`/tools/hex-diff`) to see the exact hex bytes modified.",
+      },
+      PRIVACY_FAQ("GIF image"),
+    ],
+    relatedGuides: [
+      "png-crc-error",
+      "png-idat-decompression-error",
+      "windows-photos-unsupported-file-format",
+    ],
+  },
+  {
+    slug: "tiff-bad-magic-number-ifd-error",
+    formatSlug: "tiff",
+    headline: "Fix TIFF 'Not a TIFF File / Bad Magic Number' & Broken IFD Offsets",
+    metaTitle: "Fix Corrupted TIFF Header & IFD Offset Error - RepairAnyFile",
+    metaDescription:
+      "Repair TIFF files with corrupted II*/MM* magic headers or out-of-bounds IFD offsets locally in your browser using WebAssembly.",
+    symptom:
+      "Photoshop, Preview, or libtiff tools fail with 'Not a TIFF or MDI file, bad magic number' or hang indefinitely on an out-of-bounds Image File Directory (IFD) pointer.",
+    intro:
+      "TIFF files start with a 4-byte endianness & magic header (`49 49 2A 00` for little-endian or `4D 4D 00 2A` for big-endian) followed by an offset to the first Image File Directory (IFD). Corrupting the magic bytes or leaving a dangling next-IFD pointer prevents Photoshop, Preview, and libtiff from opening the image—or worse, traps readers in an out-of-bounds IFD seek. Restoring the endian header and capping the IFD chain recovers intact scanned pages cleanly.",
+    howWeFixIt:
+      "RepairAnyFile restores valid `II*\\0` / `MM\\0*` magic headers and clamps or terminates out-of-bounds `next_ifd` directory pointers so compliant decoders can read all intact pages safely inside your browser. Removing looping or out-of-bounds IFD links prevents Photoshop and libtiff from hanging or aborting before reading page 1.",
+    causes: [
+      "Scanner, medical imaging, or GIS export crashed before writing the final IFD terminator (`0x00000000`).",
+      "Corrupted first 4 header bytes breaking the little-endian `49 49 2A 00` or big-endian `4D 4D 00 2A` signature.",
+      "Multi-page TIFF truncated mid-directory leaving an invalid `next_ifd` offset pointing past the end of the file.",
+      "File transfer or storage error shifted or zeroed the IFD0 offset at bytes 4–7.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the original TIFF",
+        detail:
+          "Save a copy of the unreadable `.tif` or `.tiff` file before running any desktop batch converter or metadata editor.",
+      },
+      {
+        title: "Drop the TIFF file locally",
+        detail:
+          "Select your `.tif` or `.tiff` file above. All header and IFD inspection stays 100% inside your browser with zero server uploads.",
+      },
+      {
+        title: "Inspect structure if needed",
+        detail:
+          "You can also check the byte offsets and IFD chain in `/inspect` to see which directory entries and image strips are intact.",
+      },
+      {
+        title: "Repair header & IFD chain",
+        detail:
+          "The Rust TIFF fixer validates the `II*\\0` / `MM\\0*` byte-order mark and terminates any out-of-bounds `next_ifd` pointers so readers don't seek past EOF.",
+      },
+      {
+        title: "Download and open in your TIFF viewer",
+        detail:
+          "Save the repaired TIFF and open it in Photoshop, Preview, GIMP, or ImageMagick to verify every intact page.",
+      },
+    ],
+    cannotRecover: [
+      "TIFFs whose compressed LZW, JPEG, or Deflate strip/tile data is zeroed out or missing from the file.",
+      "BigTIFF (>4 GB) files exceeding browser memory limits.",
+      "Proprietary RAW camera formats (.nef, .cr2, .dng) that wrap custom vendor tags inside a TIFF container—convert or inspect them with vendor tools.",
+    ],
+    faqs: [
+      {
+        question: "Why won't my browser preview a 16-bit or CMYK TIFF?",
+        answer:
+          "Most web browsers do not natively render TIFF in `<img>` tags. Download the repaired TIFF and open it in Photoshop, Preview, or GIMP to view the image.",
+      },
+      {
+        question: "Does TIFF repair alter image compression or color profile?",
+        answer:
+          "No. Only the container magic header and IFD directory pointers are patched; pixel strips, tiles, and ICC profiles stay untouched.",
+      },
+      {
+        question: "Can this fix multi-page scanned TIFF documents?",
+        answer:
+          "Yes. Terminating broken trailing `next_ifd` pointers lets viewers open every intact page recorded before the corruption.",
+      },
+      PRIVACY_FAQ("TIFF image"),
+    ],
+    relatedGuides: [
+      "photoshop-invalid-jpeg-marker",
+      "bmp-ico-invalid-header",
+      "png-crc-error",
+    ],
+  },
+  {
+    slug: "bmp-ico-invalid-header",
+    formatSlug: "bmp",
+    alsoAppliesTo: ["ico"],
+    headline: "Fix Invalid BMP Bitmap Header & Corrupted ICO Directory",
+    metaTitle: "Fix Corrupted BMP Header & ICO Directory (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair BMP files with corrupted BM/bfSize headers and Windows ICO files with wrong icon directory byte counts locally in your browser.",
+    symptom:
+      "Windows or an image editor reports 'Invalid Bitmap File' for a `.bmp` or refuses to load a `.ico` favicon/icon resource due to mismatched header sizes or out-of-bounds icon directory offsets.",
+    intro:
+      "BMP files rely on an exact `BM` (`0x42 0x4D`) signature and a 32-bit `bfSize` field matching the total file length, while Windows `.ico` files store an `ICONDIR` header where each entry's `dwBytesInRes` and `dwImageOffset` must stay within file bounds. When an export truncates or header bytes are damaged, viewers reject the whole bitmap or icon even when the underlying pixel buffer is intact. Recomputing `bfSize` and clamping `ICONDIR` bounds restores compatibility immediately.",
+    howWeFixIt:
+      "RepairAnyFile restores `BM` signatures and recalculates `bfSize` on BMPs (streaming files >25 MB in constant memory), and repairs `ICONDIR` reserved fields and out-of-bounds entry sizes on ICO files locally in WebAssembly. Once the header length matches the actual file size on disk, Windows Photos, browsers, and favicon tools can render the intact pixel data immediately.",
+    causes: [
+      "Truncated bitmap export leaving `bfSize` larger than the actual file on disk.",
+      "Corrupted `0x42 0x4D` (`BM`) signature bytes at offset 0 preventing Windows from recognizing the bitmap.",
+      "Malformed `ICONDIR` entry offsets or byte sizes (`dwBytesInRes`) in a generated `.ico` favicon.",
+      "Multi-icon `.ico` file where one entry's `dwImageOffset` points past EOF.",
+    ],
+    steps: [
+      {
+        title: "Keep an untouched backup copy",
+        detail:
+          "Duplicate your broken `.bmp` or `.ico` into another folder before testing edits so the original pixel bytes remain completely safe.",
+      },
+      {
+        title: "Drop the BMP or ICO file",
+        detail:
+          "Drop the `.bmp` or `.ico` file above—no upload required. Large BMPs over 25 MB stream cleanly via `File.slice()` in constant memory.",
+      },
+      {
+        title: "Recalculate header & directory bounds",
+        detail:
+          "The engine patches `BM` and `bfSize` for BMP, or validates `ICONDIR` reserved fields and `dwBytesInRes` entry sizes for ICO.",
+      },
+      {
+        title: "Verify in browser preview",
+        detail:
+          "Confirm the repaired bitmap or icon renders properly in the preview panel with transparency support before downloading.",
+      },
+      {
+        title: "Download the clean file",
+        detail:
+          "Save the fixed `.bmp` or `.ico` and open it in your image editor, Windows Explorer, or website build.",
+      },
+    ],
+    cannotRecover: [
+      "BMP or ICO files whose DIB pixel array is zeroed out or completely missing from the file, leaving no image rows to render.",
+      "Files whose `BITMAPINFOHEADER` width or height is corrupted to `0`, preventing viewers from allocating an image buffer.",
+      "PNG-compressed ICO entries whose internal PNG `IDAT` stream was destroyed or zeroed out during a failed save.",
+      "Corrupted OS/2 BMP v1 headers that use legacy 12-byte `BITMAPCOREHEADER` structures instead of standard Windows DIB headers.",
+    ],
+    faqs: [
+      {
+        question: "Can this fix a 100 MB uncompressed BMP?",
+        answer:
+          "Yes. BMP files larger than 25 MB are patched using streaming `File.slice()` in constant memory without loading the full bitmap into RAM.",
+      },
+      {
+        question: "Does ICO repair support multi-size favicons?",
+        answer:
+          "Yes. It validates and clamps each directory entry inside multi-icon `.ico` files so browsers and Windows Explorer can load intact sizes.",
+      },
+      {
+        question: "Are my BMP or ICO files uploaded to a server?",
+        answer:
+          "Never. All header patching and browser preview verification run locally in WebAssembly.",
+      },
+      PRIVACY_FAQ("BMP/ICO image"),
+    ],
+    relatedGuides: [
+      "tiff-bad-magic-number-ifd-error",
+      "png-crc-error",
+      "windows-photos-unsupported-file-format",
+    ],
+  },
+  {
+    slug: "powerpoint-found-problem-with-content",
+    formatSlug: "pptx",
+    alsoAppliesTo: ["xlsx", "docx", "zip"],
+    headline: "Fix 'PowerPoint Found a Problem with Content' in PPTX Files",
+    metaTitle: "Fix PowerPoint Found a Problem With Content (PPTX) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted PPTX presentations locally in your browser by rebuilding missing ZIP Central Directories and salvaging intact slides and media.",
+    symptom:
+      "Microsoft PowerPoint shows 'PowerPoint found a problem with content in presentation.pptx. PowerPoint can attempt to repair the presentation' and then fails to recover any slides.",
+    intro:
+      "A `.pptx` file is a ZIP archive containing `ppt/slides/*.xml`, `[Content_Types].xml`, and embedded images/media. When a USB drive is pulled early, PowerPoint crashes during save, or an email attachment cuts off, the trailing ZIP Central Directory is lost, causing PowerPoint to fail before it ever reads the surviving slides. Because each slide XML and media file has its own `PK\\x03\\x04` local header, carving the archive from byte 0 recovers your presentation without uploading confidential slides.",
+    howWeFixIt:
+      "RepairAnyFile scans the `.pptx` for intact `PK\\x03\\x04` local file headers, handles bit-3 data descriptors, and writes a fresh Central Directory + EOCD record—or lets you extract individual slides and images via our ZIP Salvage tool locally. Rebuilding the trailing ZIP directory makes PowerPoint recognize the archive immediately so it can recover surviving slide XML.",
+    causes: [
+      "PowerPoint crashed or the laptop slept/shut down while saving to a USB stick or network share.",
+      "Email attachment or cloud download truncated the end of the `.pptx` archive before the Central Directory arrived.",
+      "Missing or mismatched End of Central Directory (EOCD) record (`PK\\x05\\x06`) at the tail of the file.",
+      "Cloud sync conflict wrote a partial `.pptx` ZIP container.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the broken PPTX",
+        detail:
+          "Copy the original `.pptx` file into a separate backup folder before running any desktop repair wizard so you never lose surviving slide XML.",
+      },
+      {
+        title: "Drop the broken PPTX locally",
+        detail:
+          "Your confidential slide deck never leaves your browser—all ZIP carving runs locally in WebAssembly.",
+      },
+      {
+        title: "Rebuild the PPTX ZIP structure",
+        detail:
+          "RepairAnyFile scans from byte 0, handles bit-3 data descriptors, and reconstructs the Central Directory and EOCD from surviving local headers automatically.",
+      },
+      {
+        title: "Open in PowerPoint or salvage embedded media",
+        detail:
+          "Download the repaired `.pptx` and open it in PowerPoint (accept PowerPoint's prompt if an XML tag needs cleanup), or extract embedded images and slide XML directly with `/tools/zip-salvage`.",
+      },
+    ],
+    cannotRecover: [
+      "Password-protected or DRM-encrypted PPTX presentations where the ZIP entries are encrypted and cannot be parsed without credentials.",
+      "Slides whose compressed deflate streams were overwritten with zeros or random disk sectors.",
+      "Legacy binary `.ppt` (Office 97–2003 OLE2) files that do not use the modern OpenXML ZIP container.",
+      "Decks exceeding safe browser memory limits (512 MB desktop / 150 MB mobile); split or extract media via desktop ZIP tools if larger.",
+    ],
+    faqs: [
+      {
+        question: "Can I extract just the photos from a broken PowerPoint file?",
+        answer:
+          "Yes! Open our Damaged ZIP & Office Entry Extractor tool (`/tools/zip-salvage`) to download individual images from `ppt/media/` even if PowerPoint refuses to open the deck.",
+      },
+      {
+        question: "Does this keep my confidential business slides private?",
+        answer:
+          "Yes. Zero bytes are uploaded—everything runs locally in WebAssembly inside your browser tab.",
+      },
+      {
+        question: "What if PowerPoint still asks to repair after opening the fixed PPTX?",
+        answer:
+          "Click Repair in PowerPoint—once our engine restores the ZIP Central Directory, PowerPoint can usually parse and clean up any truncated XML slide tags automatically.",
+      },
+      PRIVACY_FAQ("PowerPoint presentation"),
+    ],
+    relatedGuides: [
+      "excel-cannot-open-file-format-not-valid",
+      "docx-word-experienced-error-trying-to-open",
+      "zip-end-of-central-directory-not-found",
+    ],
+  },
+  {
+    slug: "csv-garbled-encoding-unclosed-quotes",
+    formatSlug: "csv",
+    headline: "Fix Broken CSV Files: Unclosed Quotes, NUL Bytes & Truncated Rows",
+    metaTitle: "Fix Broken CSV Unclosed Quotes & NUL Bytes (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair corrupted CSV exports locally in your browser. Closes dangling quotes, strips NUL bytes, and cleans truncated rows without uploading sensitive data.",
+    symptom:
+      "Excel, Python pandas, PostgreSQL, or a database importer fails on a CSV with 'EOF inside string starting at row...', 'NUL character in input', or merged and shifted columns across rows.",
+    intro:
+      "CSV exports frequently break when a process crashes mid-write (leaving an unclosed double quote `\"` on the final row) or writes `0x00` NUL bytes that crash Python's `csv` module, pandas, and SQL loaders. Because a single unclosed quote turns the rest of the file into one giant broken string, databases and spreadsheets reject the entire import. Fixing those bytes locally avoids uploading sensitive customer or financial spreadsheets to random online tools.",
+    howWeFixIt:
+      "RepairAnyFile strips `0x00` NUL bytes, detects dangling odd quote counts across the file, closes the unclosed quote cleanly at EOF, and preserves valid multi-line quoted fields—all in local WebAssembly. You can also preview the parsed table rows directly in the browser or open `/tools/data-validator` to inspect and copy the cleaned CSV output.",
+    causes: [
+      "Export script or database dump crashed mid-row leaving an unclosed `\"` field on the final line.",
+      "Storage corruption or binary concatenation introduced `0x00` NUL bytes that break Python and SQL CSV parsers.",
+      "Truncated download cut off the last line of a large CSV export mid-quote.",
+      "Mixed line endings or BOM artifacts near the start of the export.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the raw CSV export",
+        detail:
+          "Duplicate the broken `.csv` file before opening it in Excel—Excel can silently reformat dates or strip leading zeros if you save over a malformed file.",
+      },
+      {
+        title: "Drop the broken CSV locally",
+        detail:
+          "Select the `.csv` file above—sensitive customer, CRM, or financial rows stay strictly in your browser with zero uploads.",
+      },
+      {
+        title: "Strip NUL bytes & balance quotes",
+        detail:
+          "The Rust CSV fixer removes `0x00` NUL bytes and closes any dangling quote at EOF cleanly without flattening valid multi-line quoted fields.",
+      },
+      {
+        title: "Preview rows in browser",
+        detail:
+          "Inspect the repaired table preview right in the browser (or use `/tools/data-validator`) to confirm columns align cleanly.",
+      },
+      {
+        title: "Download the clean CSV",
+        detail:
+          "Save the fixed `.csv` and import it cleanly into Excel, Google Sheets, Python pandas, or PostgreSQL without delimiter errors.",
+      },
+    ],
+    cannotRecover: [
+      "Rows that were truncated before being written to disk by the exporting process or database query.",
+      "Semantic delimiter confusion where unquoted commas or tabs exist inside plain text fields across multiple columns.",
+      "Binary `.xlsx` spreadsheets renamed to `.csv` (use `/repair/xlsx` for Excel workbooks instead).",
+      "Mojibake character corruption where an upstream database already exported invalid UTF-8 replacement characters instead of original text.",
+    ],
+    faqs: [
+      {
+        question: "Will this break valid multi-line quoted cells in my CSV?",
+        answer:
+          "No. Our Rust CSV parser tracks quote state across lines so valid multi-line cells remain completely intact.",
+      },
+      {
+        question: "Is it safe for sensitive customer or financial CSVs?",
+        answer:
+          "Yes—100% client-side WebAssembly with zero server uploads, making it safe for PII and internal exports.",
+      },
+      {
+        question: "Can I preview the cleaned CSV rows before downloading?",
+        answer:
+          "Yes. Both the main dropzone and our JSON/XML/CSV Validator tool (`/tools/data-validator`) render a clean table preview right in your browser.",
+      },
+      PRIVACY_FAQ("CSV file"),
+    ],
+    relatedGuides: [
+      "json-unexpected-end-of-json-input",
+      "excel-cannot-open-file-format-not-valid",
+      "sqlite-database-disk-image-is-malformed",
+    ],
+  },
+  {
+    slug: "xml-svg-parsing-error-mismatched-tag",
+    formatSlug: "xml",
+    alsoAppliesTo: ["svg"],
+    headline: "Fix XML & SVG 'Parsing Error: Premature End of Data / Unclosed Tag'",
+    metaTitle: "Fix XML & SVG Parsing Error Unclosed Tag (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair malformed XML and SVG files locally in your browser. Strips NUL bytes and closes truncated or unclosed tags without uploading data.",
+    symptom:
+      "Browsers, Illustrator, Figma, or XML parsers fail with 'XML Parsing Error: no root element found / premature end of data in tag' or 'unclosed token' and refuse to render the document.",
+    intro:
+      "XML and SVG files require every opened tag (`<g>`, `<svg>`, `<row>`) to have a matching closing tag (`</g>`, `</svg>`, `</row>`) and forbid `0x00` NUL bytes. A truncated write leaves open tags on the stack and breaks the entire document in browsers, Illustrator, and XML parsers, hiding all intact vector shapes or config entries written before the cut. Stripping NUL bytes and balancing the open tag stack restores valid XML parsing locally.",
+    howWeFixIt:
+      "RepairAnyFile strips invalid NUL bytes, tracks the open tag stack from top to bottom, and appends the exact missing closing tags in reverse order so XML parsers and browsers can render the file locally. You can also validate, inspect, and copy the repaired markup directly in `/tools/data-validator` without pasting confidential configs online.",
+    causes: [
+      "Truncated SVG vector export from Figma, Illustrator, or Inkscape missing its closing `</svg>` tag.",
+      "Application log or XML data dump cut off before writing `</root>` or nested closing tags.",
+      "NUL (`0x00`) bytes injected by disk or buffer corruption causing XML parsers to reject the entire file.",
+      "Interrupted API response or download that stopped mid-element.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the broken XML or SVG",
+        detail:
+          "Save an untouched copy of your original `.xml` or `.svg` file before editing so you can compare tags or inspect raw offsets anytime.",
+      },
+      {
+        title: "Drop the broken XML or SVG",
+        detail:
+          "Drop the `.xml` or `.svg` file above. All parsing happens in local WebAssembly with zero server uploads.",
+      },
+      {
+        title: "Strip NUL bytes & close open tags",
+        detail:
+          "The engine removes illegal `0x00` control bytes, walks the open element stack, and closes any unclosed tags in reverse order.",
+      },
+      {
+        title: "Preview SVG or XML output",
+        detail:
+          "Verify the SVG renders cleanly (with checkerboard backdrop for transparency) or inspect the XML tree in `/tools/data-validator`.",
+      },
+      {
+        title: "Download the valid file",
+        detail:
+          "Save the repaired `.xml` or `.svg` file for Figma, Illustrator, browsers, or your backend config without exposing internal markup.",
+      },
+    ],
+    cannotRecover: [
+      "Elements truncated after the cut-off point in an incomplete export—only tags written before the truncation survive.",
+      "Binary garbage replacing the XML declaration and root tags at the start of the document.",
+      "Deep semantic schema mismatches where required application attributes or namespaces are missing.",
+      "Encoded binary formats such as `.svgz` (gzip-compressed SVG) that must be decompressed before XML tag balancing.",
+    ],
+    faqs: [
+      {
+        question: "Can I preview a repaired SVG right in the browser?",
+        answer:
+          "Yes. Repaired SVGs render in the preview panel with a transparency checkerboard so you can verify vector paths immediately.",
+      },
+      {
+        question: "Does this also work on XML configuration files and RSS feeds?",
+        answer:
+          "Yes, any UTF-8 XML document with truncated trailing tags or NUL bytes can be repaired locally without uploading config secrets.",
+      },
+      {
+        question: "Can I copy the repaired XML output directly?",
+        answer:
+          "Yes—our Data Validator tool (`/tools/data-validator`) lets you inspect and copy clean XML/JSON/CSV in one click.",
+      },
+      PRIVACY_FAQ("XML/SVG file"),
+    ],
+    relatedGuides: [
+      "json-unexpected-end-of-json-input",
+      "csv-garbled-encoding-unclosed-quotes",
+      "docx-word-experienced-error-trying-to-open",
+    ],
+  },
+  {
+    slug: "zip-unexpected-end-of-archive",
+    formatSlug: "zip",
+    alsoAppliesTo: ["xlsx", "docx", "pptx"],
+    headline: "Fix 7-Zip & WinRAR 'Unexpected End of Archive' on ZIP Files",
+    metaTitle: "Fix 'Unexpected End of Archive' ZIP Error (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix 7-Zip and WinRAR 'Unexpected end of archive' errors locally in your browser by carving PK\\x03\\x04 entries and rebuilding the Central Directory.",
+    symptom:
+      "7-Zip, WinRAR, or Windows Explorer fails with 'Unexpected end of archive' or 'Cannot open file as archive' on a `.zip` file whose download or write stopped near the end.",
+    intro:
+      "When a ZIP download stops at 98% or a large archive is truncated, the trailing Central Directory and End of Central Directory (EOCD) record are missing. Standard extractors only look at the end of the file and refuse to list any of the intact files inside—even though 98% of the compressed entries are sitting intact at the start of the archive. Scanning from byte 0 for `PK\\x03\\x04` local headers lets you rebuild the directory or extract healthy files one by one.",
+    howWeFixIt:
+      "RepairAnyFile scans from byte 0 for every intact `PK\\x03\\x04` local header, supports bit-3 data descriptors (`PK\\x07\\x08`), and synthesizes a new Central Directory + EOCD—or lets you extract healthy entries one by one locally. Even when the final 1–2% of a download is missing, carving earlier local headers restores access to all intact files inside the archive.",
+    causes: [
+      "Browser or curl download interrupted near the end of a large ZIP, losing the trailing index.",
+      "ZIP writer crashed or ran out of disk space before appending the Central Directory.",
+      "Corrupted EOCD signature (`PK\\x05\\x06`) or comment length mismatch at the end of the file.",
+      "USB drive ejected early while copying a multi-file archive.",
+    ],
+    steps: [
+      {
+        title: "Drop the incomplete ZIP",
+        detail:
+          "Select the `.zip` file above (up to 512 MB desktop / 150 MB mobile). All archive carving runs locally in your browser.",
+      },
+      {
+        title: "Carve local headers & rebuild index",
+        detail:
+          "The Rust ZIP carver scans for every `PK\\x03\\x04` entry, handles bit-3 data descriptors (`PK\\x07\\x08`), and writes a valid Central Directory + EOCD.",
+      },
+      {
+        title: "Or extract individual healthy files",
+        detail:
+          "If one large entry inside the ZIP is corrupted, open `/tools/zip-salvage` to browse and extract every intact file individually.",
+      },
+      {
+        title: "Download & unzip with 7-Zip or Explorer",
+        detail:
+          "Save the rebuilt `.zip` and extract your recovered files safely using 7-Zip, WinRAR, macOS Archive Utility, or Windows Explorer.",
+      },
+    ],
+    cannotRecover: [
+      "Files whose own compressed deflate stream was cut off mid-entry before the entry's CRC32 could be completed.",
+      "Encrypted ZIP entries without the original password—container rebuilding cannot decrypt AES or ZipCrypto payloads.",
+      "Archives exceeding safe browser RAM limits (512 MB desktop / 150 MB mobile).",
+      "Multi-part `.z01`/`.z02` split archives where one or more volume segments are missing.",
+    ],
+    faqs: [
+      {
+        question: "Can I extract healthy files from a broken ZIP without rebuilding the whole archive?",
+        answer:
+          "Yes! Try our Damaged ZIP & Office Entry Extractor (`/tools/zip-salvage`) to browse and download individual intact files directly in your browser.",
+      },
+      {
+        question: "Why does 7-Zip say 'Unexpected end of archive' even when 99% downloaded?",
+        answer:
+          "Because the ZIP table of contents (Central Directory) sits in the last few kilobytes of the file; losing the final 1% hides all earlier entries.",
+      },
+      {
+        question: "Does this support .xlsx, .docx, and .pptx archives too?",
+        answer:
+          "Yes—all modern Office formats are ZIP containers and work with both full archive repair and individual entry extraction.",
+      },
+      PRIVACY_FAQ("ZIP archive"),
+    ],
+    relatedGuides: [
+      "zip-end-of-central-directory-not-found",
+      "excel-cannot-open-file-format-not-valid",
+      "docx-word-experienced-error-trying-to-open",
+    ],
+  },
 ];
 
 /** Guides that should be linked from a given /repair/[format] page. */

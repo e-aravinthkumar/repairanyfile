@@ -636,7 +636,9 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
             while j < chars.len() && chars[j].is_whitespace() {
                 j += 1;
             }
-            if j < chars.len() && (chars[j] == '}' || chars[j] == ']') {
+            if (j == chars.len() && !stack.is_empty())
+                || (j < chars.len() && (chars[j] == '}' || chars[j] == ']'))
+            {
                 removed_trailing_commas += 1;
                 i += 1;
                 continue;

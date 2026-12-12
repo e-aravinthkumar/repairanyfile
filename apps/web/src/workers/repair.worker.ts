@@ -35,6 +35,10 @@ interface RepairWasmModule {
     filenameHint?: string,
   ): WasmRepairResult;
   inspect_file_structure(bytes: Uint8Array, filenameHint?: string): string;
+  extract_metadata(bytes: Uint8Array, filenameHint?: string): string;
+  strip_metadata(bytes: Uint8Array, filenameHint?: string): WasmRepairResult;
+  list_zip_entries(bytes: Uint8Array): string;
+  diff_repair_bytes(bytes: Uint8Array, filenameHint?: string): string;
   engine_version(): string;
 }
 
@@ -164,6 +168,91 @@ self.addEventListener(
             ...parsed,
             sizeBytes: file.size,
             durationMs,
+            engineVersion: wasm.engine_version(),
+          },
+        } satisfies RepairWorkerResponse);
+        return;
+      }
+
+      if (mode === "extract-metadata") {
+        const slice = file.slice(0, Math.min(file.size, 32 * 1024 * 1024));
+        const buf = await slice.arrayBuffer();
+        const parsed = JSON.parse(wasm.extract_metadata(new Uint8Array(buf), file.name));
+        self.postMessage({
+          id,
+          ok: true,
+          mode: "extract-metadata",
+          metadata: {
+            ...parsed,
+            sizeBytes: file.size,
+            durationMs: Math.round(performance.now() - startedAt),
+            engineVersion: wasm.engine_version(),
+          },
+        } satisfies RepairWorkerResponse);
+        return;
+      }
+
+      if (mode === "strip-metadata") {
+        if (file.size > maxInMemoryBytes) {
+          const limitMb = Math.round(maxInMemoryBytes / (1024 * 1024));
+          throw new Error(`File exceeds ${limitMb} MB safe in-browser memory limit.`);
+        }
+        const buf = await file.arrayBuffer();
+        const result = wasm.strip_metadata(new Uint8Array(buf), file.name);
+        try {
+          const parsed = JSON.parse(result.reportJson);
+          const outputCopy = copyView(result.bytesView());
+          self.postMessage({
+            id,
+            ok: true,
+            mode: "strip-metadata",
+            stripped: {
+              ...parsed,
+              strippedBlob: new Blob([outputCopy], { type: mimeType }),
+              durationMs: Math.round(performance.now() - startedAt),
+              engineVersion: wasm.engine_version(),
+            },
+          } satisfies RepairWorkerResponse);
+        } finally {
+          result.free();
+        }
+        return;
+      }
+
+      if (mode === "list-zip") {
+        if (file.size > maxInMemoryBytes) {
+          const limitMb = Math.round(maxInMemoryBytes / (1024 * 1024));
+          throw new Error(`Archive exceeds ${limitMb} MB safe in-browser memory limit.`);
+        }
+        const buf = await file.arrayBuffer();
+        const parsed = JSON.parse(wasm.list_zip_entries(new Uint8Array(buf)));
+        self.postMessage({
+          id,
+          ok: true,
+          mode: "list-zip",
+          zipList: {
+            ...parsed,
+            durationMs: Math.round(performance.now() - startedAt),
+            engineVersion: wasm.engine_version(),
+          },
+        } satisfies RepairWorkerResponse);
+        return;
+      }
+
+      if (mode === "diff-repair") {
+        if (file.size > maxInMemoryBytes) {
+          const limitMb = Math.round(maxInMemoryBytes / (1024 * 1024));
+          throw new Error(`File exceeds ${limitMb} MB safe in-browser memory limit.`);
+        }
+        const buf = await file.arrayBuffer();
+        const parsed = JSON.parse(wasm.diff_repair_bytes(new Uint8Array(buf), file.name));
+        self.postMessage({
+          id,
+          ok: true,
+          mode: "diff-repair",
+          diff: {
+            ...parsed,
+            durationMs: Math.round(performance.now() - startedAt),
             engineVersion: wasm.engine_version(),
           },
         } satisfies RepairWorkerResponse);

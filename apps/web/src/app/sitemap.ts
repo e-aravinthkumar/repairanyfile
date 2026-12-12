@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { TECH_GUIDES } from "@/data/techGuides";
+import { RECOVERY_SCENARIOS } from "@/data/recoveryScenarios";
 import { CONTENT_LAST_UPDATED } from "@/config/site";
 import { absoluteUrl } from "@/lib/structuredData";
 
@@ -34,6 +35,29 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: now,
     changeFrequency: "monthly" as const,
     priority: 0.7,
+  }));
+
+  const scenarioRoutes = RECOVERY_SCENARIOS.map((item) => ({
+    url: absoluteUrl(`/recover/${item.slug}`),
+    lastModified: now,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }));
+
+  const toolPaths = [
+    "/tools",
+    "/tools/file-identifier",
+    "/tools/exif-privacy",
+    "/tools/hash-check",
+    "/tools/hex-diff",
+    "/tools/zip-salvage",
+    "/tools/data-validator",
+  ];
+  const toolRoutes = toolPaths.map((path) => ({
+    url: absoluteUrl(path),
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: path === "/tools" ? 0.8 : 0.75,
   }));
 
   return [
@@ -93,6 +117,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     ...formatRoutes,
     ...fixRoutes,
+    ...scenarioRoutes,
     ...guideRoutes,
+    ...toolRoutes,
   ];
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
+import { toast } from "sonner";
 import { salvageImageViaCanvas } from "@/lib/mediaProbe";
 import type { FileFormat, MediaProbeResult } from "@/types/repair";
 
@@ -115,6 +116,7 @@ export function PreviewPanel({
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
+      toast.success("Copied preview to clipboard");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Ignore clipboard permission errors
@@ -216,7 +218,7 @@ export function PreviewPanel({
         ) : (
           <div
             style={checkerboardStyle}
-            className={`flex justify-center rounded-lg ${hasTransparency ? "bg-white dark:bg-slate-800" : ""}`}
+            className={`group flex justify-center overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 ${hasTransparency ? "bg-white dark:bg-[#111113]" : ""}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -226,7 +228,7 @@ export function PreviewPanel({
               height={afterProbe?.height}
               onLoad={() => setLoadedUrl(objectUrl)}
               onError={() => setFailedUrl(objectUrl)}
-              className="mx-auto h-auto w-auto max-h-80 rounded-lg object-contain"
+              className="mx-auto h-auto w-auto max-h-80 rounded-lg object-contain transition-transform duration-300 group-hover:scale-[1.015]"
             />
           </div>
         )}
