@@ -12,7 +12,7 @@ const ALL_RAILS: DonationRail[] = [
     id: "razorpay",
     label: "Send a One-Time Tip (UPI / Card)",
     description: "One-time tip • UPI, RuPay, and cards",
-    url: process.env.NEXT_PUBLIC_RAZORPAY_URL || "https://rzp.io/rzp/zYG531VB",
+    url: process.env.NEXT_PUBLIC_RAZORPAY_URL || "https://rzp.io/rzp/p1rnplzq",
   },
   ...(process.env.NEXT_PUBLIC_KOFI_URL
     ? [
