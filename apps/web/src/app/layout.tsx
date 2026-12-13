@@ -11,7 +11,7 @@ import Script from "next/script";
 import "./globals.css";
 import { AppProviders } from "@/components/AppProviders";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
-import { SITE_URL } from "@/lib/structuredData";
+import { GITHUB_REPO_URL, SITE_URL } from "@/lib/structuredData";
 
 const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
@@ -79,6 +79,9 @@ export default function RootLayout({
               url: "https://repairanyfile.com",
               applicationCategory: "UtilitiesApplication",
               operatingSystem: "Any",
+              isAccessibleForFree: true,
+              license: "https://opensource.org/licenses/MIT",
+              sameAs: [GITHUB_REPO_URL],
               offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
               description:
                 "Repair corrupted images, audio, and documents 100% locally in your browser using WebAssembly.",
