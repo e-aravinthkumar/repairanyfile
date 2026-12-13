@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { ExternalLink, Heart, ShieldCheck, X } from "lucide-react";
 import { DONATION_RAILS } from "@/config/donations";
@@ -206,7 +207,14 @@ export function DonationModal({
         ))}
       </div>
 
-      <div className="mt-5 flex justify-end">
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <Link
+          href="/about#supporters"
+          onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
+          className="inline-flex min-h-[44px] items-center text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        >
+          Contributors &amp; Sponsors →
+        </Link>
         <button
           type="button"
           onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
