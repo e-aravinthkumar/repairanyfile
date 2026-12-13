@@ -14,7 +14,7 @@ const ALL_RAILS: DonationRail[] = [
     description: "Global cards, Apple Pay & Google Pay",
     url:
       process.env.NEXT_PUBLIC_DODO_URL ||
-      "https://checkout.dodopayments.com/buy/pdt_0NtzxQo2yXQbDb3Gc8Eey?quantity=1",
+      "https://checkout.dodopayments.com/buy/pdt_0NtzxQo2yXQbDb3Gc8Eey?quantity=1&redirect_url=https://www.repairanyfile.com%2F&showDiscounts=false",
   },
   {
     id: "github",
