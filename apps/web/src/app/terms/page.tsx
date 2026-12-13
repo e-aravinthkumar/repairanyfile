@@ -34,7 +34,7 @@ export default function TermsPage() {
           </div>
 
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Last updated: December 12, 2026
+            Last updated: December 13, 2026
           </p>
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
@@ -62,7 +62,32 @@ export default function TermsPage() {
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              3. Developer Contact
+              3. Voluntary Support, Refunds &amp; Digital Delivery
+            </h2>
+            <p>
+              All file-repair and diagnostic tools on RepairAnyFile are free to
+              use directly in your browser with no paid subscriptions, physical
+              shipping, or gated digital delivery.
+            </p>
+            <p>
+              Optional tips or contributions made through Razorpay or GitHub
+              Sponsors are voluntary support for ongoing open-source maintenance
+              and do not unlock paid features. Contributions are non-refundable,
+              except in cases of accidental duplicate charges or unauthorized
+              transactions—email{" "}
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400"
+              >
+                {SUPPORT_EMAIL}
+              </a>{" "}
+              within 7 days with your payment reference for a refund review.
+            </p>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              4. Developer Contact
             </h2>
             <p>
               For support, bug reports, or questions about these terms, email{" "}
