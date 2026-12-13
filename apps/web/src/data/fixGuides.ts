@@ -1085,7 +1085,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     headline: "Fix Windows Photos 'It Looks Like We Don't Support This File Format'",
     metaTitle: "Fix Windows Photos 'Don't Support This File Format' - RepairAnyFile",
     metaDescription:
-      "Fix WebP, JPEG, and PNG images that trigger 'It looks like we don't support this file format' in Windows Photos by repairing RIFF, SOI, and chunk headers locally.",
+      "Fix WebP, JPEG, and PNG images with Windows Photos unsupported file format errors by repairing RIFF, SOI, and chunk headers locally in your browser.",
     symptom:
       "Windows Photos opens a black screen with 'It looks like we don't support this file format' even though the file has a .webp, .jpg, or .png extension and a normal file size.",
     intro:

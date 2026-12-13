@@ -26,5 +26,5 @@ export function formatNamesFor(categories: FormatCategory[]): string[] {
   );
 }
 
-/** Home / root meta description, derived from the formats data so it never drifts. */
-export const HOME_META_DESCRIPTION = `Repair corrupted images (${formatNamesFor(["image"]).join(", ")}), audio & video (${formatNamesFor(["audio", "video"]).join(", ")}), and documents & archives (${formatNamesFor(["document", "archive"]).join(", ")}) 100% locally in your browser. Nothing is uploaded.`;
+/** Home / root meta description (kept under 160 chars for Bing/Google SERP limits; count stays in sync with formats data). */
+export const HOME_META_DESCRIPTION = `Fix corrupted JPEG, PNG, MP4, PDF, DOCX, XLSX & ZIP files across ${SUPPORTED_FORMAT_NAMES.length} formats 100% locally in your browser via WebAssembly. Zero uploads.`;

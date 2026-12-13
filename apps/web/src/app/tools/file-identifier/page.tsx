@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Identify Unknown File Type by Magic Bytes (No Upload) - RepairAnyFile",
   description:
-    "Detect the real file format of .bin, .tmp, .chk, or extensionless files locally using binary magic bytes. Fix wrong extensions or repair corrupted headers in-browser.",
+    "Detect the real format of .bin, .tmp, .chk, or extensionless files locally using binary magic bytes. Fix wrong extensions or broken headers in-browser.",
   path: "/tools/file-identifier",
 });
 

@@ -48,7 +48,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     headline: "Repair Corrupted JPEG & JPG Photos Online Free",
     metaTitle: "Repair Corrupted JPEG / JPG Files Free (No Upload) - RepairAnyFile",
     metaDescription:
-      "Fix corrupted JPEG and JPG photos 100% locally in your browser using WebAssembly. Restores missing SOI/EOI markers, Huffman tables, byte-stuffing, and strips broken EXIF metadata.",
+      "Fix corrupted JPEG & JPG photos 100% locally in your browser via WebAssembly. Restores SOI/EOI markers, Huffman tables, and strips broken EXIF metadata.",
     summary:
       "Restores missing Start-of-Image (SOI) and End-of-Image (EOI) markers, injects standard baseline Huffman tables (DHT) for SD-card recoveries, escapes unescaped 0xFF scan bytes, and strips malformed EXIF segments.",
     symptoms: [

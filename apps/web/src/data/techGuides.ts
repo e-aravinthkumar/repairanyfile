@@ -134,7 +134,7 @@ export const TECH_GUIDES: TechGuide[] = [
     title: "EXIF APP1 Metadata, Privacy Risks, and Lossless Marker Stripping",
     metaTitle: "EXIF APP1 Metadata & Lossless Stripping - RepairAnyFile",
     metaDescription:
-      "See how JPEG APP1 EXIF, PNG eXIf/tEXt, and WebP EXIF chunks store GPS and camera data—and why stripping them at the container level preserves 100% pixel quality.",
+      "See how JPEG APP1 EXIF, PNG eXIf/tEXt, and WebP EXIF chunks store GPS and camera data—and why stripping them preserves 100% pixel quality.",
     summary:
       "Cameras embed GPS coordinates, timestamps, and device serials inside `APP1` (`0xFFE1`) segments. Stripping those segments removes private metadata without re-compressing a single pixel.",
     formatSlug: "jpeg",
