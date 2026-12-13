@@ -1,5 +1,5 @@
 export interface DonationRail {
-  id: "razorpay" | "kofi" | "github";
+  id: "dodo" | "razorpay" | "kofi" | "github";
   label: string;
   description: string;
   url: string;
@@ -8,6 +8,14 @@ export interface DonationRail {
 export const DONATION_PRESETS = [3, 5, 10] as const;
 
 const ALL_RAILS: DonationRail[] = [
+  {
+    id: "dodo",
+    label: "Send a One-Time Tip (International)",
+    description: "Global cards, Apple Pay & Google Pay",
+    url:
+      process.env.NEXT_PUBLIC_DODO_URL ||
+      "https://checkout.dodopayments.com/buy/pdt_0NtzxQo2yXQbDb3Gc8Eey?quantity=1",
+  },
   {
     id: "github",
     label: "GitHub Sponsors",

@@ -70,11 +70,11 @@ export default function TermsPage() {
               shipping, or gated digital delivery.
             </p>
             <p>
-              Optional tips or contributions made through Razorpay or GitHub
-              Sponsors are voluntary support for ongoing open-source maintenance
-              and do not unlock paid features. Contributions are non-refundable,
-              except in cases of accidental duplicate charges or unauthorized
-              transactions—email{" "}
+              Optional tips or contributions made through Dodo Payments,
+              Razorpay, or GitHub Sponsors are voluntary support for ongoing
+              open-source maintenance and do not unlock paid features.
+              Contributions are non-refundable, except in cases of accidental
+              duplicate charges or unauthorized transactions—email{" "}
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
                 className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400"
