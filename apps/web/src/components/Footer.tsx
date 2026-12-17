@@ -14,7 +14,14 @@ export function Footer() {
               RepairAnyFile
             </p>
             <p className="inline-flex flex-wrap items-center gap-1.5 text-xs leading-relaxed">
-              Built by an independent developer • MIT License • 0 bytes uploaded
+              Built by{" "}
+              <a
+                href="https://aravinthkumar.in/"
+                className="underline underline-offset-2 hover:text-slate-900 dark:hover:text-white"
+              >
+                Aravinth Kumar
+              </a>{" "}
+              • MIT License • 0 bytes uploaded
               <Heart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
             </p>
           </div>
