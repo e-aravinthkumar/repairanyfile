@@ -41,7 +41,7 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Workbench UI Redesign, ⌘K Search &amp; Wave 3 SEO (Dec 19, 2026)
+                Workbench UI Redesign, ⌘K Search, Offline PWA &amp; Wave 3 SEO (Dec 19, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
@@ -55,10 +55,22 @@ export default function ChangelogPage() {
                 <strong>Global <code className="font-mono text-xs">⌘K</code> Command Palette:</strong> Instant client-side search across all 96 local routes (28 formats, 41 error guides, 8 recovery scenarios, 6 browser tools, 8 tech guides, and 5 key pages) with keyboard navigation and single-<code className="font-mono text-xs">Escape</code> close.
               </li>
               <li>
-                <strong>Local Recent, Favorites &amp; Inspection Tags:</strong> Added browser-local <code className="font-mono text-xs">localStorage</code> workspace memory, <code className="font-mono text-xs">Save</code> pin buttons, and a 4-cell <em>Inspection Tag</em> telemetry strip (<code className="font-mono text-xs">Engine</code>, <code className="font-mono text-xs">Last Tested</code>, <code className="font-mono text-xs">0 bytes uploaded</code>, <code className="font-mono text-xs">Verify in DevTools</code>) across all format, fix, and tool pages.
+                <strong>Local Recent, Favorites &amp; Inspection Tags:</strong> Added browser-local <code className="font-mono text-xs">localStorage</code> workspace memory, <code className="font-mono text-xs">Save</code> pin buttons, and a 3-cell <em>Inspection Tag</em> (<code className="font-mono text-xs">Engine</code>, <code className="font-mono text-xs">Suite Updated</code>, <code className="font-mono text-xs">Execution</code>) linking to the DevTools proof, across all format, fix, and tool pages.
               </li>
               <li>
                 <strong>2-Column Hero, Provenance Card &amp; Wave 3 CTR Polish:</strong> Moved the dropzone above the fold beside the hero, added Quick Actions &amp; Common Error pills, added an <em>Official RepairAnyFile Source</em> provenance card, updated <Link href="/fix/mp4-moov-atom-not-found" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">MP4 moov</Link> copy for reference-video rebuilds, linked <Link href="/fix/ffmpeg-moov-atom-not-found" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">FFmpeg moov</Link> from <code className="font-mono text-xs">/repair/mp4</code> &amp; <code className="font-mono text-xs">/repair/mov</code>, and sharpened JPEG, PNG &amp; CSV meta descriptions.
+              </li>
+              <li>
+                <strong>Tactile Workbench Cards:</strong> Format, error-guide and category cards use 6px corners and hard offset shadows that press in on click; format cards and the how-it-works steps carry bordered icon tiles. The duplicate <em>Browse by file category</em> cards were removed (they only re-filtered the hub below), and format and fix pages gained a <code className="font-mono text-xs">Select file</code> button that jumps to the dropzone.
+              </li>
+              <li>
+                <strong>Lighter Pages &amp; Media:</strong> The ⌘K search index now loads on demand from <code className="font-mono text-xs">/search-index.json</code> instead of being embedded in every page, the mobile sidebar renders only when opened, all 28 format covers are 960×540 progressive JPEGs (2.7 MB → 1.5 MB total), and the demo clips on MP4, MOV, AVI, WAV, MP3 and EPUB pages load only when scrolled into view (poster only with reduced motion).
+              </li>
+              <li>
+                <strong>Code Formatting Fix:</strong> Inline code such as <code className="font-mono text-xs">moov</code>, <code className="font-mono text-xs">idx1</code> and <code className="font-mono text-xs">PK\x03\x04</code> now renders as code on every format, fix, recovery and guide page instead of showing raw backticks, and structured data and search results carry plain text.
+              </li>
+              <li>
+                <strong>Install &amp; Use Offline (PWA):</strong> RepairAnyFile can be installed as an app. A service worker caches the app shell and the Rust/WASM engine so the home page repairs files with no connection, falls back to cached pages offline, and replaces its cache cleanly on each deploy. It only handles same-origin requests and never uploads anything.
               </li>
             </ul>
           </section>
