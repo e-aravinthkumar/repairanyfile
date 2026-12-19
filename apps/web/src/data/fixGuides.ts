@@ -723,13 +723,13 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     headline: "Fix 'moov Atom Not Found' or Truncated MP4 Video",
     metaTitle: "Fix MP4 \"moov Atom Not Found\" - RepairAnyFile",
     metaDescription:
-      "Inspect MP4 atoms, repair truncated mdat media sizes, and diagnose missing moov atoms locally in your browser — with an honest look at what can be fixed.",
+      "Fix MP4 'moov atom not found' locally in your browser. Repair truncated mdat sizes or rebuild a missing moov index using a healthy reference clip.",
     symptom:
       "Video players fail with 'moov atom not found' or 'Invalid data found' on an interrupted phone or screen recording.",
     intro:
-      "MP4 and MOV files are made of 'atoms' (boxes). The mdat atom holds the raw audio and video samples; the moov atom is the index that tells a player the codecs, the frame size, and where every frame sits in mdat. Most cameras and recorders write moov last, when recording stops. If the recording is interrupted, moov is never written — and without it, players have no idea how to read the data, hence 'moov atom not found'.",
+      "MP4 and MOV files are made of 'atoms' (boxes). The mdat atom holds the raw audio and video samples; the moov atom is the index that tells a player the codecs, the frame size, and where every frame sits in mdat. Most cameras and recorders write moov last, when recording stops. If the recording is interrupted, moov is never written — and without it, players have no idea how to read the data, hence 'moov atom not found'. RepairAnyFile supports **reference-video `moov` reconstruction** right in your browser when the index is missing.",
     howWeFixIt:
-      "RepairAnyFile walks the top-level `ftyp`, `moov`, and `mdat` atoms, rewrites a zeroed or overlong `mdat` size to match the end of the file, and tells you clearly when the `moov` index is missing. It does not rebuild a missing `moov` atom.",
+      "RepairAnyFile walks the top-level `ftyp`, `moov`, and `mdat` atoms and rewrites a zeroed or overlong `mdat` size to match the end of the file. When the `moov` index is completely missing, attach a short healthy reference clip recorded on the same camera/OBS settings—WebAssembly borrows its codec sample table template and rebuilds the missing `moov` atom locally with zero uploads.",
     causes: [
       "The phone or camera battery died, or the recording app crashed, before recording was stopped.",
       "Recording stopped because the storage filled up.",

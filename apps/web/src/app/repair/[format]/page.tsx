@@ -223,8 +223,17 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
   ],
   mp4: [
     { label: "Fix MP4 moov Atom Not Found", href: "/fix/mp4-moov-atom-not-found", kind: "Fix Guide" },
+    { label: "Fix FFmpeg 'moov atom not found'", href: "/fix/ffmpeg-moov-atom-not-found", kind: "Fix Guide" },
     { label: "Recover GoPro & DJI Corrupted Video", href: "/recover/gopro-dji-corrupted-video", kind: "Recovery" },
     { label: "Recover Crashed OBS Recording", href: "/recover/obs-crashed-recording", kind: "Recovery" },
+    { label: "Recover iPhone & Android Video", href: "/recover/iphone-android-corrupted-video", kind: "Recovery" },
+    { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+  ],
+  mov: [
+    { label: "Fix QuickTime Cannot Open MOV", href: "/fix/quicktime-cannot-open-mov", kind: "Fix Guide" },
+    { label: "Fix FFmpeg 'moov atom not found'", href: "/fix/ffmpeg-moov-atom-not-found", kind: "Fix Guide" },
+    { label: "Fix MP4 moov Atom Not Found", href: "/fix/mp4-moov-atom-not-found", kind: "Fix Guide" },
     { label: "Recover iPhone & Android Video", href: "/recover/iphone-android-corrupted-video", kind: "Recovery" },
     { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },

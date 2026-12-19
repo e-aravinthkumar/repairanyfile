@@ -48,11 +48,11 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     headline: "Repair Corrupted JPEG & JPG Photos Online Free",
     metaTitle: "Repair Corrupted JPEG / JPG Files Free (No Upload) - RepairAnyFile",
     metaDescription:
-      "Fix corrupted JPEG & JPG photos 100% locally in your browser via WebAssembly. Restores SOI/EOI markers, Huffman tables, and strips broken EXIF metadata.",
+      "Online JPEG repair tool (0 uploads). Fix SOI not found in JPEG, recover corrupt JPG headers, Huffman tables & EXIF errors locally via WebAssembly.",
     summary:
-      "Restores missing Start-of-Image (SOI) and End-of-Image (EOI) markers, injects standard baseline Huffman tables (DHT) for SD-card recoveries, escapes unescaped 0xFF scan bytes, and strips malformed EXIF segments.",
+      "Online JPEG & JPG recovery tool that restores missing Start-of-Image (SOI) and End-of-Image (EOI) markers, injects standard baseline Huffman tables (DHT) for SD-card recoveries, escapes unescaped 0xFF scan bytes, and strips malformed EXIF segments.",
     symptoms: [
-      "\"Invalid JPEG marker\" or \"Not a valid JPEG file\" error on open",
+      "\"SOI not found in JPEG\", \"Invalid JPEG marker\", or \"Not a valid JPEG file\" error on open",
       "Photos recovered from SD cards fail to open due to missing Huffman tables",
       "Image viewers crash on corrupted EXIF or APPn metadata blocks",
       "Truncated downloads render only the top portion or fail at EOF",
@@ -123,11 +123,11 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     headline: "Repair Corrupted PNG Images & CRC Errors Online",
     metaTitle: "Repair Corrupted PNG Files Free (No Upload) - RepairAnyFile",
     metaDescription:
-      "Fix damaged PNG files, invalid CRC32 chunk checksums, truncated IDAT chunks, and missing IEND chunks locally in your browser without uploading.",
+      "Fix PNG CRC errors, corrupted IDAT chunks, Windows Photos unsupported format warnings, and missing IEND trailers locally in your browser—0 uploads.",
     summary:
       "Reconstructs the 8-byte PNG signature (including shifted IHDR headers), recomputes CRC32 checksums for damaged chunks, validates zlib IDAT headers, and appends missing IEND terminators.",
     symptoms: [
-      "\"CRC error\" or \"PNG file corrupted by ASCII conversion\"",
+      "\"PNG CRC error\", \"Windows Photos unsupported format\", or \"PNG file corrupted by ASCII conversion\"",
       "Truncated downloads fail to open because the final IEND chunk is missing",
       "Leading bytes or damaged 8-byte PNG signature prevents previewing",
     ],
@@ -954,7 +954,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     headline: "Repair Malformed CSV & TSV Spreadsheets Online",
     metaTitle: "Repair Corrupted CSV Files Free (No Upload) - RepairAnyFile",
     metaDescription:
-      "Clean invalid UTF-8 bytes, remove NUL characters, and fix unclosed quotes in CSV files locally in your browser.",
+      "Clean invalid UTF-8 bytes, strip NUL (0x00) characters, and balance unclosed quotes in corrupted CSV & TSV files locally—no data uploaded.",
     summary:
       "Sanitizes broken UTF-8 sequences, strips NUL (0x00) bytes, and auto-closes unclosed quotes (while preserving valid multi-line RFC 4180 quoted cells).",
     symptoms: [
