@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, Star } from "lucide-react";
+import { ArrowDown, ArrowLeft, Star, Upload } from "lucide-react";
 import {
   useLocalWorkspace,
   type WorkspaceEntry,
@@ -10,6 +10,8 @@ import {
 
 interface PageWorkspaceActionsProps {
   entry: WorkspaceEntry;
+  repairTargetId?: string;
+  repairLabel?: string;
   relatedHref?: string;
   relatedLabel?: string;
   parentHref?: string;
@@ -18,6 +20,8 @@ interface PageWorkspaceActionsProps {
 
 export function PageWorkspaceActions({
   entry,
+  repairTargetId,
+  repairLabel = "Select file to repair",
   relatedHref,
   relatedLabel = "Related",
   parentHref,
@@ -32,8 +36,38 @@ export function PageWorkspaceActions({
     trackRecent({ href, title, kind, category });
   }, [href, title, kind, category, trackRecent]);
 
+  const handleJumpToRepair = () => {
+    if (!repairTargetId) return;
+    const container = document.getElementById(repairTargetId);
+    if (!container) return;
+    container.scrollIntoView({ behavior: "smooth", block: "start" });
+    const fileBtn = container.querySelector<HTMLElement>(
+      'input[type="file"], button[type="button"]',
+    );
+    if (fileBtn) {
+      window.setTimeout(() => {
+        if (fileBtn instanceof HTMLInputElement && fileBtn.type === "file") {
+          fileBtn.focus({ preventScroll: true });
+        } else {
+          fileBtn.focus({ preventScroll: true });
+        }
+      }, 280);
+    }
+  };
+
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
+      {repairTargetId && (
+        <button
+          type="button"
+          onClick={handleJumpToRepair}
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-600 px-4 text-xs font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none sm:h-8 sm:w-auto"
+        >
+          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          {repairLabel}
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => toggleFavorite({ href, title, kind, category })}

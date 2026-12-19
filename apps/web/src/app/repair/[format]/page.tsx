@@ -412,6 +412,8 @@ export default async function RepairFormatPage({
               kind: "format",
               category: entry.category,
             }}
+            repairTargetId="repair-dropzone"
+            repairLabel={`Select ${entry.name} file`}
             relatedHref="#can-cannot-repair"
             relatedLabel="Limits"
             parentHref="/#supported-formats"
@@ -431,7 +433,7 @@ export default async function RepairFormatPage({
           }
         />
 
-        <div className="mt-8">
+        <div id="repair-dropzone" className="mt-8 scroll-mt-20">
           <RepairDropzone
             targetFormatName={entry.name}
             accept={entry.extensions.join(",")}

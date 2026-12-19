@@ -387,7 +387,7 @@ export function RepairDropzone({
           setIsDragging(false);
         }}
         onDrop={onDrop}
-        className={`relative rounded-2xl border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
+        className={`relative rounded-md border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
           isDragging
             ? "border-emerald-500 bg-emerald-500/10 ring-4 ring-emerald-500/20"
             : "border-zinc-300 bg-white shadow-xs hover:border-emerald-500/60 dark:border-zinc-700 dark:bg-[#111113]"
@@ -429,7 +429,7 @@ export function RepairDropzone({
           />
           <label
             htmlFor={inputId}
-            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 active:bg-emerald-900 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
+            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 active:bg-emerald-900 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
           >
             <Wrench className="h-4 w-4" aria-hidden="true" />
             {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
@@ -525,7 +525,7 @@ export function RepairDropzone({
                   type="button"
                   disabled={isBundlingZip}
                   onClick={() => void onDownloadAllZip()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {zipDownloaded ? (
                     <>
@@ -550,7 +550,7 @@ export function RepairDropzone({
                   setZipError(null);
                   setStatusAnnouncement("Cleared session results.");
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
@@ -560,7 +560,7 @@ export function RepairDropzone({
           {zipError && (
             <p
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
             >
               ZIP download failed: {zipError}
             </p>
@@ -571,7 +571,7 @@ export function RepairDropzone({
               return (
                 <div
                   key={item.id}
-                  className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]"
+                  className="relative overflow-hidden rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   {item.status === "processing" && (
                     <div
@@ -622,7 +622,7 @@ export function RepairDropzone({
                 <div
                   key={item.id}
                   role="alert"
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+                  className="flex items-start justify-between gap-3 rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <FileWarning className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
@@ -637,7 +637,7 @@ export function RepairDropzone({
                       setQueue((prev) => prev.filter((q) => q.id !== item.id))
                     }
                     aria-label={`Remove ${item.file.name} from session`}
-                    className="rounded-xl border border-rose-200 p-2 text-rose-500 hover:bg-rose-100 hover:text-rose-700 dark:border-rose-800 dark:hover:bg-rose-900/60 dark:hover:text-rose-200"
+                    className="rounded-md border border-rose-200 p-2 text-rose-500 hover:bg-rose-100 hover:text-rose-700 dark:border-rose-800 dark:hover:bg-rose-900/60 dark:hover:text-rose-200"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -680,7 +680,7 @@ export function RepairDropzone({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
-                className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6 shadow-sm dark:border-zinc-800 dark:bg-[#111113]"
+                className="rounded-md border border-zinc-200 bg-white p-4 sm:p-6 shadow-sm dark:border-zinc-800 dark:bg-[#111113]"
               >
                 {/* 1. Verdict */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -755,7 +755,7 @@ export function RepairDropzone({
                       <button
                         type="button"
                         onClick={() => onDownloadItem(item)}
-                        className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors ${
+                        className={`inline-flex min-h-[40px] items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white transition-colors ${
                           downloadedIds[item.id]
                             ? "bg-emerald-800 hover:bg-emerald-900"
                             : "bg-emerald-700 hover:bg-emerald-800"
@@ -782,7 +782,7 @@ export function RepairDropzone({
                         setQueue((prev) => prev.filter((q) => q.id !== item.id))
                       }
                       aria-label={`Remove ${item.file.name} from session`}
-                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      className="rounded-md border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -791,7 +791,7 @@ export function RepairDropzone({
 
                 {/* 2. What We Fixed / Why Not Repaired */}
                 <div
-                  className={`mt-4 rounded-xl p-3 text-xs ${
+                  className={`mt-4 rounded-md p-3 text-xs ${
                     report.status === "unrecoverable"
                       ? "bg-rose-50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
                       : "bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-200"
@@ -831,7 +831,7 @@ export function RepairDropzone({
                 </div>
 
                 {showReferencePrompt && (
-                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                  <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-semibold text-emerald-900 dark:text-emerald-200">
@@ -888,7 +888,7 @@ export function RepairDropzone({
                 )}
 
                 {report.status === "unrecoverable" && report.detectedFormat !== "unknown" && (
-                  <div className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                  <div className="mt-3 rounded-md bg-rose-50 p-3 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                     <p className="font-medium">
                       Next steps: If the file came from an SD card or camera, avoid writing new data to that drive and try desktop recovery tools (e.g. PhotoRec or FFmpeg).
                     </p>
@@ -909,7 +909,7 @@ export function RepairDropzone({
                 {/* 3. Technical Log (Collapsed) */}
                 {(report.issuesFound.length > 0 ||
                   report.actionsTaken.length > 0) && (
-                  <details className="mt-3 rounded-xl border border-zinc-200 px-3.5 py-2.5 text-xs dark:border-zinc-800">
+                  <details className="mt-3 rounded-md border border-zinc-200 px-3.5 py-2.5 text-xs dark:border-zinc-800">
                     <summary className="flex cursor-pointer items-center justify-between font-mono font-medium text-zinc-600 dark:text-zinc-400">
                       <span>
                         Technical Log (<CountUpNumber value={report.issuesFound.length} /> issue
@@ -980,7 +980,7 @@ export function RepairDropzone({
                 )}
 
                 {showSupportBanner && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
                     <span className="text-emerald-900 dark:text-emerald-200">
                       Saved your file locally with zero uploads. Want to help keep
                       RepairAnyFile free?
@@ -1006,11 +1006,11 @@ export function RepairDropzone({
           })}
           </AnimatePresence>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               + Repair Another File
@@ -1020,7 +1020,7 @@ export function RepairDropzone({
                 type="button"
                 disabled={isBundlingZip}
                 onClick={() => void onDownloadAllZip()}
-                className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
               >
                 {zipDownloaded ? (
                   <>

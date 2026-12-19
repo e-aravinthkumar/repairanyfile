@@ -344,7 +344,7 @@ export default function HomePage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-zinc-200 border-t-4 border-t-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-zinc-200 border-t-4 border-t-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                   <h3>When to use (Repairable Structure)</h3>
@@ -360,7 +360,7 @@ export default function HomePage() {
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-zinc-200 border-t-4 border-t-amber-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-zinc-200 border-t-4 border-t-amber-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-300">
                   <XCircle className="h-5 w-5" aria-hidden="true" />
                   <h3>Honest limits (Missing Data)</h3>
@@ -374,7 +374,7 @@ export default function HomePage() {
             </div>
 
             {/* Official Domain & Open-Source Provenance Card */}
-            <div className="rounded-xl border border-zinc-200 border-l-4 border-l-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+            <div className="rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-950 dark:text-zinc-50">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -419,7 +419,7 @@ export default function HomePage() {
               How Local Repair &amp; Verification Works
             </h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                     <UploadCloud className="h-4 w-4" aria-hidden="true" />
@@ -436,7 +436,7 @@ export default function HomePage() {
                   WAV, WebP, BMP, GIF, and PDF files stream via File.slice().
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                     <Cpu className="h-4 w-4" aria-hidden="true" />
@@ -453,7 +453,7 @@ export default function HomePage() {
                   then verifies media decodability right in your browser.
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                     <Download className="h-4 w-4" aria-hidden="true" />
@@ -495,7 +495,7 @@ export default function HomePage() {
                 <Link
                   key={scenario.slug}
                   href={`/recover/${scenario.slug}`}
-                  className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 transition-colors hover:border-emerald-500/60 dark:border-zinc-800 dark:bg-[#111113]"
+                  className="group flex flex-col justify-between rounded-md border border-zinc-200 bg-white p-4 transition-colors hover:border-emerald-500/60 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   <div>
                     <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-emerald-700 dark:text-emerald-400">

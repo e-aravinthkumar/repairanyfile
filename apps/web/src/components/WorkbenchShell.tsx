@@ -398,6 +398,7 @@ export function WorkbenchShell({ children, counts }: WorkbenchShellProps) {
     () => "Ctrl K",
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const toggleSidebar = useCallback(() => {
     const next = !getSidebarSnapshot();
@@ -413,13 +414,17 @@ export function WorkbenchShell({ children, counts }: WorkbenchShellProps) {
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   const openMobileNav = useCallback(() => {
-    const dialog = mobileDialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    setMobileNavOpen(true);
+    requestAnimationFrame(() => {
+      const dialog = mobileDialogRef.current;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
   }, []);
 
   const closeMobileNav = useCallback(() => {
     const dialog = mobileDialogRef.current;
     if (dialog?.open) dialog.close();
+    setMobileNavOpen(false);
   }, []);
 
   const handleSelectCategory = useCallback(
@@ -498,30 +503,36 @@ export function WorkbenchShell({ children, counts }: WorkbenchShellProps) {
       {/* Mobile Off-Canvas Sidebar Drawer (matches desktop sidebar 1:1) */}
       <dialog
         ref={mobileDialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          closeMobileNav();
+        }}
         onClick={(e) => {
           if (e.target === mobileDialogRef.current) closeMobileNav();
         }}
         aria-label="Mobile workspace navigation"
         className="m-0 h-full max-h-none w-60 max-w-[85vw] overflow-x-hidden border-r border-zinc-200 bg-zinc-50 p-0 text-zinc-950 backdrop:bg-zinc-950/50 dark:border-zinc-800 dark:bg-[#0c0c0f] dark:text-zinc-50"
       >
-        <SidebarContent
-          pathname={pathname}
-          counts={counts}
-          shortcutLabel={shortcutLabel}
-          onSearch={openSearch}
-          onSelectCategory={handleSelectCategory}
-          onNavigate={closeMobileNav}
-          trailingAction={
-            <button
-              type="button"
-              onClick={closeMobileNav}
-              aria-label="Close navigation sidebar"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          }
-        />
+        {mobileNavOpen && (
+          <SidebarContent
+            pathname={pathname}
+            counts={counts}
+            shortcutLabel={shortcutLabel}
+            onSearch={openSearch}
+            onSelectCategory={handleSelectCategory}
+            onNavigate={closeMobileNav}
+            trailingAction={
+              <button
+                type="button"
+                onClick={closeMobileNav}
+                aria-label="Close navigation sidebar"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            }
+          />
+        )}
       </dialog>
 
       <CommandPalette open={searchOpen} onClose={closeSearch} />

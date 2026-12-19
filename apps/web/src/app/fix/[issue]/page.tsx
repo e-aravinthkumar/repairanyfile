@@ -150,6 +150,8 @@ export default async function FixIssuePage({
               kind: "fix",
               category: formatName,
             }}
+            repairTargetId="repair-dropzone"
+            repairLabel={`Select ${formatName} file`}
             relatedHref="#how-to-fix"
             relatedLabel="Steps"
             parentHref={`/repair/${entry.formatSlug}`}
