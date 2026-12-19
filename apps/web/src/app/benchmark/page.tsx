@@ -5,11 +5,12 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { pageMetadata } from "@/lib/seo";
 import { ENGINE_VERSION } from "@/config/site";
+import { FORMAT_SEO_PAGES } from "@/data/formats";
 
 export const metadata: Metadata = pageMetadata({
   title: "Open-Source Repair Benchmark - RepairAnyFile",
   description:
-    "Reproducible Rust benchmark results across all 28 supported formats, including honest partial-recovery and unrecoverable cases.",
+    "Reproducible Rust benchmark of the RepairAnyFile engine: one corruption test case per format, plus honest partial-recovery and unrecoverable cases.",
   path: "/benchmark",
 });
 
@@ -54,6 +55,13 @@ export default function BenchmarkPage() {
   const repairedCount = BENCHMARK_ROWS.filter((r) => r.status === "Repaired").length;
   const partialCount = BENCHMARK_ROWS.filter((r) => r.status === "Partial").length;
   const unrecoverableCount = BENCHMARK_ROWS.filter((r) => r.status === "Unrecoverable").length;
+  const caseCounts = new Map<string, number>();
+  for (const r of BENCHMARK_ROWS) caseCounts.set(r.format, (caseCounts.get(r.format) ?? 0) + 1);
+  const testedFormatCount = caseCounts.size;
+  const multiCaseFormats = [...caseCounts].filter(([, n]) => n > 1).map(([f]) => f);
+  const untestedFormats = FORMAT_SEO_PAGES.filter(
+    (f) => !caseCounts.has(BENCHMARK_ROWS.find((r) => r.format.toLowerCase() === f.slug)?.format ?? ""),
+  ).map((f) => f.name);
 
   return (
     <>
@@ -78,9 +86,19 @@ export default function BenchmarkPage() {
 
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Unlike closed-source tools that claim &ldquo;100% recovery&rdquo;,
-            RepairAnyFile ships a reproducible Rust benchmark harness testing{" "}
-            {BENCHMARK_ROWS.length} corruption scenarios across all 28 formats—including cases that
-            honestly report Partial or Unrecoverable.
+            RepairAnyFile ships a reproducible Rust benchmark harness:{" "}
+            {BENCHMARK_ROWS.length} test cases covering {testedFormatCount} of the{" "}
+            {FORMAT_SEO_PAGES.length} supported formats. Each tested format gets one corruption
+            case{multiCaseFormats.length > 0 && (
+              <>
+                , and {multiCaseFormats.join(" and ")} also get a second, deliberately damaged case
+                to show honest failure
+              </>
+            )}
+            . The counts below are per test case, not per format.
+            {untestedFormats.length > 0 && (
+              <> {untestedFormats.join(", ")} {untestedFormats.length === 1 ? "has" : "have"} no benchmark case yet.</>
+            )}
           </p>
 
           <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -144,7 +162,8 @@ export default function BenchmarkPage() {
           >
             <table className="w-full text-left text-xs">
               <caption id="benchmark-table-caption" className="sr-only">
-                Open-source repair benchmark results across 22 corruption scenarios
+                Open-source repair benchmark results: {BENCHMARK_ROWS.length} test cases across{" "}
+                {testedFormatCount} formats
               </caption>
               <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
