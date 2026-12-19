@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Search } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  FileText,
+  Film,
+  Image as ImageIcon,
+  Search,
+  type LucideIcon,
+} from "lucide-react";
+import { IconTile, type IconTileTone } from "@/components/IconTile";
 import { m } from "motion/react";
 
 export interface HubProblemItem {
@@ -32,6 +41,17 @@ const TABS = [
   { id: "photos", label: "Photos" },
   { id: "archives", label: "Archives & Data" },
 ];
+
+const TAB_VISUALS: Record<string, { icon: LucideIcon; tone: IconTileTone }> = {
+  "video-audio": { icon: Film, tone: "blue" },
+  "docs-sheets": { icon: FileText, tone: "amber" },
+  photos: { icon: ImageIcon, tone: "emerald" },
+  archives: { icon: Archive, tone: "zinc" },
+};
+
+function tabVisual(tabId: string) {
+  return TAB_VISUALS[tabId] ?? TAB_VISUALS.archives;
+}
 
 const VALID_TAB_IDS = new Set(TABS.map((t) => t.id));
 const ARCHIVE_AND_DATA_SLUGS = new Set(["zip", "json", "xml", "sqlite"]);
@@ -200,7 +220,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                 href={p.href}
                 className={`${
                   visible ? "flex" : "hidden"
-                } group flex-col justify-between gap-2 rounded-md border border-zinc-300 bg-white p-3.5 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[3px_3px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[3px_3px_0_0_#27272a]`}
+                } group flex-col justify-between gap-2 press-card p-3.5`}
               >
                 <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {p.categoryLabel}
@@ -218,7 +238,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
         </div>
 
         {matchingProblems.size === 0 && (
-          <p className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+          <p className="rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
             No error guides matched &ldquo;{query}&rdquo;. Try clearing the filter or drop your file directly into the repair box above.
           </p>
         )}
@@ -247,10 +267,16 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                 href={`/repair/${f.slug}`}
                 className={`${
                   visible ? "flex" : "hidden"
-                } group flex-col justify-between gap-1.5 rounded-md border border-zinc-300 bg-white p-3 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[2px_2px_0_0_#27272a]`}
+                } group flex-col justify-between gap-1.5 press-card p-3`}
               >
-                <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
-                  {f.name}
+                <span className="flex items-center gap-2">
+                  <IconTile
+                    {...tabVisual(mapFormatCategoryToTab(f.categoryId, f.slug))}
+                    size="sm"
+                  />
+                  <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
+                    {f.name}
+                  </span>
                 </span>
                 <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                   {f.extensions.join(" ")}

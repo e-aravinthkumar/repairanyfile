@@ -41,17 +41,14 @@ export function PageWorkspaceActions({
     const container = document.getElementById(repairTargetId);
     if (!container) return;
     container.scrollIntoView({ behavior: "smooth", block: "start" });
-    const fileBtn = container.querySelector<HTMLElement>(
-      'input[type="file"], button[type="button"]',
+    // Focus the dropzone's own file input (first one: the reference-clip input
+    // only appears later inside results), so the label shows its focus ring
+    // and Enter/Space opens the picker.
+    const fileInput = container.querySelector<HTMLInputElement>(
+      'input[type="file"]',
     );
-    if (fileBtn) {
-      window.setTimeout(() => {
-        if (fileBtn instanceof HTMLInputElement && fileBtn.type === "file") {
-          fileBtn.focus({ preventScroll: true });
-        } else {
-          fileBtn.focus({ preventScroll: true });
-        }
-      }, 280);
+    if (fileInput) {
+      window.setTimeout(() => fileInput.focus({ preventScroll: true }), 280);
     }
   };
 

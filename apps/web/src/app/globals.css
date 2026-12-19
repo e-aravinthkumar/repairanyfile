@@ -169,3 +169,41 @@ dialog[open]:where(:not([data-closing]))::backdrop {
 /* Note: Avoid content-visibility: auto with fixed contain-intrinsic-size here;
    it caused real-user CLS shifts (up to 0.54) in Cloudflare RUM when sections
    above #supported-formats expanded on scroll. */
+
+/* Tactile "press" card: resting hard shadow, lifts on hover, presses in on click.
+   One class instead of ~400 chars of utilities repeated on every hub card. */
+@utility press-card {
+  border-radius: 6px;
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
+  box-shadow: 2px 2px 0 0 #18181b;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+  &:hover {
+    border-color: #18181b;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 0 #18181b;
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+  &:where(.dark, .dark *) {
+    border-color: #3f3f46;
+    background: #111113;
+    box-shadow: 2px 2px 0 0 #3f3f46;
+  }
+  &:where(.dark, .dark *):hover {
+    border-color: #71717a;
+    box-shadow: 3px 3px 0 0 #52525b;
+  }
+  &:where(.dark, .dark *):active {
+    box-shadow: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover,
+    &:active {
+      transform: none;
+    }
+  }
+}

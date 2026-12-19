@@ -18,6 +18,7 @@ import { Footer } from "@/components/Footer";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
+import { IconTile } from "@/components/IconTile";
 import { ProblemFormatHub } from "@/components/ProblemFormatHub";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import {
@@ -80,7 +81,7 @@ const CATEGORY_CARDS = [
     count: SIDEBAR_COUNTS.images,
     icon: ImageIcon,
     accent: "border-t-emerald-500",
-    tile: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400",
+    tone: "emerald",
     description: "JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, SVG, HEIC, PSD & DNG headers.",
     href: "/#cat-photos",
   },
@@ -90,7 +91,7 @@ const CATEGORY_CARDS = [
     count: SIDEBAR_COUNTS.videoAudio,
     icon: Film,
     accent: "border-t-blue-500",
-    tile: "bg-blue-500/15 text-blue-700 border-blue-500/30 dark:text-blue-400",
+    tone: "blue",
     description: "MP4, MOV, AVI, M4A, WAV & MP3 container, moov, idx1 & frame repair.",
     href: "/#cat-video-audio",
   },
@@ -100,7 +101,7 @@ const CATEGORY_CARDS = [
     count: SIDEBAR_COUNTS.docsSheets,
     icon: FileText,
     accent: "border-t-amber-500",
-    tile: "bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-400",
+    tone: "amber",
     description: "PDF, DOCX, XLSX, PPTX, EPUB, AI & CSV structural recovery.",
     href: "/#cat-docs-sheets",
   },
@@ -110,7 +111,7 @@ const CATEGORY_CARDS = [
     count: SIDEBAR_COUNTS.archivesData,
     icon: Archive,
     accent: "border-t-zinc-500",
-    tile: "bg-zinc-500/15 text-zinc-700 border-zinc-400/40 dark:text-zinc-300",
+    tone: "zinc",
     description: "ZIP, JSON, XML & SQLite directory, bracket, and header repair.",
     href: "/#cat-archives",
   },
@@ -281,20 +282,15 @@ export default function HomePage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {CATEGORY_CARDS.map((cat) => {
-                const Icon = cat.icon;
                 return (
                   <Link
                     key={cat.id}
                     href={cat.href}
-                    className={`group flex flex-col justify-between rounded-md border border-zinc-300 border-t-4 ${cat.accent} bg-white p-4 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[3px_3px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[3px_3px_0_0_#27272a]`}
+                    className={`group flex flex-col justify-between press-card border-t-4 ${cat.accent} p-4`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded border ${cat.tile}`}
-                        >
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
+                        <IconTile icon={cat.icon} tone={cat.tone} />
                         <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                           {cat.count}
                         </span>
@@ -421,9 +417,7 @@ export default function HomePage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    <UploadCloud className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <IconTile icon={UploadCloud} size="sm" />
                   <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     Step 1
                   </span>
@@ -438,9 +432,7 @@ export default function HomePage() {
               </div>
               <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    <Cpu className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <IconTile icon={Cpu} size="sm" />
                   <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     Step 2
                   </span>
@@ -455,9 +447,7 @@ export default function HomePage() {
               </div>
               <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <IconTile icon={Download} size="sm" />
                   <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     Step 3
                   </span>
