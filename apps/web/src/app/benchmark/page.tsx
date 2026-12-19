@@ -4,6 +4,7 @@ import { ArrowLeft, Terminal } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { pageMetadata } from "@/lib/seo";
+import { ENGINE_VERSION } from "@/config/site";
 
 export const metadata: Metadata = pageMetadata({
   title: "Open-Source Repair Benchmark - RepairAnyFile",
@@ -83,7 +84,7 @@ export default function BenchmarkPage() {
           </p>
 
           <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-            Last tested: December 19, 2026 • Engine: WASM v0.2.0
+            Last tested: December 19, 2026 • Engine: WASM v{ENGINE_VERSION}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">

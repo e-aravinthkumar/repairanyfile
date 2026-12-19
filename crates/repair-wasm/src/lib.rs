@@ -681,8 +681,8 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }
             }
         }
-        FileFormat::Sqlite => {
-            if bytes.len() >= 100 {
+        FileFormat::Sqlite
+            if bytes.len() >= 100 => {
                 let raw_ps = u16::from_be_bytes([bytes[16], bytes[17]]) as usize;
                 let ps = if raw_ps == 1 { 65_536 } else { raw_ps };
                 let pages = u32::from_be_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]);
@@ -715,7 +715,6 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                     }
                 }
             }
-        }
         _ => {}
     }
     entries

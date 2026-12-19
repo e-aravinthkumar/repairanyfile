@@ -88,7 +88,7 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
             found_data = true;
             let padded_declared = chunk_size.saturating_add(chunk_size & 1);
             let declared_end = payload_start.saturating_add(padded_declared);
-            let is_aligned = block_align <= 1 || chunk_size % block_align == 0;
+            let is_aligned = block_align <= 1 || chunk_size.is_multiple_of(block_align);
             let has_valid_trailing_chunk = chunk_size > 0
                 && is_aligned
                 && declared_end <= out.len()
@@ -118,7 +118,7 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
                 continue;
             }
             let mut actual_data_len = out.len() - payload_start;
-            if block_align > 1 && actual_data_len % block_align != 0 {
+            if block_align > 1 && !actual_data_len.is_multiple_of(block_align) {
                 let aligned = actual_data_len - (actual_data_len % block_align);
                 let dropped = actual_data_len - aligned;
                 out.truncate(payload_start + aligned);

@@ -304,7 +304,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             }
         } else if has_data_descriptor
             && payload_end + 16 <= bytes.len()
-            && &bytes[payload_end..payload_end + 4] == DATA_DESC_SIG
+            && bytes[payload_end..payload_end + 4] == DATA_DESC_SIG
         {
             next_pos = payload_end + 16;
         }
@@ -769,11 +769,10 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
             stack.push('}');
         } else if ch == '[' {
             stack.push(']');
-        } else if ch == '}' || ch == ']' {
-            if stack.last() == Some(&ch) {
+        } else if (ch == '}' || ch == ']')
+            && stack.last() == Some(&ch) {
                 stack.pop();
             }
-        }
         out.push(ch);
         i += 1;
     }
@@ -948,7 +947,7 @@ fn decode_sqlite_page_size(raw: u16) -> Option<usize> {
 
 fn infer_sqlite_page_size(len: usize) -> usize {
     for &candidate in &[4096usize, 1024, 8192, 16384, 32768, 2048, 512] {
-        if len >= candidate && len % candidate == 0 {
+        if len >= candidate && len.is_multiple_of(candidate) {
             return candidate;
         }
     }
@@ -1009,7 +1008,7 @@ fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
         actions.push("Reset read format version to 1".to_string());
     }
 
-    if out.len() > page_size && out.len() % page_size != 0 {
+    if out.len() > page_size && !out.len().is_multiple_of(page_size) {
         let aligned_len = (out.len() / page_size) * page_size;
         let dropped = out.len() - aligned_len;
         out.truncate(aligned_len);

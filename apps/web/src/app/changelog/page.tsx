@@ -6,7 +6,7 @@ import { Header } from "@/components/Header";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Changelog (WASM v0.2.0) - RepairAnyFile",
+  title: "Changelog (WASM v0.3.0) - RepairAnyFile",
   description:
     "Public changelog, supported format repairs, and known limitations for the RepairAnyFile Rust/WebAssembly recovery engine.",
   path: "/changelog",
@@ -41,7 +41,7 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                7 New Formats: AVI, M4A, EPUB, HEIC, PSD, DNG &amp; AI + SEO Sprint (Dec 19, 2026)
+                WASM v0.3.0 — 7 New Formats: AVI, M4A, EPUB, HEIC, PSD, DNG &amp; AI + SEO Sprint (Dec 19, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current

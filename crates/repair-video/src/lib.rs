@@ -62,6 +62,11 @@ fn default_ftyp(format: FileFormat) -> Vec<u8> {
     build_box(b"ftyp", &payload)
 }
 
+/// A RIFF FourCC is four printable ASCII characters (letters, digits, or space).
+fn is_valid_fourcc(tag: &[u8; 4]) -> bool {
+    tag.iter().all(|b| b.is_ascii_alphanumeric() || *b == b' ')
+}
+
 /// Repair an AVI (RIFF/"AVI ") container by validating header/movi sizes and rebuilding `idx1`.
 /// Safely refuses OpenDML (`AVIX` / > 2 GiB) files instead of writing truncated 32-bit offsets.
 fn repair_avi(bytes: &[u8]) -> RepairOutcome {
@@ -116,7 +121,6 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
     // Locate the `LIST ... movi` chunk.
     let mut movi_list_pos: Option<usize> = None;
     let mut movi_type_pos: Option<usize> = None;
-    let mut movi_end_existing: Option<usize> = None;
     let mut pos = 12usize;
     while pos + 12 <= out.len() {
         let id = &out[pos..pos + 4];
@@ -124,8 +128,6 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
         if id == b"LIST" && &out[pos + 8..pos + 12] == b"movi" {
             movi_list_pos = Some(pos);
             movi_type_pos = Some(pos + 8);
-            let declared_end = pos.saturating_add(8).saturating_add(size);
-            movi_end_existing = Some(declared_end);
             break;
         }
         let Some(next) = riff::next_chunk_offset(pos + 8, size as u32) else {
@@ -161,35 +163,44 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
         };
     };
 
-    // Scan movi child chunks (##dc, ##db, ##wb) starting after "movi" tag.
+    // Declared `movi` bounds. When the declared size fits inside the file it is trusted
+    // and never shrunk, so unknown-but-valid chunks (`ix##`, `##pc`, `##tx`) cannot
+    // cause a healthy file to be cut short.
+    let current_movi_size = riff::read_u32_le(&out, list_pos + 4).unwrap_or(0) as usize;
+    let declared_movi_end = (list_pos + 8).saturating_add(current_movi_size);
+    let declared_ok = current_movi_size >= 4 && declared_movi_end <= out.len();
+
+    // Walk movi child chunks starting after the "movi" tag and index media chunks.
     let mut idx_entries: Vec<[u8; 16]> = Vec::new();
     let mut scan = type_pos + 4;
     let mut valid_movi_end = type_pos + 4;
     let mut idx1_pos: Option<usize> = None;
 
     while scan + 8 <= out.len() {
+        if declared_ok && scan >= declared_movi_end {
+            break;
+        }
         let tag = [out[scan], out[scan + 1], out[scan + 2], out[scan + 3]];
         if &tag == b"idx1" {
             idx1_pos = Some(scan);
             break;
         }
-        let size = riff::read_u32_le(&out, scan + 4).unwrap_or(0);
-        let is_media_chunk = tag[0].is_ascii_digit()
-            && tag[1].is_ascii_digit()
-            && matches!(&tag[2..4], b"dc" | b"db" | b"wb");
-        let is_known_container = &tag == b"LIST" || &tag == b"JUNK";
-        if !is_media_chunk && !is_known_container {
+        if !is_valid_fourcc(&tag) {
             break;
         }
+        let size = riff::read_u32_le(&out, scan + 4).unwrap_or(0);
         let Some(next) = riff::next_chunk_offset(scan + 8, size) else {
             break;
         };
-        if next > out.len() {
+        if next > out.len() || (declared_ok && next > declared_movi_end + 1) {
             break;
         }
+        let is_media_chunk = tag[0].is_ascii_digit()
+            && tag[1].is_ascii_digit()
+            && matches!(&tag[2..4], b"dc" | b"db" | b"wb");
         if is_media_chunk {
             let rel_offset = (scan - type_pos) as u32;
-            // AVIIF_KEYFRAME = 0x10 for video chunks (mark first/dc safely when scanning).
+            // AVIIF_KEYFRAME = 0x10 for the first video chunk (safe default when rebuilding).
             let flags: u32 = if &tag[2..4] == b"dc" && idx_entries.is_empty() {
                 0x10
             } else {
@@ -206,17 +217,36 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
         scan = next;
     }
 
-    // Check & fix declared `movi` LIST size.
-    let expected_movi_size = (valid_movi_end - (list_pos + 8)) as u32;
-    let current_movi_size = riff::read_u32_le(&out, list_pos + 4).unwrap_or(0);
-    if current_movi_size != expected_movi_size {
+    if declared_ok {
+        // Trust the declared movi size; look for a top-level `idx1` after it.
+        valid_movi_end = valid_movi_end.max(declared_movi_end).min(out.len());
+        if idx1_pos.is_none() {
+            let mut pos = declared_movi_end;
+            while pos + 8 <= out.len() {
+                let tag = [out[pos], out[pos + 1], out[pos + 2], out[pos + 3]];
+                if &tag == b"idx1" {
+                    idx1_pos = Some(pos);
+                    break;
+                }
+                if !is_valid_fourcc(&tag) {
+                    break;
+                }
+                let size = riff::read_u32_le(&out, pos + 4).unwrap_or(0);
+                match riff::next_chunk_offset(pos + 8, size) {
+                    Some(next) if next > pos && next <= out.len() => pos = next,
+                    _ => break,
+                }
+            }
+        }
+    } else {
+        // Declared size is missing or overruns the file: recalculate from the walk.
+        let expected_movi_size = (valid_movi_end - (list_pos + 8)) as u32;
         riff::write_u32_le(&mut out, list_pos + 4, expected_movi_size);
         issues.push(format!(
             "`movi` LIST size mismatch (header={current_movi_size}, actual={expected_movi_size})"
         ));
         actions.push("Recalculated `movi` LIST chunk size".to_string());
     }
-    let _ = movi_end_existing;
 
     // Validate existing `idx1` or rebuild if missing / truncated.
     let expected_idx_payload = idx_entries.len() * 16;
@@ -1020,6 +1050,70 @@ mod tests {
             riff::read_u32_le(&outcome.data, 4).unwrap() as usize,
             outcome.data.len() - 8
         );
+    }
+
+    fn build_avi_with_extra_chunks(include_idx1: bool) -> Vec<u8> {
+        let mut movi = Vec::new();
+        movi.extend_from_slice(b"movi");
+        // OpenDML standard index chunk inside movi (common in FFmpeg/camera output).
+        movi.extend_from_slice(b"ix00");
+        movi.extend_from_slice(&8u32.to_le_bytes());
+        movi.extend_from_slice(&[0u8; 8]);
+        for _ in 0..3 {
+            movi.extend_from_slice(b"00dc");
+            movi.extend_from_slice(&4u32.to_le_bytes());
+            movi.extend_from_slice(&[1, 2, 3, 4]);
+        }
+        // Subtitle/text chunk.
+        movi.extend_from_slice(b"02tx");
+        movi.extend_from_slice(&2u32.to_le_bytes());
+        movi.extend_from_slice(b"hi");
+
+        let mut avi = Vec::new();
+        avi.extend_from_slice(b"RIFF");
+        avi.extend_from_slice(&0u32.to_le_bytes());
+        avi.extend_from_slice(b"AVI ");
+        avi.extend_from_slice(b"LIST");
+        avi.extend_from_slice(&(movi.len() as u32).to_le_bytes());
+        avi.extend_from_slice(&movi);
+        if include_idx1 {
+            avi.extend_from_slice(b"idx1");
+            avi.extend_from_slice(&48u32.to_le_bytes());
+            for i in 0..3u32 {
+                avi.extend_from_slice(b"00dc");
+                avi.extend_from_slice(&0x10u32.to_le_bytes());
+                avi.extend_from_slice(&(20 + i * 12).to_le_bytes());
+                avi.extend_from_slice(&4u32.to_le_bytes());
+            }
+        }
+        let sz = (avi.len() - 8) as u32;
+        avi[4..8].copy_from_slice(&sz.to_le_bytes());
+        avi
+    }
+
+    #[test]
+    fn healthy_avi_with_ix00_and_text_chunks_stays_byte_identical() {
+        let healthy = build_avi_with_extra_chunks(true);
+        let outcome = repair_video(FileFormat::Avi, &healthy);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, healthy);
+    }
+
+    #[test]
+    fn rebuilds_idx1_without_shrinking_movi_with_ix00() {
+        let broken = build_avi_with_extra_chunks(false);
+        let movi_size_before = riff::read_u32_le(&broken, 16).unwrap();
+        let outcome = repair_video(FileFormat::Avi, &broken);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(riff::read_u32_le(&outcome.data, 16).unwrap(), movi_size_before);
+        // movi payload is untouched; only idx1 (3 video entries) is appended.
+        assert_eq!(&outcome.data[..broken.len()], &{
+            let mut b = broken.clone();
+            let sz = (b.len() + 8 + 48 - 8) as u32;
+            b[4..8].copy_from_slice(&sz.to_le_bytes());
+            b
+        }[..]);
+        assert_eq!(outcome.data.len(), broken.len() + 8 + 48);
     }
 
     #[test]

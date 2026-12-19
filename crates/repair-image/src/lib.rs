@@ -871,7 +871,7 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             if !has_idat && actual_len >= 2 {
                 let cmf = raw_chunk_data[0];
                 let flg = raw_chunk_data[1];
-                if (cmf & 0x0F) != 8 || (((cmf as u16) * 256 + (flg as u16)) % 31) != 0 {
+                if (cmf & 0x0F) != 8 || !((cmf as u16) * 256 + (flg as u16)).is_multiple_of(31) {
                     let mut patched = raw_chunk_data.to_vec();
                     patched[0] = 0x78;
                     patched[1] = 0x9C;
