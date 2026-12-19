@@ -17,6 +17,7 @@ import { RepairDropzone } from "@/components/RepairDropzone";
 import { fixGuidesForFormat } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { isSampleKind } from "@/lib/sampleKinds";
+import { DemoVideo } from "@/components/DemoVideo";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
 
@@ -325,7 +326,7 @@ export async function generateMetadata({
   const cover = FORMAT_COVER_IMAGES[entry.slug];
   const ogImage =
     cover && cover.src.endsWith(".jpg")
-      ? { url: cover.src, width: 1344, height: 756, alt: cover.alt }
+      ? { url: cover.src, width: 960, height: 540, alt: cover.alt }
       : undefined;
   return pageMetadata({
     title: entry.metaTitle,
@@ -482,17 +483,12 @@ export default async function RepairFormatPage({
         {FORMAT_COVER_IMAGES[entry.slug] && (
           <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-md border border-zinc-200 bg-[#09090B] p-2 shadow-sm dark:border-zinc-800">
             {DEMO_VIDEO_FORMATS.has(entry.slug) ? (
-              <video
+              <DemoVideo
                 src={`/covers/${entry.slug}-repair-demo.mp4`}
                 poster={FORMAT_COVER_IMAGES[entry.slug].src}
                 width={960}
                 height={540}
-                autoPlay
-                loop
-                muted
-                playsInline
-                preload="metadata"
-                aria-label={FORMAT_COVER_IMAGES[entry.slug].alt}
+                label={FORMAT_COVER_IMAGES[entry.slug].alt}
                 className="h-auto w-full rounded object-cover"
               />
             ) : (
@@ -500,8 +496,8 @@ export default async function RepairFormatPage({
               <img
                 src={FORMAT_COVER_IMAGES[entry.slug].src}
                 alt={FORMAT_COVER_IMAGES[entry.slug].alt}
-                width={1200}
-                height={675}
+                width={960}
+                height={540}
                 loading="lazy"
                 className="h-auto w-full rounded object-cover"
               />
