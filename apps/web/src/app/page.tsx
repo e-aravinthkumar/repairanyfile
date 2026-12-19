@@ -111,7 +111,7 @@ export default function HomePage() {
         <div className="px-4 py-10 sm:px-6 sm:py-14">
           <section
             aria-labelledby="trust-architecture-heading"
-            className="deferred-section mx-auto max-w-5xl space-y-6"
+            className="mx-auto max-w-5xl space-y-6"
           >
             <div className="text-center">
               <h2
@@ -161,14 +161,14 @@ export default function HomePage() {
             </div>
           </section>
 
-          <div className="deferred-section mx-auto mt-16 max-w-5xl">
+          <div className="mx-auto mt-16 max-w-5xl">
             <ProblemFormatHub problems={hubProblems} formats={hubFormats} />
           </div>
 
         <section
           id="how-it-works"
           aria-labelledby="how-it-works-heading"
-          className="deferred-section mx-auto mt-16 max-w-5xl"
+          className="mx-auto mt-16 max-w-5xl"
         >
           <h2
             id="how-it-works-heading"
@@ -228,7 +228,7 @@ export default function HomePage() {
         <section
           id="error-guides"
           aria-labelledby="error-guides-heading"
-          className="deferred-section mx-auto mt-16 max-w-5xl"
+          className="mx-auto mt-16 max-w-5xl"
         >
           <div className="mb-6 text-center">
             <h2

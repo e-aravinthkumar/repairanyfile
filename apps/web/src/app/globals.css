@@ -166,8 +166,6 @@ dialog[open]:where(:not([data-closing]))::backdrop {
   }
 }
 
-/* Defer layout & paint for strictly below-the-fold sections */
-.deferred-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 500px;
-}
+/* Note: Avoid content-visibility: auto with fixed contain-intrinsic-size here;
+   it caused real-user CLS shifts (up to 0.54) in Cloudflare RUM when sections
+   above #supported-formats expanded on scroll. */
