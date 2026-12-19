@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { m } from "motion/react";
@@ -33,7 +33,13 @@ const TABS = [
   { id: "archives", label: "Archives & Data" },
 ];
 
-function mapFormatCategoryToTab(catId: string): string {
+const VALID_TAB_IDS = new Set(TABS.map((t) => t.id));
+const ARCHIVE_AND_DATA_SLUGS = new Set(["zip", "json", "xml", "sqlite"]);
+
+function mapFormatCategoryToTab(catId: string, slug?: string): string {
+  if (slug && ARCHIVE_AND_DATA_SLUGS.has(slug)) {
+    return "archives";
+  }
   const normalized = catId.toLowerCase();
   if (normalized === "video" || normalized === "audio" || normalized === "video-audio") {
     return "video-audio";
@@ -56,6 +62,31 @@ function mapFormatCategoryToTab(catId: string): string {
 export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
   const [activeTab, setActiveTab] = useState("all");
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const applyHash = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith("#cat-")) {
+        const candidate = hash.slice(5);
+        if (VALID_TAB_IDS.has(candidate)) {
+          setActiveTab(candidate);
+        }
+      }
+    };
+    const onSelectTab = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (VALID_TAB_IDS.has(detail)) {
+        setActiveTab(detail);
+      }
+    };
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    window.addEventListener("raf-select-tab", onSelectTab);
+    return () => {
+      window.removeEventListener("hashchange", applyHash);
+      window.removeEventListener("raf-select-tab", onSelectTab);
+    };
+  }, []);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -81,7 +112,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
       formats
         .filter((f) => {
           const tabMatch =
-            activeTab === "all" || mapFormatCategoryToTab(f.categoryId) === activeTab;
+            activeTab === "all" || mapFormatCategoryToTab(f.categoryId, f.slug) === activeTab;
           const queryMatch =
             !normalizedQuery ||
             f.name.toLowerCase().includes(normalizedQuery) ||
@@ -96,7 +127,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
   return (
     <div className="space-y-8">
       {/* Sliding-pill tabs + Instant Search */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-[#111113]">
+      <div className="flex flex-col gap-3 rounded-md border border-zinc-300 bg-white p-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-[#111113]">
         <div
           role="tablist"
           aria-label="Filter problems and formats by category"
@@ -111,7 +142,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                 type="button"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`relative min-h-[36px] rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
                     ? "text-zinc-950 dark:text-zinc-50"
                     : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
@@ -121,7 +152,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                   <m.span
                     layoutId="hub-active-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-zinc-100 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:ring-zinc-700"
+                    className="absolute inset-0 rounded bg-zinc-100 ring-1 ring-zinc-300 dark:bg-zinc-800 dark:ring-zinc-600"
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
@@ -141,7 +172,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search error code or file format"
             placeholder="Search error or format (e.g. 0xc00d36c4, moov, xlsx)..."
-            className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-xs text-zinc-950 placeholder:text-zinc-500 focus:border-blue-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-400"
+            className="min-h-[38px] w-full rounded border border-zinc-300 bg-zinc-50 pl-9 pr-3 text-xs text-zinc-950 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:focus:border-zinc-500"
           />
         </div>
       </div>
@@ -169,7 +200,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                 href={p.href}
                 className={`${
                   visible ? "flex" : "hidden"
-                } group flex-col justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500/50`}
+                } group flex-col justify-between gap-2 rounded-md border border-zinc-300 bg-white p-3.5 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[3px_3px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[3px_3px_0_0_#27272a]`}
               >
                 <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {p.categoryLabel}
@@ -216,7 +247,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
                 href={`/repair/${f.slug}`}
                 className={`${
                   visible ? "flex" : "hidden"
-                } group flex-col justify-between gap-1.5 rounded-xl border border-zinc-200 bg-white p-3.5 transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500/50`}
+                } group flex-col justify-between gap-1.5 rounded-md border border-zinc-300 bg-white p-3 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[2px_2px_0_0_#27272a]`}
               >
                 <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
                   {f.name}

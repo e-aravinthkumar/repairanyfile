@@ -12,7 +12,7 @@ import "./globals.css";
 import { AppProviders } from "@/components/AppProviders";
 import { WorkbenchShell } from "@/components/WorkbenchShell";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
-import { buildSearchIndex, SIDEBAR_COUNTS } from "@/data/searchIndex";
+import { SIDEBAR_COUNTS } from "@/data/searchIndex";
 import { GITHUB_REPO_URL, SITE_URL } from "@/lib/structuredData";
 
 const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
@@ -91,12 +91,7 @@ export default function RootLayout({
           }}
         />
         <AppProviders>
-          <WorkbenchShell
-            searchItems={buildSearchIndex()}
-            counts={SIDEBAR_COUNTS}
-          >
-            {children}
-          </WorkbenchShell>
+          <WorkbenchShell counts={SIDEBAR_COUNTS}>{children}</WorkbenchShell>
         </AppProviders>
         {CF_ANALYTICS_TOKEN && (
           <Script

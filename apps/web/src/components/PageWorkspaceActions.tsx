@@ -25,22 +25,23 @@ export function PageWorkspaceActions({
 }: PageWorkspaceActionsProps) {
   const { trackRecent, toggleFavorite, isFavorite, hydrated } =
     useLocalWorkspace();
-  const saved = hydrated && isFavorite(entry.href);
+  const { href, title, kind, category } = entry;
+  const saved = hydrated && isFavorite(href);
 
   useEffect(() => {
-    trackRecent(entry);
-  }, [entry.href, entry.title, entry.kind, entry.category, trackRecent]); // eslint-disable-line react-hooks/exhaustive-deps
+    trackRecent({ href, title, kind, category });
+  }, [href, title, kind, category, trackRecent]);
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <button
         type="button"
-        onClick={() => toggleFavorite(entry)}
+        onClick={() => toggleFavorite({ href, title, kind, category })}
         aria-pressed={saved}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+        className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-all active:translate-x-[1px] active:translate-y-[1px] ${
           saved
-            ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-            : "border-zinc-200 bg-white text-zinc-700 hover:border-amber-500/50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:text-zinc-50"
+            ? "border-amber-500/50 bg-amber-500/10 text-amber-800 shadow-[2px_2px_0_0_#f59e0b] dark:text-amber-200"
+            : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
         }`}
       >
         <Star
@@ -53,7 +54,7 @@ export function PageWorkspaceActions({
       {relatedHref && (
         <a
           href={relatedHref}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:text-emerald-300"
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
         >
           {relatedLabel}
           <ArrowDown className="h-3 w-3" aria-hidden="true" />
@@ -63,7 +64,7 @@ export function PageWorkspaceActions({
       {parentHref && parentLabel && (
         <Link
           href={parentHref}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:text-emerald-300"
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
         >
           <ArrowLeft className="h-3 w-3" aria-hidden="true" />
           {parentLabel}

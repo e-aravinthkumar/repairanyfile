@@ -16,7 +16,26 @@ import type { SearchIndexItem } from "@/data/searchIndex";
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
-  items: SearchIndexItem[];
+}
+
+let cachedItems: SearchIndexItem[] | null = null;
+let inflightPromise: Promise<SearchIndexItem[]> | null = null;
+
+function loadSearchIndex(): Promise<SearchIndexItem[]> {
+  if (cachedItems) return Promise.resolve(cachedItems);
+  if (!inflightPromise) {
+    inflightPromise = fetch("/search-index.json")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: SearchIndexItem[]) => {
+        cachedItems = Array.isArray(data) ? data : [];
+        return cachedItems;
+      })
+      .catch(() => {
+        inflightPromise = null;
+        return [];
+      });
+  }
+  return inflightPromise;
 }
 
 function KindIcon({ kind }: { kind: SearchIndexItem["kind"] }) {
@@ -32,33 +51,39 @@ function KindIcon({ kind }: { kind: SearchIndexItem["kind"] }) {
   }
 }
 
-export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<SearchIndexItem[] | null>(cachedItems);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const loading = open && items === null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      setQuery("");
-      setActiveIndex(0);
       dialog.showModal();
       requestAnimationFrame(() => inputRef.current?.focus());
+      if (!cachedItems) {
+        void loadSearchIndex().then((loaded) => {
+          setItems(loaded);
+        });
+      }
     } else if (!open && dialog.open) {
       dialog.close();
     }
   }, [open]);
 
   const results = useMemo(() => {
+    const list = items ?? [];
     const q = query.trim().toLowerCase();
     if (!q) {
-      return items.slice(0, 12);
+      return list.slice(0, 12);
     }
     const tokens = q.split(/\s+/).filter(Boolean);
-    return items
+    return list
       .filter((item) => {
         const haystack =
           `${item.title} ${item.description} ${item.category} ${item.keywords}`.toLowerCase();
@@ -67,7 +92,12 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
       .slice(0, 18);
   }, [items, query]);
 
+  const activeOptionId =
+    results.length > 0 ? `cmd-option-${activeIndex}` : undefined;
+
   const handleSelect = (item: SearchIndexItem) => {
+    setQuery("");
+    setActiveIndex(0);
     onClose();
     router.push(item.href);
   };
@@ -83,13 +113,20 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label="Search RepairAnyFile formats, errors, and tools"
-      className="m-auto w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-50"
+      className="m-auto w-[calc(100%-2rem)] max-w-xl rounded-md border border-zinc-900 bg-white p-0 text-zinc-950 shadow-[4px_4px_0_0_#18181b] dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-50 dark:shadow-[4px_4px_0_0_#27272a]"
     >
-      <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <div className="flex items-center gap-2.5 border-b border-zinc-200 px-3.5 py-3 dark:border-zinc-800">
         <Search className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
         <input
           ref={inputRef}
-          type="search"
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="cmd-listbox"
+          aria-activedescendant={activeOptionId}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -121,49 +158,54 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
           type="button"
           onClick={onClose}
           aria-label="Close search"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          className="inline-flex h-7 w-7 items-center justify-center rounded border border-zinc-200 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="max-h-[60vh] overflow-y-auto p-2">
-        {results.length === 0 ? (
+      <div className="max-h-[60vh] overflow-y-auto p-1.5">
+        {loading ? (
+          <p className="px-3 py-8 text-center font-mono text-xs text-zinc-500 dark:text-zinc-400">
+            Loading local search index…
+          </p>
+        ) : results.length === 0 ? (
           <p className="px-3 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-            No results for &ldquo;{query}&rdquo;. Try a format like{" "}
+            No results for &ldquo;{query}&rdquo;. Try{" "}
             <span className="font-mono text-xs">mp4</span>,{" "}
-            <span className="font-mono text-xs">docx</span>, or an error like{" "}
+            <span className="font-mono text-xs">docx</span>, or{" "}
             <span className="font-mono text-xs">eocd</span>.
           </p>
         ) : (
-          <ul role="listbox" aria-label="Search results" className="space-y-0.5">
+          <ul id="cmd-listbox" role="listbox" aria-label="Search results" className="space-y-0.5">
             {results.map((item, idx) => {
               const active = idx === activeIndex;
               return (
-                <li key={`${item.kind}-${item.href}`} role="option" aria-selected={active}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={() => handleSelect(item)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                      active
-                        ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
-                        : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
-                    }`}
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-                      <KindIcon kind={item.kind} />
+                <li
+                  key={`${item.kind}-${item.href}`}
+                  id={`cmd-option-${idx}`}
+                  role="option"
+                  aria-selected={active}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => handleSelect(item)}
+                  className={`flex cursor-pointer items-center gap-3 rounded px-2.5 py-2 text-left transition-colors ${
+                    active
+                      ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
+                      : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+                  }`}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+                    <KindIcon kind={item.kind} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {item.title}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {item.title}
-                      </span>
-                      <span className="block truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {item.category} · {item.description}
-                      </span>
+                    <span className="block truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {item.category} · {item.description}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
-                  </button>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
                 </li>
               );
             })}
@@ -171,9 +213,11 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
         )}
       </div>
 
-      <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2 font-mono text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-        <span>{items.length} local routes indexed</span>
-        <span>↑↓ navigate · ↵ open · esc close</span>
+      <div className="flex items-center justify-between border-t border-zinc-200 px-3.5 py-2 font-mono text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+        <span>
+          {items && items.length > 0 ? `${items.length} local routes` : "On-demand local index"}
+        </span>
+        <span>↑↓ · ↵ open · esc close</span>
       </div>
     </dialog>
   );

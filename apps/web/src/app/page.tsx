@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  Archive,
   ArrowRight,
   CheckCircle2,
   Cpu,
   Download,
+  FileText,
+  Film,
+  Image as ImageIcon,
   LifeBuoy,
   ShieldCheck,
   UploadCloud,
@@ -71,36 +75,44 @@ const COMMON_ERRORS = [
 
 const CATEGORY_CARDS = [
   {
-    id: "images",
+    id: "photos",
     label: "Images",
     count: SIDEBAR_COUNTS.images,
+    icon: ImageIcon,
     accent: "border-t-emerald-500",
+    tile: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400",
     description: "JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, SVG, HEIC, PSD & DNG headers.",
-    href: "/#supported-formats",
+    href: "/#cat-photos",
   },
   {
     id: "video-audio",
     label: "Video & Audio",
     count: SIDEBAR_COUNTS.videoAudio,
+    icon: Film,
     accent: "border-t-blue-500",
+    tile: "bg-blue-500/15 text-blue-700 border-blue-500/30 dark:text-blue-400",
     description: "MP4, MOV, AVI, M4A, WAV & MP3 container, moov, idx1 & frame repair.",
-    href: "/#supported-formats",
+    href: "/#cat-video-audio",
   },
   {
     id: "docs-sheets",
     label: "Docs & Sheets",
     count: SIDEBAR_COUNTS.docsSheets,
+    icon: FileText,
     accent: "border-t-amber-500",
+    tile: "bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-400",
     description: "PDF, DOCX, XLSX, PPTX, EPUB, AI & CSV structural recovery.",
-    href: "/#supported-formats",
+    href: "/#cat-docs-sheets",
   },
   {
     id: "archives",
     label: "Archives & Data",
     count: SIDEBAR_COUNTS.archivesData,
+    icon: Archive,
     accent: "border-t-zinc-500",
+    tile: "bg-zinc-500/15 text-zinc-700 border-zinc-400/40 dark:text-zinc-300",
     description: "ZIP, JSON, XML & SQLite directory, bracket, and header repair.",
-    href: "/#supported-formats",
+    href: "/#cat-archives",
   },
 ] as const;
 
@@ -160,14 +172,14 @@ export default function HomePage() {
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Link
                   href="/#supported-formats"
-                  className="inline-flex items-center gap-1.5 rounded-lg border-b-2 border-emerald-800 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   Browse {FORMAT_SEO_PAGES.length} formats
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/verify"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
                 >
                   Verify 0 uploads
                 </Link>
@@ -210,7 +222,7 @@ export default function HomePage() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors hover:border-emerald-500/60 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
+                  className="inline-flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-zinc-500 dark:hover:shadow-[2px_2px_0_0_#27272a]"
                 >
                   <span className={`h-2 w-2 rounded-[2px] ${item.dot}`} aria-hidden="true" />
                   {item.label}
@@ -268,31 +280,39 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {CATEGORY_CARDS.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={cat.href}
-                  className={`group flex flex-col justify-between rounded-xl border border-zinc-200 border-t-4 ${cat.accent} bg-white p-4 transition-colors hover:border-emerald-500/60 dark:border-zinc-800 dark:bg-[#111113]`}
-                >
-                  <div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
+              {CATEGORY_CARDS.map((cat) => {
+                const Icon = cat.icon;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={cat.href}
+                    className={`group flex flex-col justify-between rounded-md border border-zinc-300 border-t-4 ${cat.accent} bg-white p-4 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[3px_3px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:hover:border-zinc-500 dark:hover:shadow-[3px_3px_0_0_#27272a]`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded border ${cat.tile}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                          {cat.count}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 text-sm font-bold text-zinc-950 dark:text-zinc-50">
                         {cat.label}
                       </h3>
-                      <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                        {cat.count}
-                      </span>
+                      <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                        {cat.description}
+                      </p>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                      {cat.description}
-                    </p>
-                  </div>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    Explore hub
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </span>
-                </Link>
-              ))}
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      Explore hub
+                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
 
