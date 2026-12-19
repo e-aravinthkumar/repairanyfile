@@ -10,6 +10,7 @@ import "@fontsource/ibm-plex-mono/latin-700.css";
 import Script from "next/script";
 import "./globals.css";
 import { AppProviders } from "@/components/AppProviders";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { WorkbenchShell } from "@/components/WorkbenchShell";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
 import { SIDEBAR_COUNTS } from "@/data/searchIndex";
@@ -19,6 +20,11 @@ const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
+  // Same colours as the Workbench header bar in each theme.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAFAFA" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -90,6 +96,7 @@ export default function RootLayout({
             }),
           }}
         />
+        <ServiceWorkerRegister />
         <AppProviders>
           <WorkbenchShell counts={SIDEBAR_COUNTS}>{children}</WorkbenchShell>
         </AppProviders>
