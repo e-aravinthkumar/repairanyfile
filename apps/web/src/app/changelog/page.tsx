@@ -71,6 +71,15 @@ export default function ChangelogPage() {
               <li>
                 <strong>Redirects, Internal Links &amp; Dark-Mode Contrast:</strong> Added <code className="font-mono text-xs">301</code> redirects (<code className="font-mono text-xs">/repair/jpg</code>, <code className="font-mono text-xs">/repair/tif</code>, <code className="font-mono text-xs">/repair/db</code>), homepage <em>Recovery Scenarios</em> links, related guide blocks on top format pages, and stronger dark-mode contrast on hero sample buttons.
               </li>
+              <li>
+                <strong>WAV Trailing-Metadata Fix:</strong> Preserves aligned WAV <code className="font-mono text-xs">data</code> chunks when valid trailing metadata chunks (<code className="font-mono text-xs">LIST</code>, <code className="font-mono text-xs">bext</code>, <code className="font-mono text-xs">id3 </code>) follow, covered by byte-identical Rust unit tests.
+              </li>
+              <li>
+                <strong>11 New Error-Guide Pages (41 Total):</strong> Published Wave 1 and Wave 2 <code className="font-mono text-xs">/fix/*</code> guides targeting exact viewer, Office, PDF, Python, FFmpeg, <code className="font-mono text-xs">libjpeg</code>, Audacity, and JSON error messages.
+              </li>
+              <li>
+                <strong>Visual Covers, Hex Diagrams &amp; Trust Polish:</strong> Added 28 format covers (including 12 raster <code className="font-mono text-xs">og:image</code> overrides), 3 technical hex diagrams (indexed in the image sitemap), self-hosted <code className="font-mono text-xs">IBM Plex Sans</code> / <code className="font-mono text-xs">IBM Plex Mono</code> fonts, <code className="font-mono text-xs">/llms.txt</code>, an opt-in broken-file GitHub report link, and renamed the header button to <em>Support the project</em>.
+              </li>
             </ul>
           </section>
 
