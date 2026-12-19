@@ -8,22 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { TECH_GUIDES } from "@/data/techGuides";
 import { pageMetadata } from "@/lib/seo";
 import { absoluteUrl, breadcrumbList, SITE_NAME } from "@/lib/structuredData";
-
-function renderInlineCode(text: string): React.ReactNode {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
-      <code
-        key={i}
-        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-      >
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      part
-    ),
-  );
-}
+import { renderInlineCode } from "@/lib/inlineCode";
 
 export function generateStaticParams() {
   return TECH_GUIDES.map((item) => ({ slug: item.slug }));
@@ -127,7 +112,7 @@ export default async function TechGuidePage({
               className="space-y-2 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
             >
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                {section.heading}
+                {renderInlineCode(section.heading)}
               </h2>
               <p>{renderInlineCode(section.body)}</p>
             </section>

@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { TECH_GUIDES } from "@/data/techGuides";
 import { pageMetadata } from "@/lib/seo";
+import { renderInlineCode } from "@/lib/inlineCode";
 
 export const metadata: Metadata = pageMetadata({
   title: "Technical File-Format Guides - RepairAnyFile",
@@ -50,7 +51,7 @@ export default function GuidesIndexPage() {
                     {guide.title}
                   </h2>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    {guide.summary}
+                    {renderInlineCode(guide.summary)}
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">

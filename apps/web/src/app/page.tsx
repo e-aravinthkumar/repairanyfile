@@ -33,6 +33,7 @@ import { RECOVERY_SCENARIOS } from "@/data/recoveryScenarios";
 import { SIDEBAR_COUNTS } from "@/data/searchIndex";
 import { pageMetadata } from "@/lib/seo";
 import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
+import { renderInlineCode } from "@/lib/inlineCode";
 
 export const metadata: Metadata = pageMetadata({
   title: "Repair Corrupted Files Free & Unlimited (No Upload) - RepairAnyFile",
@@ -402,7 +403,7 @@ export default function HomePage() {
                       {scenario.headline}
                     </h3>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
-                      {scenario.situation}
+                      {renderInlineCode(scenario.situation)}
                     </p>
                   </div>
                   <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">

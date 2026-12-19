@@ -19,6 +19,7 @@ import { RECOVERY_SCENARIOS } from "@/data/recoveryScenarios";
 import { isSampleKind } from "@/lib/sampleKinds";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
+import { renderInlineCode } from "@/lib/inlineCode";
 
 export function generateStaticParams() {
   return RECOVERY_SCENARIOS.map((item) => ({ scenario: item.slug }));
@@ -98,7 +99,7 @@ export default async function RecoverScenarioPage({
               {entry.headline}
             </h1>
             <p className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <strong>Scenario:</strong> {entry.situation}
+              <strong>Scenario:</strong> {renderInlineCode(entry.situation)}
             </p>
           </header>
 
@@ -114,7 +115,7 @@ export default async function RecoverScenarioPage({
                 {entry.recommendedTool.label}
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                {entry.recommendedTool.description}
+                {renderInlineCode(entry.recommendedTool.description)}
               </p>
             </div>
             <Link
@@ -130,9 +131,9 @@ export default async function RecoverScenarioPage({
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Why Files Break in This Scenario
             </h2>
-            <p>{entry.intro}</p>
+            <p>{renderInlineCode(entry.intro)}</p>
             <p className="font-medium text-slate-900 dark:text-white">
-              How RepairAnyFile handles it: {entry.howWeFixIt}
+              How RepairAnyFile handles it: {renderInlineCode(entry.howWeFixIt)}
             </p>
           </section>
 
@@ -144,7 +145,7 @@ export default async function RecoverScenarioPage({
               </h2>
               <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-300">
                 {entry.causes.map((cause) => (
-                  <li key={cause}>{cause}</li>
+                  <li key={cause}>{renderInlineCode(cause)}</li>
                 ))}
               </ul>
             </div>
@@ -156,7 +157,7 @@ export default async function RecoverScenarioPage({
               </h2>
               <ul className="list-disc space-y-2 pl-5 text-sm text-rose-900/90 dark:text-rose-200/90">
                 {entry.cannotRecover.map((limit) => (
-                  <li key={limit}>{limit}</li>
+                  <li key={limit}>{renderInlineCode(limit)}</li>
                 ))}
               </ul>
             </div>
@@ -177,10 +178,10 @@ export default async function RecoverScenarioPage({
                   </span>
                   <div className="space-y-1">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {step.title}
+                      {renderInlineCode(step.title)}
                     </h3>
                     <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                      {step.detail}
+                      {renderInlineCode(step.detail)}
                     </p>
                   </div>
                 </li>
@@ -219,10 +220,10 @@ export default async function RecoverScenarioPage({
                   className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
                 >
                   <summary className="cursor-pointer list-none font-semibold text-slate-900 marker:hidden dark:text-white">
-                    {item.question}
+                    {renderInlineCode(item.question)}
                   </summary>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                    {item.answer}
+                    {renderInlineCode(item.answer)}
                   </p>
                 </details>
               ))}

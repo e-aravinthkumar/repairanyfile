@@ -20,6 +20,7 @@ import { isSampleKind } from "@/lib/sampleKinds";
 import { DemoVideo } from "@/components/DemoVideo";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
+import { renderInlineCode } from "@/lib/inlineCode";
 
 const DEMO_VIDEO_FORMATS = new Set(["epub", "mp4", "mov", "avi", "wav", "mp3"]);
 
@@ -295,22 +296,6 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
   ],
 };
 
-function renderInlineCode(text: string): React.ReactNode {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
-      <code
-        key={i}
-        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-      >
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      part
-    ),
-  );
-}
-
 export function generateStaticParams() {
   return FORMAT_SEO_PAGES.map((item) => ({ format: item.slug }));
 }
@@ -426,7 +411,7 @@ export default async function RepairFormatPage({
             {entry.headline}
           </h1>
           <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
-            {entry.summary}
+            {renderInlineCode(entry.summary)}
           </p>
           {relatedIssues.length > 0 && (
             <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
@@ -603,7 +588,7 @@ export default async function RepairFormatPage({
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                   {idx + 1}
                 </span>
-                <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
+                <h3 className="mt-3 text-sm font-semibold">{renderInlineCode(step.title)}</h3>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                   {renderInlineCode(step.detail)}
                 </p>
@@ -723,7 +708,7 @@ export default async function RepairFormatPage({
                     className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
                     aria-hidden="true"
                   />
-                  <span>{faq.question}</span>
+                  <span>{renderInlineCode(faq.question)}</span>
                 </summary>
                 <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                   {renderInlineCode(faq.answer)}

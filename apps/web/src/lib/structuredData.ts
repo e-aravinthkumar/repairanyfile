@@ -1,3 +1,5 @@
+import { stripInlineCode } from "@/lib/inlineCode";
+
 export const SITE_URL = "https://repairanyfile.com";
 export const SITE_NAME = "RepairAnyFile";
 export const GITHUB_REPO_URL = "https://github.com/e-aravinthkumar/repairanyfile";
@@ -29,8 +31,8 @@ export function faqPage(faqs: { question: string; answer: string }[]) {
     "@type": "FAQPage",
     mainEntity: faqs.map((faq) => ({
       "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+      name: stripInlineCode(faq.question),
+      acceptedAnswer: { "@type": "Answer", text: stripInlineCode(faq.answer) },
     })),
   };
 }
@@ -53,5 +55,8 @@ export function organization() {
 
 /** Serialize JSON-LD for an inline <script>, escaping "<" so content can never close the tag. */
 export function serializeJsonLd(data: unknown): string {
-  return JSON.stringify(data).replace(/</g, "\\u003c");
+  // Content strings mark code with `backticks`; search engines should get plain text.
+  return JSON.stringify(data, (_key, value) =>
+    typeof value === "string" ? stripInlineCode(value) : value,
+  ).replace(/</g, "\\u003c");
 }

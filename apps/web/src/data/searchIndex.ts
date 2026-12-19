@@ -2,6 +2,7 @@ import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { RECOVERY_SCENARIOS } from "@/data/recoveryScenarios";
 import { TECH_GUIDES } from "@/data/techGuides";
+import { stripInlineCode } from "@/lib/inlineCode";
 
 export type SearchItemKind = "format" | "fix" | "recover" | "tool" | "guide" | "page";
 
@@ -165,7 +166,11 @@ export function buildSearchIndex(): SearchIndexItem[] {
     ...recoverItems,
     ...guideItems,
     ...pageItems,
-  ];
+  ].map((item) => ({
+    ...item,
+    title: stripInlineCode(item.title),
+    description: stripInlineCode(item.description),
+  }));
 }
 
 const ARCHIVE_AND_DATA_SLUGS = new Set(["zip", "json", "xml", "sqlite"]);

@@ -25,22 +25,7 @@ import {
   breadcrumbList,
   faqPage,
 } from "@/lib/structuredData";
-
-function renderInlineCode(text: string): React.ReactNode {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
-      <code
-        key={i}
-        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-      >
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      part
-    ),
-  );
-}
+import { renderInlineCode } from "@/lib/inlineCode";
 
 export function generateStaticParams() {
   return FIX_ISSUE_PAGES.map((item) => ({ issue: item.slug }));
@@ -260,7 +245,7 @@ export default async function FixIssuePage({
                     {index + 1}
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold">{step.title}</h3>
+                    <h3 className="text-sm font-semibold">{renderInlineCode(step.title)}</h3>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                       {renderInlineCode(step.detail)}
                     </p>
@@ -330,7 +315,7 @@ export default async function FixIssuePage({
                       className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
                       aria-hidden="true"
                     />
-                    <span>{faq.question}</span>
+                    <span>{renderInlineCode(faq.question)}</span>
                   </summary>
                   <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     {renderInlineCode(faq.answer)}
