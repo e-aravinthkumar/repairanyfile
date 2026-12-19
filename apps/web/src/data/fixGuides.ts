@@ -48,9 +48,9 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "jpeg-invalid-marker",
     formatSlug: "jpeg",
     headline: "Fix 'Invalid JPEG Marker' Error Online Free",
-    metaTitle: "Fix \"Invalid JPEG Marker\" Error - RepairAnyFile",
+    metaTitle: "Fix \"Invalid JPEG Marker\" & \"SOI Not Found in JPEG\" - RepairAnyFile",
     metaDescription:
-      "Resolve 'Invalid JPEG marker' or 'Not a JPEG file' errors in seconds without uploading your photos. Learn the causes, the fix, and what can't be recovered.",
+      "Fix \"Invalid JPEG marker\" and \"SOI not found in JPEG\" errors free in your browser. Restores missing FF D8 headers & markers—0 bytes uploaded.",
     symptom:
       "Image viewers report 'Invalid JPEG marker', 'Starts with 0x...', or refuse to render photos recovered from an SD card.",
     intro:
@@ -569,9 +569,9 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 'End-of-Central-Directory Signature Not Found' ZIP Error",
-    metaTitle: "Fix ZIP \"End-of-Central-Directory Signature Not Found\" - RepairAnyFile",
+    metaTitle: "Fix \"End of Central Directory Not Found\" (ZIP / DOCX) - RepairAnyFile",
     metaDescription:
-      "Recover files from truncated ZIP archives failing with 'End-of-central-directory signature not found' locally. Causes, fix steps, and limits.",
+      "Fix \"End of central directory signature not found\" and \"Could not find EOCD\" on ZIP, DOCX & XLSX free in your browser—no upload, instant rebuild.",
     symptom:
       "Unzip tools report 'End-of-central-directory signature not found' or 'Unexpected end of archive' on partial downloads.",
     intro:
@@ -1123,7 +1123,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     ],
     cannotRecover: [
       "Files whose `VP8`/`VP8L` bitstream or `IDAT` pixel data is completely overwritten with zeros or random bytes, leaving no decodable image blocks.",
-      "Unsupported proprietary RAW camera formats (.cr3, .nef, .arw) outside our 21 supported formats.",
+      "Unsupported proprietary RAW camera formats (.cr3, .nef, .arw) outside our 28 supported formats.",
       "HEIC/AVIF files that require vendor decoders not included in the container repair engine.",
     ],
     faqs: [
@@ -1678,9 +1678,9 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 7-Zip & WinRAR 'Unexpected End of Archive' on ZIP Files",
-    metaTitle: "Fix 'Unexpected End of Archive' ZIP Error (No Upload) - RepairAnyFile",
+    metaTitle: "Fix WinRAR & 7-Zip \"Unexpected End of Archive\" (Free) - RepairAnyFile",
     metaDescription:
-      "Fix 7-Zip and WinRAR 'Unexpected end of archive' errors locally in your browser by carving PK\\x03\\x04 entries and rebuilding the Central Directory.",
+      "Fix WinRAR & 7-Zip \"Unexpected end of archive\" errors on truncated ZIP files free in your browser. Rebuilds directory locally—zero uploads.",
     symptom:
       "7-Zip, WinRAR, or Windows Explorer fails with 'Unexpected end of archive' or 'Cannot open file as archive' on a `.zip` file whose download or write stopped near the end.",
     intro:
@@ -1743,6 +1743,1263 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
       "zip-end-of-central-directory-not-found",
       "excel-cannot-open-file-format-not-valid",
       "docx-word-experienced-error-trying-to-open",
+    ],
+  },
+  {
+    slug: "vlc-avi-broken-index",
+    formatSlug: "avi",
+    headline: "Fix VLC 'This AVI File Is Broken' / Missing idx1 Index",
+    metaTitle: "Fix VLC AVI Broken Index Error Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix VLC 'This AVI file is broken. Seeking will not work correctly' by rebuilding missing or truncated idx1 indexes locally in your browser. Zero uploads.",
+    symptom:
+      "VLC pops up: 'Because this AVI file is broken or incomplete, seeking will not work correctly. Do you want to try to repair it?'—or scrubbing jumps straight back to the beginning of the video.",
+    intro:
+      "AVI (Audio Video Interleave) stores compressed video and audio frames sequentially inside a `LIST movi` chunk, followed by a master frame lookup table called `idx1` at the very end of the file. When a screen recorder, dashcam, CCTV DVR, or download cuts off before closing the file properly, the `RIFF` header size, the `movi` list size, and the `idx1` index table are left missing, zeroed, or truncated. Even when every single video frame is still sitting intact inside `movi`, media players cannot calculate timestamps or jump forward until that index is rebuilt. RepairAnyFile scans your AVI's `movi` media chunks locally in Rust and WebAssembly, fixes mismatched RIFF and `movi` lengths, and writes a fresh `idx1` table without uploading a single byte.",
+    howWeFixIt:
+      "The AVI repair engine in `repair-video` validates the 12-byte `RIFF`/`AVI ` header first and immediately checks for OpenDML multi-RIFF (`AVIX`) markers or files larger than 2 GB—refusing those safely so 32-bit `idx1` offsets can never corrupt a large recording. For standard AVI files, it walks `LIST movi` respecting RIFF two-byte word alignment, collects every valid video (`##dc`, `##db`) and audio (`##wb`) chunk along with its exact relative offset from the `movi` tag, recalculates the declared `RIFF` and `movi` chunk sizes, and appends a complete `idx1` chunk whenever the existing index is missing or shorter than the scanned chunks.",
+    causes: [
+      "A screen recorder, dashcam, or webcam capture app crashed or lost power before writing the closing `idx1` index chunk at the end of the file.",
+      "An interrupted browser download, FTP transfer, or USB card removal cut off the final few kilobytes containing the `idx1` table.",
+      "A CCTV or capture card wrote placeholder `0` values into the 32-bit `RIFF` or `LIST movi` size headers and exited without patching them.",
+      "An older editing tool appended unindexed chunks or truncated `idx1` partway through a remux operation, leaving players unable to seek.",
+      "A file larger than 2 GB used OpenDML (`AVIX`) extensions, which exceed standard 32-bit AVI `idx1` offset limits and require desktop FFmpeg.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup copy of the original AVI",
+        detail:
+          "Before repairing any important dashcam or screen recording, copy the `.avi` to a safe folder so your original bytes remain untouched. RepairAnyFile never modifies files on disk automatically.",
+      },
+      {
+        title: "Drop the broken AVI into the repair tool",
+        detail:
+          "Select your `.avi` file above. The browser checks for `RIFF`/`AVI ` headers and safely aborts if it detects OpenDML (`AVIX`) or a file larger than 2 GB so it will never corrupt 64-bit offsets.",
+      },
+      {
+        title: "Scan movi chunks and rebuild idx1 locally",
+        detail:
+          "WebAssembly walks every `##dc`, `##db`, and `##wb` chunk inside `LIST movi`, repairs mismatched `RIFF` and `movi` sizes, and reconstructs a clean `idx1` index with accurate relative offsets.",
+      },
+      {
+        title: "Download and verify seeking in VLC or mpv",
+        detail:
+          "Because Chrome, Safari, and Firefox do not play AVI natively, download the repaired file and open it in VLC, mpv, or Windows Media Player to confirm the seeking prompt is gone and scrubbing works smoothly.",
+      },
+    ],
+    cannotRecover: [
+      "OpenDML multi-RIFF (`AVIX`) AVI files or recordings larger than 2 GB—use `ffmpeg -i input.avi -c copy output.avi` on desktop to rebuild 64-bit indexes safely.",
+      "Recordings where the actual compressed video/audio chunks inside `LIST movi` were overwritten with zeros or cut off before capture began.",
+      "Files encoded with legacy or proprietary CCTV codecs that require a vendor-specific Windows decoder even after the container index is fixed.",
+    ],
+    faqs: [
+      {
+        question: "Should I let VLC rebuild the index temporarily or fix the file permanently?",
+        answer:
+          "VLC's built-in repair prompt only builds a temporary index in RAM—it resets every time you close VLC. Rebuilding `idx1` with RepairAnyFile writes a permanent, spec-compliant index directly into a new downloaded `.avi` copy.",
+      },
+      {
+        question: "Why does RepairAnyFile refuse OpenDML (AVIX) or >2 GB AVI files?",
+        answer:
+          "Classic AVI `idx1` entries store 32-bit offsets. Writing 32-bit offsets onto a multi-RIFF OpenDML (`AVIX`) file over 2 GB can break seeking permanently, so our engine detects those files and stops safely instead of guessing.",
+      },
+      {
+        question: "Is my dashcam or security camera video uploaded anywhere?",
+        answer:
+          "No. All AVI header checks, `movi` scanning, and `idx1` reconstruction run 100% locally in your browser via Rust and WebAssembly—zero bytes leave your device.",
+      },
+      PRIVACY_FAQ("AVI video"),
+    ],
+    relatedGuides: [
+      "mp4-moov-atom-not-found",
+      "wav-file-no-sound-header-corrupted",
+    ],
+  },
+  {
+    slug: "m4a-audio-wont-play",
+    formatSlug: "m4a",
+    headline: "Fix Corrupted M4A & M4B Audio Files That Won't Play",
+    metaTitle: "Fix M4A Audio Won't Play Error Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted M4A and M4B recordings from Voice Memos or Zoom that won't play or show 0:00 duration by repairing ftyp, mdat, and moov atoms locally.",
+    symptom:
+      "An iPhone Voice Memo, Zoom recording, podcast download, or `.m4b` audiobook fails to open in QuickTime, Apple Music, VLC, or Windows Media Player—often reporting 'This file isn't compatible' or 'moov atom not found'.",
+    intro:
+      "Many people assume `.m4a` and `.m4b` audio files work like MP3s, where you can slice anywhere into the file and hear sound. In reality, M4A and M4B are audio-only ISO Base Media File Format (ISOBMFF) containers—the exact same `ftyp`/`mdat`/`moov` atom tree used by MP4 video. If an iPhone runs out of battery during a Voice Memo, a recorder app crashes, or a download drops before finalizing metadata, the `mdat` box length can stay zeroed or the `moov` index atom can be left incomplete. RepairAnyFile inspects those ISOBMFF boxes locally in WebAssembly, repairs header and `mdat` lengths, supports reference-file `moov` reconstruction when needed, and renders an inline HTML5 `<audio>` preview so you can listen right away.",
+    howWeFixIt:
+      "Our `repair-core` detector recognizes `M4A `, `M4B `, and `M4P ` brands inside the `ftyp` header (while keeping HEIC photos strictly separated from audio/video logic). In `repair-video`, the ISOBMFF parser walks top-level atoms, repairs zeroed or mismatched `mdat` box sizes when an intact `moov` atom is present, preserves `M4A ` brand headers if rebuilding an `ftyp` atom, and lets you supply a healthy reference M4A/M4B recording from the same device and settings to reconstruct a missing `moov` index.",
+    causes: [
+      "A phone battery died, iOS closed Voice Memos unexpectedly, or a meeting recorder crashed before finalizing the `moov` metadata atom.",
+      "An incomplete cloud sync (iCloud, Google Drive, Dropbox) or browser download truncated the trailing `moov` index box.",
+      "An `mdat` audio data box was initialized with size `0` or a placeholder length during streaming and never patched at recording end.",
+      "An SD card transfer error damaged the `ftyp` brand header or appended trailing garbage bytes after the last valid ISOBMFF box.",
+      "A purchased `.m4p`/`.m4b` file uses Apple FairPlay DRM encryption rather than ordinary container corruption.",
+    ],
+    steps: [
+      {
+        title: "Keep the original M4A/M4B untouched",
+        detail:
+          "Save a backup copy of the broken voice memo or audiobook before attempting repairs. All processing runs in browser memory so your original file stays untouched on disk.",
+      },
+      {
+        title: "Drop the M4A file into RepairAnyFile",
+        detail:
+          "Select your `.m4a` or `.m4b` file above. The engine identifies the `M4A `/`M4B ` `ftyp` brand automatically and parses the `mdat` and `moov` atom hierarchy locally.",
+      },
+      {
+        title: "Use a reference file if moov is missing",
+        detail:
+          "If the report shows `mdat` audio data is intact but `moov` is missing, supply a short working `.m4a` recorded on the exact same app and sample rate to reconstruct the container index.",
+      },
+      {
+        title: "Test inline audio playback and download",
+        detail:
+          "Use the built-in `<audio>` player preview to verify the repaired recording plays cleanly, then download your fixed `.m4a` file with zero uploads.",
+      },
+    ],
+    cannotRecover: [
+      "FairPlay or DRM-protected `.m4p` / `.m4b` files purchased from stores without authorized playback credentials.",
+      "Recordings where the actual AAC or ALAC compressed frames inside `mdat` were wiped or overwritten with all zeros.",
+      "Files missing `moov` when no matching healthy reference recording exists to supply codec parameters (ASC/esds).",
+    ],
+    faqs: [
+      {
+        question: "Why does my iPhone Voice Memo say 0:00 or refuse to play?",
+        answer:
+          "iPhone Voice Memos are `.m4a` ISOBMFF files. If recording stops abruptly, the app never updates the `moov` duration and sample table—even though the recorded AAC audio inside `mdat` may still be intact.",
+      },
+      {
+        question: "Can I preview the repaired M4A audio in the browser?",
+        answer:
+          "Yes. RepairAnyFile displays an inline `<audio>` player for repaired `.m4a` files so you can confirm playback right in Chrome, Safari, Edge, or Firefox before downloading.",
+      },
+      {
+        question: "Will this work on .m4b audiobooks?",
+        answer:
+          "Yes, unencrypted `.m4b` audiobooks share the exact same ISOBMFF container structure and are detected and repaired by the M4A engine.",
+      },
+      PRIVACY_FAQ("M4A audio recording"),
+    ],
+    relatedGuides: [
+      "mp4-moov-atom-not-found",
+      "wav-file-no-sound-header-corrupted",
+    ],
+  },
+  {
+    slug: "epub-corrupt-cannot-open",
+    formatSlug: "epub",
+    headline: "Fix Corrupted EPUB eBook That Won't Open in Calibre or Apple Books",
+    metaTitle: "Fix Corrupt EPUB Cannot Open Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted EPUB eBooks that fail in Calibre, Apple Books, or Kobo by rebuilding ZIP EOCD directories and checking mimetype and container.xml locally.",
+    symptom:
+      "Calibre throws `zipfile.BadZipFile: File is not a zip file`, Apple Books refuses to import the book, or EPUBCheck fails with `PKG-006: Mimetype file entry is missing or not the first file in the archive`.",
+    intro:
+      "Every `.epub` eBook is actually a ZIP archive with two strict structural requirements that ordinary ZIP files do not enforce. First, the very first entry inside the archive must be named `mimetype`, must be stored uncompressed (method 0) with zero extra-field padding, and must contain the exact 20-byte ASCII string `application/epub+zip`. Second, the archive must include `META-INF/container.xml` pointing readers to the book's OPF manifest. If an eBook download drops the final kilobytes—wiping out the ZIP End of Central Directory (EOCD)—or if someone manually unzips and re-zips a book with macOS Finder or Windows Explorer, eReaders immediately reject it. RepairAnyFile rebuilds the ZIP directory locally in WebAssembly and audits both EPUB spec rules transparently.",
+    howWeFixIt:
+      "Our `repair-sheet` EPUB engine reuses the same local-header (`PK\\x03\\x04`) carver and EOCD/Central Directory rebuilder proven on ZIP and Office (`DOCX`/`XLSX`/`PPTX`) archives, including bit-3 data descriptor handling. Once the ZIP container is verified or rebuilt, it inspects the entry list in order to confirm entry #1 is an uncompressed `mimetype` equal to `application/epub+zip` with no extra header bytes, and verifies that `META-INF/container.xml` exists inside the archive—flagging exact compliance errors if either rule is violated.",
+    causes: [
+      "An interrupted browser or cloud download cut off the trailing ZIP End of Central Directory (EOCD) record at the end of the `.epub` file.",
+      "Manually extracting and re-zipping an `.epub` compressed the `mimetype` file or placed `META-INF/` or `__MACOSX/` ahead of `mimetype`.",
+      "An eBook converter or editor inserted extra-field padding bytes into the `mimetype` local file header, tripping strict EPUBCheck validation.",
+      "A sync error or partial copy removed or renamed `META-INF/container.xml`, leaving Calibre and Apple Books unable to find the book's chapters.",
+      "Adobe ADEPT or proprietary store DRM prevents container readers from inspecting or modifying encrypted book contents.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup copy of your original EPUB",
+        detail:
+          "Always preserve the original `.epub` before repairing it. RepairAnyFile processes every byte in browser memory and only saves a brand-new downloaded copy.",
+      },
+      {
+        title: "Drop the broken EPUB into RepairAnyFile",
+        detail:
+          "Select the `.epub` above. Even if the extension was changed to `.bin` or `.zip`, our magic-byte detector recognizes the `application/epub+zip` `mimetype` header and routes it to the EPUB engine.",
+      },
+      {
+        title: "Rebuild EOCD and review EPUB spec checks",
+        detail:
+          "The engine carves intact local ZIP entries, rebuilds the Central Directory and EOCD if missing, and reports whether `mimetype` (entry #1, uncompressed) and `META-INF/container.xml` pass validation.",
+      },
+      {
+        title: "Download or extract individual chapters",
+        detail:
+          "Download the repaired `.epub` and test it in Calibre, Apple Books, or Kobo. If one internal XHTML file is corrupted, use `/tools/zip-salvage` to extract intact chapters and cover images directly.",
+      },
+    ],
+    cannotRecover: [
+      "DRM-protected `.epub` files (Adobe ADEPT, Kindle/KFX, or Apple FairPlay) without the authorized decryption keys.",
+      "Malformed internal XHTML chapter markup, missing OPF spine entries, or broken CSS inside a structurally valid ZIP container.",
+      "Archives whose local compressed deflate streams were cut off before the entry payload finished writing.",
+    ],
+    faqs: [
+      {
+        question: "Why does EPUBCheck say mimetype must be uncompressed and first?",
+        answer:
+          "The EPUB Open Container Format (OCF) spec puts `mimetype` at byte offset 30 uncompressed with no extra bytes so operating systems and readers can identify an eBook immediately from its first 58 bytes without parsing the ZIP directory.",
+      },
+      {
+        question: "Can I rescue chapters and images from a badly damaged EPUB?",
+        answer:
+          "Yes. Because EPUB is a ZIP container, you can also open `/tools/zip-salvage` to browse and extract intact HTML chapters, fonts, and cover images individually.",
+      },
+      {
+        question: "Does RepairAnyFile remove eBook DRM?",
+        answer:
+          "No. RepairAnyFile only repairs ZIP container structure and validates EPUB metadata rules; it does not bypass or remove DRM.",
+      },
+      PRIVACY_FAQ("EPUB eBook"),
+    ],
+    relatedGuides: [
+      "zip-end-of-central-directory-not-found",
+      "zip-unexpected-end-of-archive",
+    ],
+  },
+  {
+    slug: "heic-corrupted-cannot-open-windows",
+    formatSlug: "heic",
+    headline: "Fix Corrupted HEIC Photos That Won't Open on Windows or Mac",
+    metaTitle: "Fix Corrupted HEIC Cannot Open Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted HEIC and HEIF iPhone photos that won't open in Windows Photos or macOS Preview by repairing ISOBMFF ftyp, meta, and iloc boxes locally.",
+    symptom:
+      "Windows Photos displays 'It looks like we don't support this file format' or macOS Preview reports 'The file couldn't be opened because it isn't in the correct format' on an iPhone `.heic` or `.heif` photo.",
+    intro:
+      "HEIC/HEIF photos captured on iPhones, iPads, and modern mirrorless cameras store compressed HEVC image tiles inside an ISO Base Media File Format (ISOBMFF) container—identified by `ftyp` brands such as `heic`, `heix`, `mif1`, or `msf1`. Because they share the same box-based syntax as MP4 video, naive repair tools mistakenly look for an MP4 `moov` atom and reject or break valid photos. Real HEIC containers store image metadata inside `meta` child boxes (`hdlr`, `pitm`, `iinf`, `iloc`, `idat`) alongside the raw pixels in `mdat`. RepairAnyFile uses a dedicated HEIC parser inside `repair-image` to validate and repair box sizes, clamp out-of-bounds `iloc` extent pointers, and strip trailing garbage bytes completely offline in your browser.",
+    howWeFixIt:
+      "First, `repair-core` checks HEIC/HEIF brands (`heic`, `heix`, `hevc`, `hevx`, `mif1`, `msf1`) before checking MP4/MOV/M4A so an HEIC photo is never sent to the video engine. Then `repair-image::repair_heic` walks top-level boxes (`ftyp`, `meta`, `mdat`, `free`, `skip`, `uuid`) and `meta` child boxes (`hdlr`, `pitm`, `iinf`, `iloc`, `idat`, `iprp`), repairing zeroed or overflowing box sizes, clamping out-of-range `iloc` extent offsets/lengths back inside container bounds, and trimming trailing garbage appended after the final valid box.",
+    causes: [
+      "An AirDrop, iCloud Photos, WhatsApp document, or USB copy stopped mid-transfer and left trailing garbage bytes after the `mdat` box.",
+      "A damaged `meta` or top-level box header declared a size larger than the actual file length, causing Windows Photos or Preview to abort reading.",
+      "Out-of-bounds `iloc` item-location offsets or lengths pointed past the end of the file after SD card or storage recovery.",
+      "Windows lacks the Microsoft HEIF Image Extensions codec—so even a healthy `.heic` can fail to open until the extension is installed.",
+      "Running an MP4 `moov` repair tool on an HEIC photo altered box headers because MP4 and HEIC use different metadata structures.",
+    ],
+    steps: [
+      {
+        title: "Verify your Windows HEIF extension first",
+        detail:
+          "If every `.heic` photo fails on Windows 10/11, install Microsoft's free HEIF Image Extensions (plus HEVC Video Extensions if required) before assuming the file itself is corrupted.",
+      },
+      {
+        title: "Drop the damaged HEIC into RepairAnyFile",
+        detail:
+          "Select the `.heic` or `.heif` file above. Our magic-byte detector routes it strictly to the HEIC image engine—never to MP4 `moov` repair—and processes everything locally.",
+      },
+      {
+        title: "Repair box sizes, iloc offsets, and trailing bytes",
+        detail:
+          "WebAssembly repairs invalid top-level and `meta` child box lengths, clamps overflowing `iloc` offsets/lengths inside container bounds, and strips trailing garbage bytes.",
+      },
+      {
+        title: "Download and open in Apple Photos or Windows",
+        detail:
+          "Because Chrome and Firefox cannot render HEIC inside `<img>` tags, download the verified container and open it in Apple Photos, macOS Preview, or Windows Photos with the HEIF extension.",
+      },
+    ],
+    cannotRecover: [
+      "HEIC files whose underlying HEVC/H.265 image bitstream inside `mdat` was overwritten with zeros or lost during deletion.",
+      "Inline pixel previews inside Chrome or Firefox—those browsers do not ship native HEIC `<img>` decoders, so verification is container-level until downloaded.",
+      "Encrypted files or severely truncated files missing both the `ftyp` header and `meta` box.",
+    ],
+    faqs: [
+      {
+        question: "Why does RepairAnyFile say 'Container verified' instead of showing an HEIC preview?",
+        answer:
+          "Chrome and Firefox cannot decode HEIC photos inside `<img>` tags due to licensing restrictions. RepairAnyFile verifies and repairs the ISOBMFF container in WebAssembly so you can download it and open it in Apple Photos, macOS Preview, or Windows Photos (with the HEIF extension).",
+      },
+      {
+        question: "Why did Windows Photos say it doesn't support this file format?",
+        answer:
+          "Either the HEIC container header (`meta`/`iloc`/box size) is damaged—which RepairAnyFile repairs—or your Windows PC needs Microsoft's HEIF Image Extensions installed.",
+      },
+      {
+        question: "Is an HEIC photo ever treated as an MP4 video?",
+        answer:
+          "No. Our magic-byte detector checks `heic`, `heix`, `mif1`, and `msf1` brands first and routes them exclusively to the dedicated HEIC image container parser in `repair-image`.",
+      },
+      PRIVACY_FAQ("HEIC photo"),
+    ],
+    relatedGuides: [
+      "windows-photos-unsupported-file-format",
+      "jpeg-invalid-marker",
+    ],
+  },
+  {
+    slug: "photoshop-psd-not-compatible",
+    formatSlug: "psd",
+    headline: "Fix Photoshop 'Not Compatible With This Version of Photoshop' PSD Error",
+    metaTitle: "Fix Photoshop PSD Not Compatible Error Free - RepairAnyFile",
+    metaDescription:
+      "Fix Adobe Photoshop PSD/PSB 'not compatible' and 'unexpected end-of-file' errors by repairing 8BPS headers and section lengths locally—no uploads.",
+    symptom:
+      "Adobe Photoshop displays 'Could not complete your request because the file is not compatible with this version of Photoshop' or 'unexpected end-of-file' when opening a `.psd` or `.psb` design file.",
+    intro:
+      "When Adobe Photoshop throws a 'not compatible with this version' error on a `.psd` or `.psb` file you saved yourself, it rarely means your copy of Photoshop is too old. A PSD file begins with a strict 26-byte `8BPS` header containing the signature, version (`1` for PSD, `2` for PSB), six reserved zero bytes, channel count, height, width, bit depth, and color mode. Directly after offset 26 sit three length-prefixed binary sections: Color Mode Data, Image Resources, and Layer & Mask Information, followed by the composite Image Data. If a crash, cloud-sync conflict, or disk glitch flips a reserved byte or writes a section length larger than the remaining file bytes, Photoshop aborts immediately. RepairAnyFile checks and repairs those `8BPS` headers and section bounds completely offline inside your browser.",
+    howWeFixIt:
+      "Our `repair-image` PSD parser validates the 26-byte `8BPS` signature and version field (`1` for standard PSD up to 30,000 px, `2` for PSB up to 300,000 px), clears corrupted non-zero reserved bytes at offsets 6–11, verifies channel count (`1–56`), dimensions, bit depth (`1/8/16/32`), and color mode, and then walks all three length-prefixed sections (using 64-bit length for PSB Layer & Mask Information). Any declared section length that overflows the remaining file bytes is clamped cleanly back to the available payload, and the tool reports exact container geometry transparently so you never lose your original file on disk.",
+    causes: [
+      "A cloud-sync interruption (Dropbox, Google Drive, OneDrive, iCloud) saved a partial `.psd` whose Layer & Mask Information length points past the end of the file.",
+      "Photoshop or macOS/Windows crashed mid-save, leaving corrupted non-zero bytes in the reserved header field (offsets 6–11) or flipping the version flag.",
+      "A USB drive disconnect or SD card glitch damaged the `8BPS` signature at bytes 0–3, causing Photoshop, Photopea, and GIMP to reject the entire document.",
+      "A file larger than 2 GB or 30,000 pixels was saved with mismatched PSD vs. PSB headers or truncated Image Resources metadata.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the original PSD/PSB",
+        detail:
+          "Copy the damaged `.psd` or `.psb` file before repairing it. RepairAnyFile processes every byte in local browser memory and always saves a separate downloaded file.",
+      },
+      {
+        title: "Drop the PSD into RepairAnyFile",
+        detail:
+          "Select the file above. Our detector checks the `8BPS` signature (or `.psd`/`.psb` extension) and routes it directly to the Photoshop container parser in WebAssembly.",
+      },
+      {
+        title: "Repair 8BPS header and clamp section lengths",
+        detail:
+          "The engine verifies dimensions, channels, and color mode, zeroes invalid reserved bytes at offsets 6–11, and clamps any overflowing Color Mode, Image Resources, or Layer & Mask section lengths.",
+      },
+      {
+        title: "Download and open in Photoshop, Photopea, or GIMP",
+        detail:
+          "Because web browsers cannot display PSD/PSB files inside `<img>` tags, download the repaired copy and test it in Adobe Photoshop, Photopea, or GIMP to inspect your layers and composite image.",
+      },
+    ],
+    cannotRecover: [
+      "Files truncated below the 26-byte `8BPS` header or with invalid width, height, or channel counts (cannot safely invent image geometry).",
+      "PSD layers whose underlying compressed PackBits/ZIP channel payloads were overwritten with all zeros on disk.",
+      "Inline pixel previews inside Chrome, Firefox, or Safari—download the container-verified file to inspect in a PSD editor.",
+    ],
+    faqs: [
+      {
+        question: "Why does Photoshop say a PSD is 'not compatible' when I made it in the same app?",
+        answer:
+          "Photoshop uses that generic error whenever the `8BPS` header, reserved zero bytes, or one of the three section length headers fails validation—even when the actual image layers are still intact.",
+      },
+      {
+        question: "Does this support Large Document Format (.psb) files?",
+        answer:
+          "Yes. The parser recognizes version 2 (`PSB`) headers, 300,000 px max dimensions, and 64-bit Layer & Mask section lengths, subject to browser memory limits.",
+      },
+      {
+        question: "Will my layers or composite image be flattened?",
+        answer:
+          "No. RepairAnyFile only patches invalid header fields and overflowing section lengths—it does not flatten layers or re-encode your artwork.",
+      },
+      PRIVACY_FAQ("Photoshop PSD file"),
+    ],
+    relatedGuides: [
+      "tiff-bad-magic-number-ifd-error",
+      "jpeg-invalid-marker",
+    ],
+  },
+  {
+    slug: "dng-raw-file-corrupted",
+    formatSlug: "dng",
+    headline: "Fix Corrupted Adobe DNG RAW Files That Won't Open in Lightroom",
+    metaTitle: "Fix Corrupted DNG RAW File Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted Adobe DNG RAW files that fail in Lightroom, Camera Raw, or Darktable by repairing TIFF/EP magic headers and IFD pointers locally.",
+    symptom:
+      "Adobe Lightroom or Camera Raw displays 'The file appears to be unsupported or damaged', or Darktable/ExifTool rejects a `.dng` RAW photo with 'Bad TIFF header' or an out-of-bounds IFD0 pointer.",
+    intro:
+      "Adobe Digital Negative (DNG) is the open standard RAW format used by smartphones, drones, cinema cameras, and Lightroom workflows. Under the hood, every `.dng` file is a TIFF/EP container starting with either `II*\\0` (little-endian Intel byte order) or `MM\\0*` (big-endian Motorola byte order), followed by an offset pointing to the first Image File Directory (`IFD0`). When an SD card transfer stalls, a card reader drops power, or recovery software carves a photo with a flipped magic version `42` or an out-of-bounds next-IFD pointer, RAW editors refuse to read the file even though the sensor data itself is intact. RepairAnyFile repairs those TIFF/EP container headers locally in WebAssembly without touching a single RAW sensor pixel.",
+    howWeFixIt:
+      "Our `repair-core` detector routes `.dng` files with TIFF magic (`II*\\0` / `MM\\0*`) or `.dng` extensions to `repair-image::repair_dng`, which reuses our battle-tested TIFF/EP repair engine. It validates the byte-order marker, restores the TIFF magic version `42` (`0x002A`), checks `IFD0` and chained next-IFD directory offsets against the file length, safely terminates out-of-bounds directory pointers so readers stop cleanly instead of crashing, and reports `ContainerOnly` verification transparently.",
+    causes: [
+      "An SD card, CFexpress card, or USB cable was disconnected during camera import before Lightroom finished copying the `.dng` file.",
+      "File recovery utilities (like PhotoRec) reconstructed a `.dng` with a corrupted byte-order marker or an overflowing `next_ifd` pointer past EOF.",
+      "A mobile phone or drone camera wrote a flawed TIFF magic version (`!= 42`) into the first 4 bytes of the RAW container during a crash.",
+      "Actual Bayer or linear RAW image strips inside the file were zeroed out by overwritten flash memory blocks.",
+    ],
+    steps: [
+      {
+        title: "Stop writing to the camera card if applicable",
+        detail:
+          "If corrupted `.dng` photos are still on an SD card, copy them off to a backup folder first and avoid capturing new photos on that card until recovery is complete.",
+      },
+      {
+        title: "Drop the DNG file into RepairAnyFile",
+        detail:
+          "Select your `.dng` file above. It is routed to the dedicated DNG (TIFF/EP) container engine inside WebAssembly with zero server uploads.",
+      },
+      {
+        title: "Repair TIFF/EP magic header and IFD pointers",
+        detail:
+          "The engine checks byte order, restores magic version `42`, validates `IFD0`, and terminates any out-of-bounds `next_ifd` pointers while leaving RAW sensor pixels completely untouched.",
+      },
+      {
+        title: "Download and open in Lightroom, Camera Raw, or Darktable",
+        detail:
+          "Because browsers cannot render RAW DNG files inside `<img>` tags, download the repaired `.dng` copy and import it into Lightroom, Adobe Camera Raw, Darktable, or RawTherapee to verify full RAW development.",
+      },
+    ],
+    cannotRecover: [
+      "Proprietary camera RAW formats such as Canon `.cr3`, Nikon `.nef`, or Sony `.arw` (convert healthy files to DNG or use desktop recovery tools).",
+      "Corrupted or zeroed-out Bayer/linear sensor strips where the raw pixel payload itself was overwritten.",
+      "Inline browser previews—browsers lack native DNG RAW decoders, so verification is container-level until opened in a desktop RAW editor.",
+    ],
+    faqs: [
+      {
+        question: "Why does RepairAnyFile reuse its TIFF engine for DNG files?",
+        answer:
+          "Adobe's DNG specification is built directly on TIFF/EP. Both formats share the exact same `II`/`MM` byte-order header, magic version `42`, and IFD directory chaining rules.",
+      },
+      {
+        question: "Will repairing my DNG reduce RAW dynamic range or bit depth?",
+        answer:
+          "No. RepairAnyFile only patches the container header and out-of-bounds IFD pointers. Your 12-bit, 14-bit, or 16-bit RAW sensor data is never re-encoded.",
+      },
+      {
+        question: "Why don't I see an image preview in Chrome or Firefox?",
+        answer:
+          "Web browsers cannot decode RAW DNG image data inside `<img>` tags. Download the container-verified file and open it in Lightroom, Camera Raw, or Darktable.",
+      },
+      PRIVACY_FAQ("DNG RAW photo"),
+    ],
+    relatedGuides: [
+      "tiff-bad-magic-number-ifd-error",
+      "photoshop-psd-not-compatible",
+    ],
+  },
+  {
+    slug: "illustrator-ai-cannot-open",
+    formatSlug: "ai",
+    headline: "Fix 'Can't Open the Illustration' Adobe Illustrator (.ai) Error",
+    metaTitle: "Fix Illustrator AI Cannot Open Error Free - RepairAnyFile",
+    metaDescription:
+      "Fix Adobe Illustrator 'Can't open the illustration' errors on modern PDF-compatible .ai files by stripping garbage and rebuilding xref tables locally.",
+    symptom:
+      "Adobe Illustrator displays 'Can't open the illustration. The file format is invalid or damaged' or 'An unknown error has occurred' when opening a modern `.ai` artwork file.",
+    intro:
+      "Since Adobe Illustrator CS, `.ai` files are saved by default as PDF-compatible containers—meaning they begin with a `%PDF-` header, contain standard PDF indirect objects alongside Illustrator private vector data, and conclude with a cross-reference (`xref`) table and `%%EOF` marker. When an export crashes, an email attachment picks up leading junk bytes, or a download drops the trailing `%%EOF`, Illustrator refuses to open the entire vector file even when the paths, text, and artboards inside remain intact. RepairAnyFile applies our client-side PDF container repair engine to modern `.ai` files, stripping leading garbage, restoring `%%EOF`, and rebuilding shifted `xref` tables with zero uploads.",
+    howWeFixIt:
+      "When `repair-core` sees a `.ai` file starting with `%PDF-` (or bearing a `.ai` extension), it routes it to `repair-sheet::repair_ai`, which reuses our PDF recovery pipeline. The engine trims leading junk bytes before the `%PDF-` signature, scans indirect PDF objects (`N G obj`) to rebuild missing or offset-shifted `xref` cross-reference tables, restores a missing trailing `%%EOF` marker, and notes transparently that legacy pre-CS PostScript-only `.ai` files require a different format pipeline.",
+    causes: [
+      "An interrupted Illustrator save, power loss, or network-drive disconnect cut off the trailing `xref` table and `%%EOF` marker.",
+      "An email client, FTP transfer, or download wrapper prepended leading garbage bytes before the `%PDF-` header signature.",
+      "Cloud storage sync conflicts shifted byte offsets inside the `.ai` file so existing `xref` entries no longer point to the right PDF objects.",
+      "A legacy `.ai` file was saved with 'Create PDF Compatible File' unchecked, producing a PostScript-only stream rather than a PDF container.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup copy of your original .ai file",
+        detail:
+          "Copy the damaged `.ai` artwork before repairing it. RepairAnyFile works entirely inside browser memory and never overwrites your original file.",
+      },
+      {
+        title: "Drop the .ai file into RepairAnyFile",
+        detail:
+          "Select the `.ai` file above. Modern PDF-compatible `.ai` files (CS and newer) are detected automatically and processed locally in WebAssembly.",
+      },
+      {
+        title: "Strip leading garbage and rebuild xref / %%EOF",
+        detail:
+          "The engine removes junk bytes before `%PDF-`, scans indirect objects to reconstruct shifted `xref` offsets, and restores any missing trailing `%%EOF` marker.",
+      },
+      {
+        title: "Download and open in Illustrator or a PDF viewer",
+        detail:
+          "Save the repaired `.ai` file locally and open it in Adobe Illustrator to confirm your vector paths and artboards load cleanly. If Illustrator still struggles, try opening the same file in Acrobat or Chrome as a PDF to salvage vector pages.",
+      },
+    ],
+    cannotRecover: [
+      "Legacy pre-CS PostScript-only `.ai` files that do not start with a `%PDF-` container header.",
+      "Modern `.ai` files explicitly saved with 'Create PDF Compatible File' disabled—those lack standard PDF object wrappers.",
+      "Files whose compressed Illustrator Private Data or vector content streams were overwritten or zeroed out on disk.",
+    ],
+    faqs: [
+      {
+        question: "Why does a PDF repair tool work on Adobe Illustrator (.ai) files?",
+        answer:
+          "Modern Illustrator `.ai` files (CS and newer) use a PDF-compatible wrapper starting with `%PDF-` and ending with `xref`/`%%EOF`. Fixing that wrapper often restores access in both Illustrator and PDF readers.",
+      },
+      {
+        question: "What if Illustrator still gives an error after repairing the .ai file?",
+        answer:
+          "Rename a copy of the repaired file to `.pdf` and open it in Acrobat, Preview, or Inkscape—if the PDF-compatible layer is intact, you can often salvage your vector artwork even when private Illustrator metadata was damaged.",
+      },
+      {
+        question: "Are my client logos or vector files uploaded anywhere?",
+        answer:
+          "No. Every `.ai` scan and `xref` rebuild happens 100% locally inside your browser via Rust and WebAssembly—zero bytes are uploaded.",
+      },
+      PRIVACY_FAQ("Adobe Illustrator .ai file"),
+    ],
+    relatedGuides: [
+      "pdf-xref-missing-damaged",
+      "photoshop-psd-not-compatible",
+    ],
+  },
+  {
+    slug: "word-found-unreadable-content-docx",
+    formatSlug: "docx",
+    headline: "Fix 'Word Found Unreadable Content' Error in DOCX Files",
+    metaTitle: "Fix 'Word Found Unreadable Content' DOCX Error - RepairAnyFile",
+    metaDescription:
+      "Fix 'Word found unreadable content in .docx. Do you want to recover the contents?' locally by rebuilding ZIP EOCD directories—no uploads.",
+    symptom:
+      "Microsoft Word displays: 'Word found unreadable content in [file].docx. Do you want to recover the contents of this document?'—or loops the same warning every time you save and reopen.",
+    intro:
+      "Modern `.docx` files are ZIP packages containing XML text, styles, relationships, and embedded images inside folders such as `word/document.xml` and `word/media/`. When Microsoft Word warns that it 'found unreadable content', either the outer ZIP End of Central Directory (EOCD) was truncated during a save/sync, or an internal XML part (a shape, table, hyperlink, or corrupted image reference) broke schema validation. Standard web recovery sites ask you to upload confidential contracts or resumes to a remote server. RepairAnyFile runs entirely inside your browser via Rust and WebAssembly—rebuilding damaged ZIP structures locally so you can reopen the document or extract `word/document.xml` and `word/media/` without uploading a single byte.",
+    howWeFixIt:
+      "Our `repair-sheet` engine scans the `.docx` archive from byte 0 for every `PK\\x03\\x04` local file header, handles bit-3 data descriptors (`PK\\x07\\x08`), and writes a clean Central Directory and EOCD record when the trailing ZIP index is missing or offset-shifted. Once the outer container is valid, you can open it with Word's built-in Open and Repair feature or switch to `/tools/zip-salvage` to browse and download individual intact assets (including `word/document.xml` and embedded media) directly in browser memory.",
+    causes: [
+      "A cloud-sync client (OneDrive, Google Drive, Dropbox) or USB disconnect truncated the final kilobytes of the `.docx`, leaving an incomplete ZIP Central Directory.",
+      "Microsoft Word crashed while writing an embedded image, text box, or nested content control inside `word/document.xml`.",
+      "Email attachment filtering or Windows 'Mark of the Web' blocking caused Word to fail reading an external or downloaded `.docx`.",
+      "Saving repeatedly over a damaged document keeps re-triggering the unreadable-content loop because a hidden broken XML tag stays in the final paragraph mark.",
+    ],
+    steps: [
+      {
+        title: "Copy the DOCX locally and unblock if needed",
+        detail:
+          "Move the file out of OneDrive or a USB drive onto your desktop. Right-click → Properties → check 'Unblock' (if visible) and keep a backup copy before attempting repair.",
+      },
+      {
+        title: "Rebuild the outer DOCX ZIP structure locally",
+        detail:
+          "Drop the `.docx` file above. WebAssembly carves intact local ZIP entries and rebuilds a valid Central Directory and EOCD record with zero server uploads.",
+      },
+      {
+        title: "Break the unreadable-content loop in Word",
+        detail:
+          "Open the repaired `.docx` via Word → File → Open → Browse → dropdown → 'Open and Repair'. Copy everything except the very final paragraph mark into a brand-new blank document and save under a new name.",
+      },
+      {
+        title: "Salvage raw XML text or images if needed",
+        detail:
+          "If Word still rejects an internal XML tag, open `/tools/zip-salvage` to extract `word/document.xml` (your raw text) and everything inside `word/media/` directly in your browser.",
+      },
+    ],
+    cannotRecover: [
+      "Password-encrypted `.docx` files without the decryption password—ZIP rebuilding cannot decrypt Office Agile Encryption.",
+      "Documents whose compressed `word/document.xml` deflate stream was overwritten with zeros or truncated mid-entry.",
+      "Complex custom macro code (`vbaProject.bin`) or tracked changes if their internal XML part itself was deleted.",
+    ],
+    faqs: [
+      {
+        question: "Why does Word keep showing 'unreadable content' every time I reopen a saved file?",
+        answer:
+          "Usually one hidden XML element (an image, shape, or final paragraph mark) remains corrupted inside the document. Copying all content except the final paragraph mark into a brand-new blank document breaks the loop permanently.",
+      },
+      {
+        question: "Can I extract my photos and raw text even if Word still won't open it?",
+        answer:
+          "Yes. Because `.docx` is a ZIP container, `/tools/zip-salvage` lets you download intact images from `word/media/` and inspect `word/document.xml` directly in your browser.",
+      },
+      {
+        question: "Does Open and Repair work better after fixing the ZIP directory?",
+        answer:
+          "Yes. Word's Open and Repair often refuses to even start when the outer ZIP EOCD is missing; rebuilding the EOCD locally lets Word parse the surviving XML parts.",
+      },
+      PRIVACY_FAQ("Word DOCX document"),
+    ],
+    relatedGuides: [
+      "docx-word-experienced-error-trying-to-open",
+      "zip-end-of-central-directory-not-found",
+    ],
+  },
+  {
+    slug: "pdf-end-of-file-marker-missing",
+    formatSlug: "pdf",
+    headline: "Fix Missing PDF End-of-File Marker (%%EOF Not Found)",
+    metaTitle: "Fix Missing PDF EOF Marker (%%EOF) Free - RepairAnyFile",
+    metaDescription:
+      "Repair PDF end of file marker errors (%%EOF not found) locally in your browser. Strips leading junk and restores trailers with zero uploads.",
+    symptom:
+      "PDF viewers, Python `pypdf`/`pdfplumber`, or Ghostscript fail with 'EOF marker not found', 'Missing %%EOF', or 'Unexpected end of file' on a truncated or poorly transferred PDF.",
+    intro:
+      "Every valid PDF file finishes with a trailer dictionary, a `startxref` byte offset pointer, and the closing ASCII marker `%%EOF`. PDF parsers read backwards from the last 1,024 bytes of the file looking for `%%EOF` before attempting to display a single page. When a browser download drops at 99%, an email gateway strips trailing newlines, or a backend script cuts off output mid-stream, those final bytes disappear—causing Adobe Acrobat, Chrome, and Python libraries like `pypdf` to abort immediately even though almost every page and font stream is already saved inside the file. RepairAnyFile scans your PDF locally in WebAssembly, strips leading garbage, rebuilds object offsets, and restores a valid `%%EOF` marker with zero server uploads.",
+    howWeFixIt:
+      "Our `repair-sheet` PDF engine trims any leading junk bytes before the `%PDF-` signature, scans indirect PDF objects (`N G obj ... endobj`) to locate surviving pages and content streams, reconstructs a fresh cross-reference (`xref`) table and `trailer` dictionary when offsets were shifted or missing, and appends a properly formatted `startxref` and closing `%%EOF` marker.",
+    causes: [
+      "An interrupted browser download, curl request, or HTTP proxy timeout stopped writing just before the final `%%EOF` bytes.",
+      "An application generated a PDF in memory and closed the file stream prematurely without flushing the trailer dictionary.",
+      "An email client or FTP transfer in ASCII mode corrupted line endings or truncated trailing bytes past the last object.",
+      "A wrapper or malware scanner prepended junk bytes before `%PDF-`, throwing off `startxref` and `%%EOF` lookups.",
+    ],
+    steps: [
+      {
+        title: "Keep a backup of the original PDF",
+        detail:
+          "Copy the damaged `.pdf` before repairing it. RepairAnyFile runs in browser memory and always saves a brand-new downloaded copy without touching your original file.",
+      },
+      {
+        title: "Drop the PDF into RepairAnyFile",
+        detail:
+          "Select the broken `.pdf` above. The Rust PDF parser runs locally via WebAssembly—no contracts, invoices, or bank statements are ever uploaded.",
+      },
+      {
+        title: "Rebuild xref offsets and restore %%EOF",
+        detail:
+          "The engine strips leading garbage before `%PDF-`, scans indirect objects to reconstruct shifted `xref` positions, and appends a clean `startxref` + `%%EOF` terminator.",
+      },
+      {
+        title: "Verify in Chrome, Acrobat, or Preview",
+        detail:
+          "Download the repaired PDF and open it in Adobe Acrobat, macOS Preview, or Chrome. Check the final page carefully in case the original truncation cut off the very last content stream.",
+      },
+    ],
+    cannotRecover: [
+      "Encrypted or password-protected PDFs whose trailer encryption dictionary was truncated without the original key.",
+      "PDFs where the compressed page content stream (`stream ... endstream`) on the final page itself was cut off before completion.",
+      "All-zero files or empty exports that do not contain a `%PDF-` header or any indirect `obj` blocks.",
+    ],
+    faqs: [
+      {
+        question: "Why does Python pypdf throw 'EOF marker not found'?",
+        answer:
+          "Libraries like `pypdf` and Adobe Acrobat read from the end of the file first to find `%%EOF` and `startxref`. Even a single truncated kilobyte hides every intact page earlier in the file until `%%EOF` is restored.",
+      },
+      {
+        question: "Can restoring %%EOF recover the last page if it was cut off mid-write?",
+        answer:
+          "All earlier complete pages normally return cleanly. If the final page's compressed stream was cut off mid-transfer, only the bytes actually written to disk can be rendered.",
+      },
+      {
+        question: "Will my PDF images and fonts stay intact?",
+        answer:
+          "Yes. RepairAnyFile only rebuilds container headers, `xref` offsets, and the `%%EOF` trailer—it never re-compresses embedded images or flattens text.",
+      },
+      PRIVACY_FAQ("PDF document"),
+    ],
+    relatedGuides: [
+      "pdf-xref-missing-damaged",
+      "pdf-cross-reference-table-rebuild",
+    ],
+  },
+  {
+    slug: "pdf-cross-reference-table-rebuild",
+    formatSlug: "pdf",
+    headline: "Rebuild a Damaged PDF Cross-Reference Table (xref) Online Free",
+    metaTitle: "Fix & Rebuild PDF Cross-Reference Table (xref) - RepairAnyFile",
+    metaDescription:
+      "Rebuild missing or corrupted PDF cross-reference (xref) tables locally in your browser. Fixes shifted byte offsets—0 bytes uploaded.",
+    symptom:
+      "Acrobat, Poppler, `qpdf`, or `pdftotext` reports 'Couldn't read xref table', 'Invalid cross-reference table', or 'Incorrect object offset'—sometimes rendering blank pages or missing images after opening.",
+    intro:
+      "A PDF cross-reference (`xref`) table is a byte-offset directory telling readers the exact location of every page, font, vector path, and embedded image (`obj`) inside the file. Because every entry in `xref` is an absolute byte position counted from offset `0`, inserting even one extra byte at the top of the file—or corrupting a single digit inside the table—breaks the entire index. Commercial PDF tools charge subscriptions just to rebuild this directory. RepairAnyFile scans every indirect `N G obj` block in Rust and WebAssembly, recalculates exact byte offsets, writes a clean `xref` table and `trailer`, and restores your PDF completely locally.",
+    howWeFixIt:
+      "When a PDF's existing `xref` table is missing, truncated, or shifted by leading garbage, `repair-sheet` strips any junk bytes before `%PDF-`, walks the file byte-by-byte to record the exact offset of every indirect object (`N G obj`), builds a spec-compliant 20-byte-per-entry `xref` table sorted by object number, links the `/Root` catalog dictionary inside a reconstructed `trailer`, and closes the file with `startxref` and `%%EOF`.",
+    causes: [
+      "Leading whitespace, HTTP headers, or junk bytes prepended before `%PDF-` shifted every byte offset inside the `xref` table.",
+      "An interrupted save, printer spool crash, or disk error truncated the `xref` section located at the tail of the PDF.",
+      "A script concatenated or edited PDF bytes as text (changing `\\n` to `\\r\\n` line endings), shifting every object offset downstream.",
+      "PDF merging or redaction tools left dangling object pointers referencing missing or overwritten image streams.",
+    ],
+    steps: [
+      {
+        title: "Keep a safe backup copy first",
+        detail:
+          "Never overwrite your original PDF. RepairAnyFile inspects and rebuilds the `xref` index in browser memory and exports a clean new download.",
+      },
+      {
+        title: "Drop the PDF with a broken xref table",
+        detail:
+          "Upload nothing—just select the local `.pdf` file above. WebAssembly detects shifted offsets, leading garbage, or missing `xref` sections automatically.",
+      },
+      {
+        title: "Scan indirect objects and rebuild exact offsets",
+        detail:
+          "The Rust engine locates every intact `obj` header from offset 0, computes exact byte addresses, writes a fresh `xref` table + `trailer`, and appends `startxref` + `%%EOF`.",
+      },
+      {
+        title: "Confirm pages and images render properly",
+        detail:
+          "Open the downloaded PDF in Acrobat, Preview, or Chrome and check pages with embedded images. If a specific image stream itself was zeroed out before repair, the rest of the document remains readable.",
+      },
+    ],
+    cannotRecover: [
+      "PDFs that store all objects inside compressed PDF 1.5+ object streams (`/Type /ObjStm`) whose deflate payload is corrupted.",
+      "Embedded images that were already overwritten or missing bytes inside their `stream` dictionary prior to repair.",
+      "Encrypted PDFs whose `/Encrypt` metadata cannot be reconstructed without the document password.",
+    ],
+    faqs: [
+      {
+        question: "Why did images disappear after a PDF xref error?",
+        answer:
+          "Embedded images live as separate indirect objects referenced by byte offset. When `xref` offsets shift (for example after CRLF conversion or leading junk), readers miss the image objects—rebuilding exact offsets reconnects them.",
+      },
+      {
+        question: "How is this different from just adding %%EOF?",
+        answer:
+          "Appending `%%EOF` only tells readers where the file ends. Rebuilding `xref` re-indexes every individual page, font, and image object inside the PDF so tools like `pdftotext`, `qpdf`, and Acrobat stop throwing offset errors.",
+      },
+      {
+        question: "Is my confidential PDF sent to a server during xref rebuilding?",
+        answer:
+          "No. Everything executes locally inside a browser Web Worker using Rust and WebAssembly—0 bytes are ever uploaded.",
+      },
+      PRIVACY_FAQ("PDF file"),
+    ],
+    relatedGuides: [
+      "pdf-xref-missing-damaged",
+      "pdf-end-of-file-marker-missing",
+    ],
+  },
+  {
+    slug: "docx-cant-unpack-eocd-signature",
+    formatSlug: "docx",
+    alsoAppliesTo: ["zip", "xlsx", "pptx"],
+    headline: "Fix \"Couldn't Unpack DOCX Container: Did Not Find End of Central Directory\"",
+    metaTitle: "Fix DOCX 'Did Not Find EOCD Signature' Error - RepairAnyFile",
+    metaDescription:
+      "Fix 'couldn't unpack docx container: did not find end of central directory signature' locally by rebuilding the ZIP directory—zero uploads.",
+    symptom:
+      "Automation tools, Python (`python-docx`), Pandoc, Node.js, or binary parsers crash with: `couldn't unpack docx container: did not find end of central directory signature` (or `data.binary.get.runget at position 4`).",
+    intro:
+      "When a script, document converter, or Word parser throws `couldn't unpack docx container: did not find end of central directory signature`, it is telling you that the `.docx` file cannot be opened as a ZIP archive because its trailing End of Central Directory (EOCD, signature `PK\\x05\\x06`) is missing, truncated, or corrupt. This hits developers processing uploaded Word files, Pandoc pipelines, and users recovering interrupted downloads. Because each inner XML file inside the `.docx` sits intact behind its own local header (`PK\\x03\\x04`), rebuilding the Central Directory and EOCD restores unpackability immediately—100% locally in your browser.",
+    howWeFixIt:
+      "RepairAnyFile's `repair-sheet` ZIP/OOXML engine scans from byte 0 for every valid `PK\\x03\\x04` local file header (handling bit-3 data descriptors `PK\\x07\\x08` produced by streaming writers), records each entry's CRC32, compressed size, and local offset, generates a fresh Central Directory (`PK\\x01\\x02`), and appends a spec-compliant 22-byte EOCD record (`PK\\x05\\x06`) so `python-docx`, Pandoc, Word, and `unzip` can unpack the container cleanly.",
+    causes: [
+      "An HTTP upload, S3 fetch, or email attachment download stopped before writing the final EOCD bytes of the `.docx` package.",
+      "A document is actually a legacy binary `.doc` (OLE2 `D0 CF 11 E0`) or HTML/RTF file renamed to `.docx`—which has no ZIP directory at all.",
+      "A streaming library emitted bit-3 data descriptors without flushing the trailing Central Directory when the process exited early.",
+      "An unescaped text-mode transfer corrupted the binary tail of the `.docx` archive.",
+    ],
+    steps: [
+      {
+        title: "Verify the file is really a DOCX/ZIP first",
+        detail:
+          "Drop the file into `/tools/file-identifier` if unsure. If its magic bytes are `D0 CF 11 E0` (legacy `.doc`) or `3C 68 74 6D` (HTML), renaming it to `.doc` or `.html` fixes it immediately without repair.",
+      },
+      {
+        title: "Drop the broken DOCX into RepairAnyFile",
+        detail:
+          "For true `.docx` files missing their EOCD signature, drop the file above. Everything executes locally in WebAssembly with zero network uploads.",
+      },
+      {
+        title: "Carve local entries and rebuild EOCD",
+        detail:
+          "The Rust ZIP carver locates every `PK\\x03\\x04` entry, resolves bit-3 data descriptors, and writes a fresh Central Directory + `PK\\x05\\x06` EOCD trailer.",
+      },
+      {
+        title: "Unpack or reopen in Word / Python / Pandoc",
+        detail:
+          "Download the rebuilt `.docx` and test it in Microsoft Word, `python-docx`, or Pandoc—or extract individual XML/media files using `/tools/zip-salvage`.",
+      },
+    ],
+    cannotRecover: [
+      "Legacy binary `.doc` (OLE2) files or plain HTML/RTF documents that were mistakenly given a `.docx` extension.",
+      "ZIP64 archives exceeding browser memory limits (512 MB desktop / 150 MB mobile) or split multi-part archives.",
+      "Password-protected `.docx` files or streams cut off mid-deflate before `word/document.xml` completed.",
+    ],
+    faqs: [
+      {
+        question: "Why does `data.binary.get.runget` or `python-docx` mention EOCD?",
+        answer:
+          "All ZIP/DOCX parsers locate the 22-byte End of Central Directory (`PK\\x05\\x06`) first. If the file was truncated or isn't actually a ZIP package, they fail immediately before reading any document text.",
+      },
+      {
+        question: "What if the file isn't a corrupted DOCX, just renamed?",
+        answer:
+          "Use `/tools/file-identifier` to inspect the leading magic bytes locally. Many 'broken DOCX' downloads turn out to be legacy `.doc`, RTF, PDF, or HTML error pages saved with the wrong extension.",
+      },
+      {
+        question: "Does this also work for XLSX and PPTX containers?",
+        answer:
+          "Yes—`.xlsx`, `.docx`, `.pptx`, and `.epub` are all ZIP packages repaired by the exact same local header carver and EOCD builder.",
+      },
+      PRIVACY_FAQ("DOCX container"),
+    ],
+    relatedGuides: [
+      "zip-end-of-central-directory-not-found",
+      "word-found-unreadable-content-docx",
+    ],
+  },
+  {
+    slug: "windows-photos-cant-open-bmp-tiff",
+    formatSlug: "bmp",
+    alsoAppliesTo: ["tiff"],
+    headline: "Fix Windows Photos Can't Open BMP or TIFF ('Damaged, Corrupted, or Too Large')",
+    metaTitle: "Fix Windows Photos Can't Open BMP / TIFF Free - RepairAnyFile",
+    metaDescription:
+      "Fix Windows Photos 'damaged, corrupted, or too large' errors on BMP and TIFF images by repairing headers and IFD pointers locally—zero uploads.",
+    symptom:
+      "Windows Photos or Windows Photo Viewer reports: 'This file appears to be damaged, corrupted, or is too large' or 'It looks like we don't support this file format' when opening a `.bmp`, `.tif`, or `.tiff` image.",
+    intro:
+      "Windows Photos and legacy Photo Viewer are notorious for rejecting BMP and TIFF files that have minor header flaws, unusual color depths, or `.tif` vs `.tiff` handler quirks. Uncompressed BMP bitmaps store their exact file size (`bfSize`) and pixel-array offset inside a strict 14-byte header starting with `BM` (`42 4D`). TIFF archival scans chain metadata directories (`IFD0` → `next_ifd`) using byte order markers (`II`/`MM`) and magic version `42` (`2A 00`). If a single header byte is zeroed or a `next_ifd` pointer runs past EOF, Windows immediately flags the whole image as damaged. RepairAnyFile repairs both BMP and TIFF binary headers locally in WebAssembly so you can view and recover your images safely.",
+    howWeFixIt:
+      "For BMP files, `repair-image` restores the `BM` (`42 4D`) magic signature, recalculates the 32-bit little-endian `bfSize` field to match actual file length, and verifies the DIB header offset (`bfOffBits`). For TIFF files, it validates Intel/Motorola byte order (`II`/`MM`), restores magic version `42` (`0x002A`), and safely terminates out-of-bounds `IFD0` and chained `next_ifd` directory pointers while preserving every raw pixel strip untouched.",
+    causes: [
+      "A truncated save or SD card error left the BMP `BM` signature corrupted or `bfSize` set to `0` / mismatched length.",
+      "File recovery software carved a `.tif`/`.tiff` with an invalid magic version (`!= 42`) or an overflowing `next_ifd` pointer past EOF.",
+      "A high-bit-depth (16-bit/32-bit) or CMYK TIFF exceeds what Windows Photos supports natively—even when the image bytes are healthy.",
+      "A corrupted Windows Photos cache or `.tif` vs `.tiff` file-extension quirk triggered a false 'damaged or too large' warning.",
+    ],
+    steps: [
+      {
+        title: "Test whether the file is really damaged or just unsupported",
+        detail:
+          "Drop the `.bmp` or `.tif`/`.tiff` file above first. If RepairAnyFile reports it as **Healthy**, try renaming `.tif` ↔ `.tiff` or opening it in IrfanView / XnView—Windows Photos may simply lack support for that color profile.",
+      },
+      {
+        title: "Repair corrupted BMP or TIFF headers locally",
+        detail:
+          "If headers are damaged, WebAssembly restores BMP `BM`/`bfSize` fields or TIFF magic `42` and terminates overflowing `IFD` pointers completely offline in your browser.",
+      },
+      {
+        title: "Download and open (or salvage as PNG)",
+        detail:
+          "Download the repaired image and verify it in Windows Photos, IrfanView, or Photoshop. For BMP images rendered inline, you can also click 'Salvage as PNG' to lock in a clean universally viewable copy.",
+      },
+      {
+        title: "Reset Windows Photos if all files fail",
+        detail:
+          "If even healthy BMP/TIFF images fail on your PC, open Windows Settings → Apps → Installed Apps → Microsoft Photos → Advanced options → Repair (then Reset if needed).",
+      },
+    ],
+    cannotRecover: [
+      "0-byte files or uncompressed BMP/TIFF images whose actual pixel arrays were overwritten with zeros on disk.",
+      "Proprietary vendor-compressed TIFF variants whose pixel codecs are unsupported by standard desktop viewers.",
+      "Multi-gigabyte BigTIFF (`version 43`) files exceeding browser memory limits.",
+    ],
+    faqs: [
+      {
+        question: "Why does Windows Photos say a healthy TIFF is 'too large' or 'corrupted'?",
+        answer:
+          "Built-in Windows viewers struggle with 16-bit/32-bit channels, CMYK color modes, and occasional `.tif` vs `.tiff` handler glitches. Testing in IrfanView or running our container check quickly separates codec limits from real header corruption.",
+      },
+      {
+        question: "Does repairing a BMP or TIFF reduce image quality?",
+        answer:
+          "No. RepairAnyFile only patches container headers (`BM`/`bfSize` or TIFF magic `42`/`next_ifd`). Your raw pixel data is never re-compressed.",
+      },
+      {
+        question: "Are my scanned archival TIFFs uploaded anywhere?",
+        answer:
+          "No. All BMP and TIFF inspection and header repair executes 100% locally in your browser via Rust and WebAssembly.",
+      },
+      PRIVACY_FAQ("BMP or TIFF image"),
+    ],
+    relatedGuides: [
+      "bmp-ico-invalid-header",
+      "tiff-bad-magic-number-ifd-error",
+    ],
+  },
+  {
+    slug: "photoshop-tiff-bmp-could-not-open",
+    formatSlug: "tiff",
+    alsoAppliesTo: ["bmp"],
+    headline: "Fix Photoshop 'Not the Right Kind of Document' Error on TIFF & BMP",
+    metaTitle: "Fix Photoshop TIFF / BMP Cannot Open Error Free - RepairAnyFile",
+    metaDescription:
+      "Fix Adobe Photoshop 'not the right kind of document' errors on TIFF and BMP files by repairing magic headers, bfSize, and IFD pointers locally.",
+    symptom:
+      "Adobe Photoshop displays: 'Could not complete your request because it is not the right kind of document' or 'Could not open because the file-format module cannot parse the file' when opening a `.tif`, `.tiff`, or `.bmp` image.",
+    intro:
+      "Unlike general photo viewers, Adobe Photoshop checks exact binary signatures inside `.tiff` and `.bmp` files before handing them off to its format plugin—often ignoring the filename extension entirely. If a `.tiff` has a flipped byte-order marker (`II`/`MM`), a broken magic version `42` (`2A 00`), or a corrupted `IFD0` chain—or if a `.bmp` has damaged `BM` (`42 4D`) bytes or a wrong `bfSize`—Photoshop throws 'not the right kind of document'. RepairAnyFile repairs those exact headers locally in Rust and WebAssembly without modifying a single pixel or uploading your artwork.",
+    howWeFixIt:
+      "First, `repair-core` inspects leading magic bytes (with extension fallback if the signature itself was overwritten) so misidentified `.tif`/`.bmp` files route to the right engine. Inside `repair-image`, TIFF repairs restore byte order + magic `42` and terminate overflowing `IFD` directory pointers, while BMP repairs restore the `BM` signature and recalculate `bfSize` from the real byte count. You can also inspect the exact leading hex bytes with `/tools/file-identifier` to see whether the file is actually a renamed JPEG, PNG, or WebP.",
+    causes: [
+      "The file is actually a JPEG, PNG, or WebP photo saved with a `.tif` or `.bmp` extension—Photoshop rejects it because the magic bytes don't match.",
+      "A camera export, scanner crash, or recovery tool corrupted TIFF magic version `42` or left an out-of-bounds `next_ifd` pointer past EOF.",
+      "A BMP header's `BM` signature or 32-bit `bfSize` field was zeroed or corrupted during an interrupted transfer.",
+      "A corrupted Photoshop preference cache or third-party format plugin conflicted with an otherwise healthy file.",
+    ],
+    steps: [
+      {
+        title: "Check the real file signature first",
+        detail:
+          "Drop the file into `/tools/file-identifier` to verify its leading hex bytes. If it actually starts with `FF D8 FF` (JPEG) or `89 50 4E 47` (PNG), simply renaming the extension fixes Photoshop immediately.",
+      },
+      {
+        title: "Repair corrupted TIFF or BMP headers",
+        detail:
+          "Drop the genuine `.tif`/`.tiff` or `.bmp` above. WebAssembly repairs magic `42` / `IFD0` pointers (TIFF) or `BM` / `bfSize` (BMP) completely offline in your browser.",
+      },
+      {
+        title: "Download and open manually in Photoshop",
+        detail:
+          "Save the repaired copy and use File → Open inside Photoshop (rather than double-clicking). If Photoshop still warns about a plugin, hold `Shift` while launching Photoshop to skip third-party plugins temporarily.",
+      },
+      {
+        title: "Cross-check with GIMP or Photopea",
+        detail:
+          "If Photoshop remains picky about legacy TIFF compression tags, opening the repaired file in GIMP, IrfanView, or Photopea and re-saving as a fresh TIFF often clears strict parser warnings.",
+      },
+    ],
+    cannotRecover: [
+      "Files whose actual compressed LZW/ZIP/pixel image strips were overwritten with zeros or truncated mid-scan.",
+      "Proprietary RAW camera files (`.cr3`, `.nef`, `.arw`) that were mistakenly renamed to `.tiff`.",
+      "BigTIFF (`version 43`) files exceeding safe browser memory limits.",
+    ],
+    faqs: [
+      {
+        question: "Why does Photoshop say 'not the right kind of document' on a real TIFF?",
+        answer:
+          "Either the TIFF header magic (`II*\\0` / `MM\\0*`) or `IFD0` directory pointer is corrupted, or another format (like a WebP or JPEG from a website) was accidentally saved with a `.tif` extension.",
+      },
+      {
+        question: "How can I check if my TIFF/BMP is actually a renamed WebP or JPEG?",
+        answer:
+          "Run it through `/tools/file-identifier`—it reads the real magic bytes locally in milliseconds and shows the true format without uploading anything.",
+      },
+      {
+        question: "Will this touch my layers or color profile inside a TIFF?",
+        answer:
+          "No. RepairAnyFile only fixes broken header magic, `bfSize`, and out-of-bounds `IFD` pointers; all intact image strips and embedded profiles remain untouched.",
+      },
+      PRIVACY_FAQ("TIFF or BMP image"),
+    ],
+    relatedGuides: [
+      "tiff-bad-magic-number-ifd-error",
+      "bmp-ico-invalid-header",
+      "photoshop-psd-not-compatible",
+    ],
+  },
+  {
+    slug: "python-badzipfile-file-is-not-a-zip-file",
+    formatSlug: "zip",
+    alsoAppliesTo: ["docx", "xlsx", "epub"],
+    headline: "Fix Python zipfile.BadZipFile: File is not a zip file",
+    metaTitle: "Fix zipfile.BadZipFile: File Is Not a Zip File - RepairAnyFile",
+    metaDescription:
+      "Fix Python zipfile.BadZipFile: File is not a zip file errors on ZIP, DOCX, XLSX, and EPUB archives by rebuilding missing EOCD headers locally.",
+    symptom:
+      "Python's `zipfile.ZipFile()`, `openpyxl`, `python-docx`, `pandas.read_excel()`, or `ebooklib` raises `zipfile.BadZipFile: File is not a zip file` when opening a `.zip`, `.docx`, `.xlsx`, or `.epub` archive.",
+    intro:
+      "In Python, `zipfile.ZipFile` does not actually read from the beginning of the file first—it seeks to the end and scans backward for the 4-byte End of Central Directory (`PK\\x05\\x06`, hex `50 4B 05 06`) signature. Whenever a download stops early, a cloud sync cuts off trailing bytes, or a tool writes a slightly corrupted EOCD offset, Python immediately throws `zipfile.BadZipFile: File is not a zip file` even though most local file entries (`50 4B 03 04`) inside the archive are still intact. RepairAnyFile scans the entire binary stream locally in Rust and WebAssembly to rebuild the Central Directory and EOCD so Python, `unzip`, and Office can read every surviving entry again.",
+    howWeFixIt:
+      "The `repair-sheet` engine walks the raw byte stream looking for valid Local File Header signatures (`50 4B 03 04`), validates each entry's compressed/uncompressed length and CRC32 against actual payload bytes, skips truncated tail records safely, and appends a freshly computed Central Directory (`50 4B 01 02`) plus a spec-compliant EOCD (`50 4B 05 06`). Because ZIP, DOCX, XLSX, and EPUB all share the same container format, the rebuilt file opens cleanly in `zipfile.ZipFile` as long as the internal compressed payloads survived.",
+    causes: [
+      "An interrupted HTTP download, S3 upload, or CI artifact transfer clipped the final bytes containing the End of Central Directory (`EOCD`) record.",
+      "The file is actually an HTML error page (e.g., HTTP 404/403 login wall), plain CSV, or legacy `.xls`/`.doc` (OLE2 compound file) saved with a `.zip`, `.xlsx`, or `.docx` extension.",
+      "A script opened a file with `ZipFile(path, 'w')` and crashed or exited before the context manager called `.close()` to flush the central directory.",
+      "An email gateway or antivirus scanner modified or truncated trailing padding bytes after the last ZIP entry.",
+    ],
+    steps: [
+      {
+        title: "Verify the file is really a ZIP container",
+        detail:
+          "Drop the file into `/tools/file-identifier` (or check its first 4 bytes in a terminal). Genuine ZIP, DOCX, XLSX, and EPUB files start with `50 4B 03 04` (`PK`). If it starts with `3C 21 44 4F` (`<!DO`) it is an HTML error page; if it starts with `D0 CF 11 E0` it is a legacy `.xls`/`.doc` file.",
+      },
+      {
+        title: "Rebuild the Central Directory and EOCD locally",
+        detail:
+          "If the header starts with `PK`, drop the file into the repair dropzone above. WebAssembly scans all intact `50 4B 03 04` local entries and writes a brand-new Central Directory and `50 4B 05 06` EOCD trailer without uploading your data.",
+      },
+      {
+        title: "Re-test in Python",
+        detail:
+          "Download the repaired file and run `python -c \"import zipfile; print(zipfile.ZipFile('fixed.zip').namelist())\"`. You can also verify individual CRCs with `.testzip()` (it returns `None` when every entry passes).",
+      },
+      {
+        title: "Salvage surviving entries if a single entry is truncated",
+        detail:
+          "For multi-file archives where one inner file was cut off mid-stream, open the rebuilt file in `/tools/zip-salvage` to extract every intact file individually instead of letting `extractall()` abort on the damaged member.",
+      },
+    ],
+    cannotRecover: [
+      "HTML error pages, empty 0-byte files, or legacy `.xls`/`.doc` binary documents that were never ZIP archives in the first place.",
+      "Password-encrypted ZIP entries when the password is unknown or the compressed stream itself was overwritten with zeros.",
+      "ZIP64 archives larger than browser memory limits (or truncated before the very first Local File Header).",
+    ],
+    faqs: [
+      {
+        question: "Why does pandas.read_excel or openpyxl throw BadZipFile on an .xlsx file?",
+        answer:
+          "Because `.xlsx` is a ZIP archive under the hood. Both libraries call Python's `zipfile.ZipFile()`, which fails immediately if the trailing EOCD record is missing or if the server actually returned an HTML/CSV/legacy `.xls` file.",
+      },
+      {
+        question: "How do I avoid BadZipFile when writing ZIPs in Python?",
+        answer:
+          "Always use a context manager (`with zipfile.ZipFile(path, 'w') as zf:`) and write to a temporary file before atomically renaming it (`os.replace`) so crashes never leave a half-written archive without an EOCD.",
+      },
+      {
+        question: "Will repairing the EOCD preserve internal filenames and folder paths?",
+        answer:
+          "Yes. Every intact Local File Header stores its own relative path, flags, and compression method, so rebuilding the Central Directory restores the original directory structure verbatim.",
+      },
+      PRIVACY_FAQ("ZIP, DOCX, XLSX, or EPUB file"),
+    ],
+    relatedGuides: [
+      "zip-end-of-central-directory-not-found",
+      "zip-unexpected-end-of-archive",
+      "docx-cant-unpack-eocd-signature",
+    ],
+  },
+  {
+    slug: "ffmpeg-moov-atom-not-found",
+    formatSlug: "mp4",
+    alsoAppliesTo: ["mov", "m4a"],
+    headline: "Fix FFmpeg 'moov atom not found' Error on MP4, MOV & M4A",
+    metaTitle: "Fix FFmpeg 'moov atom not found' Error Free - RepairAnyFile",
+    metaDescription:
+      "Fix FFmpeg 'moov atom not found' errors on MP4, MOV, and M4A recordings using a local reference file to rebuild the missing index—0 bytes uploaded.",
+    symptom:
+      "Running `ffmpeg -i video.mp4` or `ffprobe` fails immediately with `[mov,mp4,m4a,3gp,3g2,mj2 @ 0x...] moov atom not found` and `Invalid data found when processing input`.",
+    intro:
+      "FFmpeg and `ffprobe` cannot demux an MP4, MOV, or M4A file without its `moov` atom—the index box that maps every H.264/HEVC video frame and AAC audio packet inside the raw `mdat` media payload. Cameras, screen recorders, and live-stream capture tools normally write `moov` only when recording stops cleanly. If power fails, the SD card fills up, or an FFmpeg process is killed with `SIGKILL` before finalizing, the `mdat` bytes remain on disk, but the `moov` index is missing or empty—triggering `moov atom not found` on every FFmpeg command.",
+    howWeFixIt:
+      "RepairAnyFile's `repair-video` ISOBMFF engine handles both simple header-offset damage and completely missing `moov` atoms. First it validates box lengths (`ftyp`, `mdat`, `moov`, `wide`, `free`), fixes truncated or zeroed 32-bit `mdat` sizes, and strips corrupt trailing garbage. When the `moov` box is completely absent, you can optionally supply a short **healthy reference clip** recorded by the exact same device and settings—the engine borrows the codec configuration (`avcC`/`hvcC`/`esds`), timescales, and sample table template and re-indexes the surviving `mdat` stream in WebAssembly.",
+    causes: [
+      "A camera, drone, dashcam, or phone battery died or lost power before writing the final `moov` atom at the end of the file.",
+      "An `ffmpeg` recording or remux job was force-killed (`SIGKILL` / `kill -9`) instead of stopping cleanly with `q` or `SIGINT`, leaving an unfinalized `mdat` box.",
+      "An interrupted download or transfer stopped before reaching the tail of a non-faststart MP4/MOV/M4A file.",
+      "The file is actually an incomplete chunk or encrypted/DRM-wrapped stream rather than a standard ISOBMFF container.",
+    ],
+    steps: [
+      {
+        title: "Confirm whether moov is missing or just damaged",
+        detail:
+          "Drop the broken MP4, MOV, or M4A file into the repair dropzone above. If only the box sizes or `ftyp` header are corrupted, RepairAnyFile fixes them automatically in one click.",
+      },
+      {
+        title: "Provide a healthy reference clip if prompted",
+        detail:
+          "When `moov` is completely missing, attach a short playable clip (even 2–3 seconds works) recorded on the same camera, phone, or OBS profile with identical resolution, frame rate, and codec settings.",
+      },
+      {
+        title: "Preview and verify in the browser",
+        detail:
+          "Once WebAssembly writes the reconstructed `moov` atom, preview playback directly on the page before downloading the repaired file.",
+      },
+      {
+        title: "Re-mux with FFmpeg faststart for streaming",
+        detail:
+          "After downloading, optionally run `ffmpeg -i fixed.mp4 -c copy -movflags +faststart streamable.mp4` to move the `moov` atom to the front of the file without re-encoding.",
+      },
+    ],
+    cannotRecover: [
+      "Files whose `mdat` media payload contains all zeros (`00 00 00 ...`) or random overwritten sectors from a formatted card.",
+      "Rebuilding a missing `moov` atom accurately without a matching healthy reference clip from the same encoder profile.",
+      "Files larger than your browser tab's available WebAssembly memory (for multi-gigabyte footage, use desktop tools like `untrunc`).",
+    ],
+    faqs: [
+      {
+        question: "Can FFmpeg itself fix 'moov atom not found'?",
+        answer:
+          "No. FFmpeg requires an existing `moov` box to parse track codecs and frame offsets, so flags like `-err_detect ignore_err` or `-c copy` fail with the exact same error before reading a single frame.",
+      },
+      {
+        question: "What makes a good reference video for moov reconstruction?",
+        answer:
+          "A short playable clip recorded by the exact same camera, phone, or OBS encoder settings—matching codec (H.264/HEVC), resolution, frame rate, and audio sample rate.",
+      },
+      {
+        question: "Why does faststart prevent this error during uploads?",
+        answer:
+          "With `-movflags +faststart`, the `moov` atom sits near the start of the file instead of the end, so even partially downloaded clips remain readable in browsers and players.",
+      },
+      PRIVACY_FAQ("MP4, MOV, or M4A recording"),
+    ],
+    relatedGuides: [
+      "mp4-moov-atom-not-found",
+      "quicktime-cannot-open-mov",
+      "m4a-audio-wont-play",
+    ],
+  },
+  {
+    slug: "jpeg-not-a-jpeg-file-starts-with",
+    formatSlug: "jpeg",
+    headline: "Fix 'Not a JPEG file: starts with 0x...' (libjpeg / Pillow / OpenCV)",
+    metaTitle: "Fix 'Not a JPEG File: Starts With 0x...' Error - RepairAnyFile",
+    metaDescription:
+      "Fix libjpeg, Pillow, and OpenCV 'Not a JPEG file: starts with 0x...' errors by repairing missing SOI headers or identifying the real file format locally.",
+    symptom:
+      "Image pipelines using `libjpeg`, `libjpeg-turbo`, Python Pillow (`PIL.UnidentifiedImageError`), ImageMagick, or OpenCV fail with `Not a JPEG file: starts with 0x...` (common codes include `0x00 0x00`, `0x89 0x50`, `0x52 0x49`, or `0x3c 0x21`).",
+    intro:
+      "Every compliant JPEG file must start with the 2-byte Start of Image (`SOI`) marker `FF D8`, followed immediately by a valid marker segment starting with `FF` (such as `FF E0` for JFIF, `FF E1` for EXIF, or `FF DB` for quantization tables). When `libjpeg` reads any other two leading bytes, it aborts immediately and prints those exact hex bytes in the error message. Sometimes the JPEG data is simply missing or prepended with junk bytes; other times the file isn't a JPEG at all—just a PNG, WebP, HEIC, or HTML error page wearing a `.jpg` extension.",
+    howWeFixIt:
+      "RepairAnyFile inspects the exact leading bytes first. If valid JPEG markers (`FF E0`, `FF E1`, `FF DB`, `FF C0`, `FF DA`) exist after leading garbage or corrupted header bytes, the `repair-image` JPEG engine strips the stray prefix, restores the `FF D8` Start of Image marker, balances missing `FF D9` End of Image trailers, and confirms the result renders inside the browser. If the bytes actually belong to PNG (`89 50`), WebP (`52 49`), GIF (`47 49`), BMP (`42 4D`), or HEIC (`ftyp`), it identifies the true format immediately so you don't waste time trying to decode it as JPEG.",
+    causes: [
+      "A `.jpg` file is actually a PNG (`0x89 0x50`), WebP (`0x52 0x49`), GIF (`0x47 0x49`), or HEIC photo downloaded with the wrong file extension.",
+      "An API or scraper saved an HTTP error page (`0x3c 0x21` = `<!`, or `0x7b 0x22` = `{\"`) directly to disk as `image.jpg`.",
+      "Leading null bytes (`0x00 0x00`) or garbage bytes were prepended during a broken upload, buffer concatenation, or SD-card recovery.",
+      "A truncated or corrupted first sector overwrote the `FF D8` SOI marker while leaving the rest of the JPEG markers and entropy-coded scan intact.",
+    ],
+    steps: [
+      {
+        title: "Decode the two hex bytes from the error message",
+        detail:
+          "`0x89 0x50` = PNG, `0x52 0x49` = WebP (RIFF), `0x47 0x49` = GIF, `0x42 0x4d` = BMP, `0x3c 0x21` = HTML (`<!`), `0x7b 0x22` = JSON (`{\"`), `0x00 0x00` = zeroed/corrupted header or HEIC/MP4 `ftyp` box.",
+      },
+      {
+        title: "Verify the full signature in File Identifier",
+        detail:
+          "Drop the file into `/tools/file-identifier` to see its first bytes and true detected format offline. If it is actually a PNG or WebP, renaming the extension or converting it fixes `libjpeg` immediately.",
+      },
+      {
+        title: "Repair damaged or missing SOI headers",
+        detail:
+          "For genuine JPEGs starting with `0x00 0x00` or stray prefix bytes, drop the file above. WebAssembly strips leading junk, restores `FF D8`, appends a missing `FF D9` EOI trailer if needed, and displays a live visual preview.",
+      },
+      {
+        title: "Validate in Pillow / OpenCV after downloading",
+        detail:
+          "Download the repaired image and re-run `PIL.Image.open('fixed.jpg').verify()` or `cv2.imread('fixed.jpg')` in your pipeline.",
+      },
+    ],
+    cannotRecover: [
+      "HTML/JSON error responses (`0x3c 0x21` / `0x7b 0x22`) that never contained image data.",
+      "Files whose entire quantization (`DQT`) and Huffman (`DHT`) tables were wiped alongside the header and never appear anywhere in the file.",
+      "All-zero files recovered from deleted/TRIMmed SSD sectors.",
+    ],
+    faqs: [
+      {
+        question: "What does 'starts with 0x89 0x50' mean?",
+        answer:
+          "It means the file is actually a PNG image (magic bytes `89 50 4E 47`) saved with a `.jpg` extension. Renaming it to `.png` or opening it via Pillow/ImageMagick fixes the error.",
+      },
+      {
+        question: "What does 'starts with 0x52 0x49' mean?",
+        answer:
+          "Those are the ASCII letters `RI` from `RIFF`, which almost always means a WebP image downloaded from the web with a `.jpg` filename.",
+      },
+      {
+        question: "Can RepairAnyFile fix 'starts with 0x00 0x00'?",
+        answer:
+          "Yes, if valid JPEG markers (`FF E0`, `FF DB`, `FF C0`, `FF DA`) still survive later in the file. If the entire file is zeros, no image data remains to recover.",
+      },
+      PRIVACY_FAQ("JPEG image"),
+    ],
+    relatedGuides: [
+      "jpeg-invalid-marker",
+      "photoshop-invalid-jpeg-marker",
+      "windows-photos-unsupported-file-format",
+    ],
+  },
+  {
+    slug: "wav-file-riff-header-corrupted-audacity",
+    formatSlug: "wav",
+    headline: "Fix Audacity & Python wave.Error: 'file does not start with RIFF id'",
+    metaTitle: "Fix WAV 'Does Not Start With RIFF ID' Error Free - RepairAnyFile",
+    metaDescription:
+      "Fix Python wave.Error and Audacity 'file does not start with RIFF id' errors on WAV recordings by restoring RIFF/WAVE headers locally.",
+    symptom:
+      "Python's `wave.open()` raises `wave.Error: file does not start with RIFF id`, or Audacity displays an import error when trying to open a `.wav` recording.",
+    intro:
+      "Standard uncompressed WAV files follow Microsoft's RIFF container format: the first 4 bytes must spell `RIFF` (`52 49 46 46`), followed by a 32-bit little-endian file size, followed by `WAVE` (`57 41 56 45`). Python's built-in `wave` module and many DAWs reject the file immediately if those first bytes are zeroed, flipped, shifted, or belong to another audio format like MP3, M4A, or FLAC. RepairAnyFile restores broken `RIFF`/`WAVE` headers and recalculates `riff_size` and `data` chunk lengths completely offline in your browser—while leaving healthy WAVs with trailing metadata (`LIST`, `bext`, `id3 `) byte-for-byte unchanged.",
+    howWeFixIt:
+      "The `repair-audio` engine uses shared RIFF helpers from `repair-core` to inspect the leading signature, validate the `fmt ` chunk, locate the audio `data` chunk, and fix wrong `RIFF` or `data` chunk sizes when recording ended abruptly. If trailing broadcast metadata chunks (`LIST`, `bext`, `id3 `) already match the valid `data` length, RepairAnyFile preserves them untouched so healthy files come back byte-identical. You can listen immediately via the inline `<audio>` preview before downloading.",
+    causes: [
+      "A voice recorder, field mixer, or browser audio capture crashed before writing the final `RIFF` header and `data` chunk size.",
+      "The file is actually an MP3, M4A/AAC, OGG, FLAC, or WebM audio stream renamed to `.wav` (Python's `wave` module only reads uncompressed PCM RIFF/WAVE).",
+      "A transfer tool prepended stray bytes or zeroed out the first 4–12 bytes of the WAV file.",
+      "The file is a raw headerless PCM audio dump (e.g., exported without RIFF headers) that needs container framing.",
+    ],
+    steps: [
+      {
+        title: "Check the actual audio format signature",
+        detail:
+          "Drop the file into `/tools/file-identifier` to see its true leading bytes. If it starts with `ID3` or `FF FB` (MP3), `fLaC` (FLAC), or `ftyp` (M4A), rename the extension or convert it to WAV with FFmpeg (`ffmpeg -i input -c:a pcm_s16le fixed.wav`).",
+      },
+      {
+        title: "Repair corrupted RIFF / WAVE headers locally",
+        detail:
+          "If it really is a damaged `.wav` file (broken `RIFF`, `WAVE`, or wrong chunk size), drop it above. WebAssembly repairs the RIFF header and chunk lengths in milliseconds with zero uploads.",
+      },
+      {
+        title: "Preview playback before downloading",
+        detail:
+          "Use the built-in browser audio player to confirm speech, music, and volume levels sound clean without static or speed shifts.",
+      },
+      {
+        title: "Re-test in Python or Audacity",
+        detail:
+          "Download the repaired `.wav` and open it with `wave.open('fixed.wav', 'rb')` or File → Open in Audacity.",
+      },
+    ],
+    cannotRecover: [
+      "Non-WAV formats (MP3, AAC, M4A, OGG, Opus, WebM) that were simply given a `.wav` extension—they need transcoding, not header repair.",
+      "WAV files whose raw PCM audio `data` chunk was overwritten with zeros or random noise.",
+      "RF64 / W64 files exceeding 4 GB (32-bit RIFF size limit).",
+    ],
+    faqs: [
+      {
+        question: "Why does Python wave.open say 'file does not start with RIFF id'?",
+        answer:
+          "Because Python's standard `wave` module checks that bytes `0..4` equal `b'RIFF'` immediately. Any corrupted header, leading garbage, or non-WAV codec triggers this exact exception.",
+      },
+      {
+        question: "Will RepairAnyFile alter a healthy WAV that has LIST or ID3 metadata?",
+        answer:
+          "No. When the `data` chunk length is valid and aligned to `block_align` followed by intact metadata chunks, the WAV engine leaves the file byte-for-byte identical.",
+      },
+      {
+        question: "What if Audacity says the file is valid raw data instead of WAV?",
+        answer:
+          "If the `fmt ` header is completely gone, Audacity's File → Import → Raw Data lets you manually specify sample rate (e.g., 44100/48000 Hz), channels, and signed 16-bit PCM to salvage the audio.",
+      },
+      PRIVACY_FAQ("WAV audio recording"),
+    ],
+    relatedGuides: [
+      "wav-file-no-sound-header-corrupted",
+      "mp3-skipping-corrupted-frames",
+      "m4a-audio-wont-play",
+    ],
+  },
+  {
+    slug: "json-unexpected-token-trailing-comma",
+    formatSlug: "json",
+    headline: "Fix JSON 'SyntaxError: Unexpected token' & Trailing Comma Errors",
+    metaTitle: "Fix JSON Unexpected Token & Trailing Comma Free - RepairAnyFile",
+    metaDescription:
+      "Fix JSON 'SyntaxError: Unexpected token', trailing commas, single quotes, and unclosed brackets 100% locally in your browser—no data uploaded.",
+    symptom:
+      "JavaScript `JSON.parse()` throws `SyntaxError: Unexpected token`, `Expected property name or '}'`, or Python `json.loads()` raises `json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes`.",
+    intro:
+      "Strict RFC 8259 JSON allows almost no tolerance for hand-edited or log-stream syntax quirks. A single trailing comma before `}` or `]`, an unquoted key, a JavaScript comment (`//`), a stray non-breaking space, or a truncated closing brace breaks `JSON.parse()`, `jq`, and Python's `json.loads()` immediately. Developers often paste sensitive API payloads, config files, or database exports into random online formatters without realizing they are uploading secrets to a third-party server. RepairAnyFile fixes broken JSON syntax 100% locally in Rust and WebAssembly—zero bytes leave your device.",
+    howWeFixIt:
+      "The `repair-sheet` JSON engine strips UTF-8 BOMs and illegal control characters, removes trailing commas before `}` and `]`, balances unclosed quotes, braces, and brackets left behind by truncated exports, and verifies the resulting output parses cleanly under strict JSON rules. You can also inspect and validate the fixed structure side-by-side without risking API keys, tokens, or user data.",
+    causes: [
+      "A hand-edited config or fixture file contains a trailing comma after the last property in an object or array (`{\"a\": 1,}`).",
+      "An API response, CLI log, or database dump was truncated mid-write, leaving unclosed quotes, `{`, or `[` delimiters.",
+      "JavaScript-style single quotes, unquoted object keys, or `//` / `/* */` comments leaked into a strict `.json` file.",
+      "A UTF-8 Byte Order Mark (`EF BB BF`) or invisible control byte broke a strict parser at column 1.",
+    ],
+    steps: [
+      {
+        title: "Repair the JSON file locally",
+        detail:
+          "Drop the broken `.json` file into the repair dropzone above. WebAssembly strips BOMs/trailing commas, repairs truncated brackets/quotes, and verifies valid JSON syntax strictly inside your browser tab.",
+      },
+      {
+        title: "Inspect structural diffs if needed",
+        detail:
+          "Use `/tools/data-validator` to check exact line/column parse status or `/tools/hex-diff` to compare the original bytes against the repaired file before putting it back into production.",
+      },
+      {
+        title: "Download and re-run your parser",
+        detail:
+          "Verify the repaired copy passes `JSON.parse()`, `python -m json.tool fixed.json`, or `jq . fixed.json` with exit code `0`.",
+      },
+      {
+        title: "Prevent future syntax regressions in CI",
+        detail:
+          "Add a lightweight `jq empty config.json` or `node -e \"JSON.parse(require('fs').readFileSync('config.json','utf8'))\"` check to your commit hook or CI pipeline so trailing commas and unclosed braces are caught before deployment.",
+      },
+    ],
+    cannotRecover: [
+      "Truncated JSON files whose missing payload values were never written to disk (closing brackets restore syntax, not lost fields).",
+      "Files that are actually HTML error pages, binary Protobuf/MessagePack blobs, or encrypted payloads renamed to `.json`.",
+      "Deeply ambiguous prose or log fragments mixed with multiple unseparated JSON objects (for NDJSON / JSON Lines, validate each line separately with `jq`).",
+    ],
+    faqs: [
+      {
+        question: "Why is pasting broken JSON into random online formatters risky?",
+        answer:
+          "Config files and API exports often contain API keys, JWTs, emails, or internal IDs. RepairAnyFile runs entirely client-side via WebAssembly, so even sensitive `.json` files never touch a server.",
+      },
+      {
+        question: "Does standard JSON allow trailing commas or comments?",
+        answer:
+          "No. RFC 8259 forbids both trailing commas and `//` or `/* */` comments. Use JSONC or JSON5 only when your parser explicitly supports them.",
+      },
+      {
+        question: "What causes 'Unexpected token' right at position 0?",
+        answer:
+          "Most often a UTF-8 BOM (`\\uFEFF`) at the start of the file, or an HTML error response (`<` / `<!DOCTYPE html>`) returned instead of JSON.",
+      },
+      PRIVACY_FAQ("JSON file"),
+    ],
+    relatedGuides: [
+      "json-unexpected-end-of-json-input",
+      "csv-garbled-encoding-unclosed-quotes",
+      "xml-svg-parsing-error-mismatched-tag",
     ],
   },
 ];

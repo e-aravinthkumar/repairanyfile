@@ -11,7 +11,9 @@ pub fn repair_sheet(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx | FileFormat::Zip => {
             repair_zip_container(format, bytes)
         }
+        FileFormat::Epub => repair_epub(bytes),
         FileFormat::Pdf => repair_pdf(bytes),
+        FileFormat::Ai => repair_ai(bytes),
         FileFormat::Csv => repair_csv(bytes),
         FileFormat::Json => repair_json(bytes),
         FileFormat::Xml | FileFormat::Svg => repair_markup(format, bytes),
@@ -76,6 +78,124 @@ fn has_valid_eocd(bytes: &[u8]) -> bool {
         return bytes.get(cd_offset..cd_offset + 4) == Some(&CENTRAL_DIR_SIG);
     }
     true
+}
+
+fn parse_epub_entries(bytes: &[u8]) -> (bool, bool, Vec<String>) {
+    let mut issues = Vec::new();
+    let mut first_is_valid_mimetype = false;
+    let mut has_container_xml = false;
+    let mut idx = 0usize;
+    let mut entry_num = 0usize;
+    while idx + 30 <= bytes.len() {
+        let Some(rel) = bytes[idx..].windows(4).position(|w| w == LOCAL_FILE_SIG) else {
+            break;
+        };
+        let pos = idx + rel;
+        if pos + 30 > bytes.len() {
+            break;
+        }
+        let method = u16::from_le_bytes([bytes[pos + 8], bytes[pos + 9]]);
+        let comp_size = u32::from_le_bytes([
+            bytes[pos + 18],
+            bytes[pos + 19],
+            bytes[pos + 20],
+            bytes[pos + 21],
+        ]) as usize;
+        let name_len = u16::from_le_bytes([bytes[pos + 26], bytes[pos + 27]]) as usize;
+        let extra_len = u16::from_le_bytes([bytes[pos + 28], bytes[pos + 29]]) as usize;
+        let name_start = pos + 30;
+        let name_end = name_start.saturating_add(name_len);
+        if name_end > bytes.len() {
+            break;
+        }
+        let name = &bytes[name_start..name_end];
+        let data_start = name_end.saturating_add(extra_len);
+        let data_end = data_start.saturating_add(comp_size);
+
+        if entry_num == 0 {
+            if name != b"mimetype" {
+                issues.push(
+                    "First EPUB entry is not `mimetype` (EPUB spec requires `mimetype` first)"
+                        .to_string(),
+                );
+            } else if method != 0 {
+                issues.push(
+                    "EPUB `mimetype` entry is compressed (must be stored uncompressed, method 0)"
+                        .to_string(),
+                );
+            } else if extra_len != 0 {
+                issues.push(
+                    "EPUB `mimetype` entry has unexpected extra-field padding".to_string(),
+                );
+            } else if bytes.get(data_start..data_end) != Some(b"application/epub+zip") {
+                issues.push(
+                    "EPUB `mimetype` payload does not equal `application/epub+zip`".to_string(),
+                );
+            } else {
+                first_is_valid_mimetype = true;
+            }
+        }
+        if name == b"META-INF/container.xml" {
+            has_container_xml = true;
+        }
+
+        entry_num += 1;
+        idx = if data_end > pos + 4 && data_end <= bytes.len() {
+            data_end
+        } else {
+            pos + 4
+        };
+    }
+
+    if entry_num == 0 {
+        issues.push("No readable ZIP local entries found inside EPUB".to_string());
+    }
+    if !has_container_xml {
+        issues.push("Missing required `META-INF/container.xml` entry inside EPUB".to_string());
+    }
+    (first_is_valid_mimetype, has_container_xml, issues)
+}
+
+fn repair_epub(bytes: &[u8]) -> RepairOutcome {
+    let mut outcome = repair_zip_container(FileFormat::Epub, bytes);
+    let (valid_mime, has_container, epub_issues) = parse_epub_entries(&outcome.data);
+
+    if !epub_issues.is_empty() {
+        outcome.report.issues_found.extend(epub_issues);
+        if outcome.report.status == RepairStatus::Healthy {
+            outcome.report.status = RepairStatus::PartiallyRepaired;
+            outcome.report.plain_summary =
+                "EPUB ZIP structure is valid, but EPUB spec checks found issues (see details)."
+                    .to_string();
+        } else if outcome.report.status == RepairStatus::Repaired {
+            outcome.report.status = RepairStatus::PartiallyRepaired;
+            outcome.report.plain_summary =
+                "Rebuilt EPUB ZIP directory, but EPUB spec checks flagged missing/invalid metadata entries."
+                    .to_string();
+        }
+    } else if valid_mime && has_container {
+        outcome
+            .report
+            .actions_taken
+            .push("Verified first entry is uncompressed `mimetype` = `application/epub+zip` and `META-INF/container.xml` exists".to_string());
+        if outcome.report.status == RepairStatus::Healthy {
+            outcome.report.plain_summary =
+                "EPUB container, uncompressed `mimetype`, and `META-INF/container.xml` are valid."
+                    .to_string();
+        }
+    }
+    outcome.report.detected_format = FileFormat::Epub;
+    outcome
+}
+
+fn repair_ai(bytes: &[u8]) -> RepairOutcome {
+    let mut outcome = repair_pdf(bytes);
+    outcome.report.detected_format = FileFormat::Ai;
+    outcome.report.notes.push(
+        "Modern Adobe Illustrator (.ai) files are PDF-compatible containers. Legacy pre-CS PostScript-only .ai files cannot be rebuilt with PDF xref logic."
+            .to_string(),
+    );
+    outcome
 }
 
 /// Carves Local File Headers (`PK\x03\x04`) and rebuilds the ZIP Central Directory & EOCD
@@ -1107,5 +1227,122 @@ mod tests {
     fn rejects_undersized_sqlite_as_unrecoverable() {
         let outcome = repair_sheet(FileFormat::Sqlite, b"SQLite format 3\0short");
         assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    fn build_local_entry(name: &[u8], method: u16, payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&LOCAL_FILE_SIG);
+        out.extend_from_slice(&20u16.to_le_bytes()); // version
+        out.extend_from_slice(&0u16.to_le_bytes()); // flags
+        out.extend_from_slice(&method.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        out.extend_from_slice(&0u32.to_le_bytes()); // crc32
+        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        out.extend_from_slice(name);
+        out.extend_from_slice(payload);
+        out
+    }
+
+    fn build_epub(include_eocd: bool, mime_method: u16, include_container: bool) -> Vec<u8> {
+        let mut entries: Vec<(Vec<u8>, u16, Vec<u8>)> = vec![(
+            b"mimetype".to_vec(),
+            mime_method,
+            b"application/epub+zip".to_vec(),
+        )];
+        if include_container {
+            entries.push((
+                b"META-INF/container.xml".to_vec(),
+                0,
+                b"<container/>".to_vec(),
+            ));
+        }
+        let mut zip = Vec::new();
+        let mut offsets = Vec::new();
+        for (name, method, payload) in &entries {
+            offsets.push(zip.len() as u32);
+            zip.extend_from_slice(&build_local_entry(name, *method, payload));
+        }
+        if include_eocd {
+            let cd_start = zip.len() as u32;
+            for ((name, method, payload), off) in entries.iter().zip(offsets.iter()) {
+                zip.extend_from_slice(&CENTRAL_DIR_SIG);
+                zip.extend_from_slice(&20u16.to_le_bytes());
+                zip.extend_from_slice(&20u16.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&method.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u32.to_le_bytes());
+                zip.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+                zip.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+                zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u16.to_le_bytes());
+                zip.extend_from_slice(&0u32.to_le_bytes());
+                zip.extend_from_slice(&off.to_le_bytes());
+                zip.extend_from_slice(name);
+            }
+            let cd_size = (zip.len() as u32) - cd_start;
+            zip.extend_from_slice(&EOCD_SIG);
+            zip.extend_from_slice(&0u16.to_le_bytes());
+            zip.extend_from_slice(&0u16.to_le_bytes());
+            zip.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+            zip.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+            zip.extend_from_slice(&cd_size.to_le_bytes());
+            zip.extend_from_slice(&cd_start.to_le_bytes());
+            zip.extend_from_slice(&0u16.to_le_bytes());
+        }
+        zip
+    }
+
+    #[test]
+    fn healthy_epub_stays_unchanged() {
+        let epub = build_epub(true, 0, true);
+        let outcome = repair_sheet(FileFormat::Epub, &epub);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, epub);
+    }
+
+    #[test]
+    fn rebuilds_epub_missing_eocd() {
+        let epub = build_epub(false, 0, true);
+        let outcome = repair_sheet(FileFormat::Epub, &epub);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(has_valid_eocd(&outcome.data));
+    }
+
+    #[test]
+    fn flags_compressed_mimetype_and_missing_container() {
+        let epub = build_epub(true, 8, false);
+        let outcome = repair_sheet(FileFormat::Epub, &epub);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|s| s.contains("mimetype")));
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|s| s.contains("META-INF/container.xml")));
+    }
+
+    #[test]
+    fn repairs_ai_pdf_container() {
+        let ai = b"JUNK%PDF-1.5\n1 0 obj\n<<>>\nendobj\n";
+        let outcome = repair_sheet(FileFormat::Ai, ai);
+        assert_eq!(outcome.report.detected_format, FileFormat::Ai);
+        assert!(matches!(
+            outcome.report.status,
+            RepairStatus::Repaired | RepairStatus::PartiallyRepaired
+        ));
+        assert!(outcome.data.starts_with(b"%PDF-"));
     }
 }

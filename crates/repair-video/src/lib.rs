@@ -1,5 +1,5 @@
 use repair_core::{
-    FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus,
+    riff, FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus,
 };
 
 fn build_box(tag: &[u8; 4], payload: &[u8]) -> Vec<u8> {
@@ -50,6 +50,10 @@ fn default_ftyp(format: FileFormat) -> Vec<u8> {
         payload.extend_from_slice(b"qt  ");
         payload.extend_from_slice(&0x00000200u32.to_be_bytes());
         payload.extend_from_slice(b"qt  ");
+    } else if format == FileFormat::M4a {
+        payload.extend_from_slice(b"M4A ");
+        payload.extend_from_slice(&0x00000200u32.to_be_bytes());
+        payload.extend_from_slice(b"M4A isommp42");
     } else {
         payload.extend_from_slice(b"isom");
         payload.extend_from_slice(&0x00000200u32.to_be_bytes());
@@ -58,20 +62,254 @@ fn default_ftyp(format: FileFormat) -> Vec<u8> {
     build_box(b"ftyp", &payload)
 }
 
-/// Repair an MP4 or MOV (ISO Base Media File Format) container.
+/// Repair an AVI (RIFF/"AVI ") container by validating header/movi sizes and rebuilding `idx1`.
+/// Safely refuses OpenDML (`AVIX` / > 2 GiB) files instead of writing truncated 32-bit offsets.
+fn repair_avi(bytes: &[u8]) -> RepairOutcome {
+    const TWO_GIB: usize = 2 * 1024 * 1024 * 1024;
+    if bytes.len() < 12 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Avi,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "AVI file is too small to contain a valid RIFF header.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["AVI file is too small (< 12 bytes)".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["A valid AVI file requires at least a 12-byte RIFF/AVI header.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    if bytes.len() > TWO_GIB
+        || bytes.windows(12).any(|w| &w[0..4] == b"RIFF" && &w[8..12] == b"AVIX")
+    {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Avi,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::ContainerOnly,
+                plain_summary:
+                    "OpenDML (AVIX / >2 GB) AVI detected — refusing safe repair to avoid corrupting 64-bit offsets."
+                        .to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec![
+                    "OpenDML multi-RIFF (`AVIX`) or >2 GB AVI container is not safely rewriteable with 32-bit `idx1` offsets.".to_string(),
+                ],
+                actions_taken: Vec::new(),
+                notes: vec![
+                    "Use FFmpeg (`ffmpeg -i input.avi -c copy output.avi`) or VirtualDub2 on desktop to rebuild OpenDML indexes safely.".to_string(),
+                ],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut out = bytes.to_vec();
+    let (mut issues, mut actions) = riff::validate_and_fix_header(&mut out, b"AVI ", "AVI");
+
+    // Locate the `LIST ... movi` chunk.
+    let mut movi_list_pos: Option<usize> = None;
+    let mut movi_type_pos: Option<usize> = None;
+    let mut movi_end_existing: Option<usize> = None;
+    let mut pos = 12usize;
+    while pos + 12 <= out.len() {
+        let id = &out[pos..pos + 4];
+        let size = riff::read_u32_le(&out, pos + 4).unwrap_or(0) as usize;
+        if id == b"LIST" && &out[pos + 8..pos + 12] == b"movi" {
+            movi_list_pos = Some(pos);
+            movi_type_pos = Some(pos + 8);
+            let declared_end = pos.saturating_add(8).saturating_add(size);
+            movi_end_existing = Some(declared_end);
+            break;
+        }
+        let Some(next) = riff::next_chunk_offset(pos + 8, size as u32) else {
+            break;
+        };
+        if next <= pos || next > out.len() {
+            break;
+        }
+        pos = next;
+    }
+
+    let (Some(list_pos), Some(type_pos)) = (movi_list_pos, movi_type_pos) else {
+        let status = if issues.is_empty() {
+            RepairStatus::Unrecoverable
+        } else {
+            RepairStatus::PartiallyRepaired
+        };
+        issues.push("Missing `LIST movi` chunk inside AVI container".to_string());
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Avi,
+                status,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No `LIST movi` media stream chunk was found in this AVI file.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: out.len(),
+                issues_found: issues,
+                actions_taken: actions,
+                notes: vec!["Without a `movi` stream chunk, video/audio frames cannot be indexed.".to_string()],
+                recovered_percentage: None,
+            },
+            data: out,
+        };
+    };
+
+    // Scan movi child chunks (##dc, ##db, ##wb) starting after "movi" tag.
+    let mut idx_entries: Vec<[u8; 16]> = Vec::new();
+    let mut scan = type_pos + 4;
+    let mut valid_movi_end = type_pos + 4;
+    let mut idx1_pos: Option<usize> = None;
+
+    while scan + 8 <= out.len() {
+        let tag = [out[scan], out[scan + 1], out[scan + 2], out[scan + 3]];
+        if &tag == b"idx1" {
+            idx1_pos = Some(scan);
+            break;
+        }
+        let size = riff::read_u32_le(&out, scan + 4).unwrap_or(0);
+        let is_media_chunk = tag[0].is_ascii_digit()
+            && tag[1].is_ascii_digit()
+            && matches!(&tag[2..4], b"dc" | b"db" | b"wb");
+        let is_known_container = &tag == b"LIST" || &tag == b"JUNK";
+        if !is_media_chunk && !is_known_container {
+            break;
+        }
+        let Some(next) = riff::next_chunk_offset(scan + 8, size) else {
+            break;
+        };
+        if next > out.len() {
+            break;
+        }
+        if is_media_chunk {
+            let rel_offset = (scan - type_pos) as u32;
+            // AVIIF_KEYFRAME = 0x10 for video chunks (mark first/dc safely when scanning).
+            let flags: u32 = if &tag[2..4] == b"dc" && idx_entries.is_empty() {
+                0x10
+            } else {
+                0x00
+            };
+            let mut entry = [0u8; 16];
+            entry[0..4].copy_from_slice(&tag);
+            entry[4..8].copy_from_slice(&flags.to_le_bytes());
+            entry[8..12].copy_from_slice(&rel_offset.to_le_bytes());
+            entry[12..16].copy_from_slice(&size.to_le_bytes());
+            idx_entries.push(entry);
+        }
+        valid_movi_end = next;
+        scan = next;
+    }
+
+    // Check & fix declared `movi` LIST size.
+    let expected_movi_size = (valid_movi_end - (list_pos + 8)) as u32;
+    let current_movi_size = riff::read_u32_le(&out, list_pos + 4).unwrap_or(0);
+    if current_movi_size != expected_movi_size {
+        riff::write_u32_le(&mut out, list_pos + 4, expected_movi_size);
+        issues.push(format!(
+            "`movi` LIST size mismatch (header={current_movi_size}, actual={expected_movi_size})"
+        ));
+        actions.push("Recalculated `movi` LIST chunk size".to_string());
+    }
+    let _ = movi_end_existing;
+
+    // Validate existing `idx1` or rebuild if missing / truncated.
+    let expected_idx_payload = idx_entries.len() * 16;
+    let needs_idx_rebuild = if let Some(ipos) = idx1_pos {
+        let declared_idx_size = riff::read_u32_le(&out, ipos + 4).unwrap_or(0) as usize;
+        let actual_avail = out.len().saturating_sub(ipos + 8);
+        declared_idx_size < expected_idx_payload || actual_avail < declared_idx_size
+    } else {
+        !idx_entries.is_empty()
+    };
+
+    if needs_idx_rebuild && !idx_entries.is_empty() {
+        let had_idx = idx1_pos.is_some();
+        out.truncate(valid_movi_end);
+        out.extend_from_slice(b"idx1");
+        out.extend_from_slice(&(expected_idx_payload as u32).to_le_bytes());
+        for entry in &idx_entries {
+            out.extend_from_slice(entry);
+        }
+        issues.push(if had_idx {
+            "Truncated or incomplete `idx1` frame index".to_string()
+        } else {
+            "Missing `idx1` frame index chunk".to_string()
+        });
+        actions.push(format!(
+            "Rebuilt `idx1` index with {} media chunk entries",
+            idx_entries.len()
+        ));
+    }
+
+    // Re-sync top-level RIFF size if rebuilding idx1 changed total byte length.
+    let final_riff_size = (out.len() - 8) as u32;
+    if riff::read_u32_le(&out, 4) != Some(final_riff_size) {
+        riff::write_u32_le(&mut out, 4, final_riff_size);
+    }
+
+    let status = if issues.is_empty() {
+        RepairStatus::Healthy
+    } else {
+        RepairStatus::Repaired
+    };
+    let summary = if issues.is_empty() {
+        format!(
+            "AVI RIFF header, `movi` size, and `idx1` index ({} entries) are already valid.",
+            idx_entries.len()
+        )
+    } else {
+        format!(
+            "Repaired AVI container ({} fix(es); {} indexed chunks).",
+            actions.len(),
+            idx_entries.len()
+        )
+    };
+    if actions.is_empty() {
+        actions.push("Verified AVI RIFF header, `movi` list, and `idx1` index".to_string());
+    }
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Avi,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary: summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes: vec![
+                "AVI containers are structurally repaired (RIFF/movi sizes and `idx1` index). Download and test playback in VLC or your desktop player.".to_string(),
+            ],
+            recovered_percentage: if idx_entries.is_empty() { None } else { Some(100.0) },
+        },
+        data: out,
+    }
+}
+
+/// Repair an MP4, MOV, M4A (ISO Base Media File Format), or AVI (RIFF) container.
 pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
-    if !matches!(format, FileFormat::Mp4 | FileFormat::Mov) {
+    if format == FileFormat::Avi {
+        return repair_avi(bytes);
+    }
+    if !matches!(format, FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a) {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "This file is not a supported video format.".to_string(),
+                plain_summary: "This file is not a supported video/audio container format.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["Not a supported video format".to_string()],
+                issues_found: vec!["Not a supported video/audio container format".to_string()],
                 actions_taken: Vec::new(),
-                notes: vec!["Supported video formats: MP4, MOV.".to_string()],
+                notes: vec!["Supported container formats: MP4, MOV, M4A, AVI.".to_string()],
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
@@ -722,5 +960,105 @@ mod tests {
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(find_child_box(&outcome.data, b"moov").is_some());
         assert!(outcome.report.plain_summary.contains("2 video frames"));
+    }
+
+    fn build_sample_avi(include_idx1: bool) -> Vec<u8> {
+        let mut movi_body = Vec::new();
+        movi_body.extend_from_slice(b"movi");
+        // Video chunk 00dc (4 bytes)
+        movi_body.extend_from_slice(b"00dc");
+        movi_body.extend_from_slice(&4u32.to_le_bytes());
+        movi_body.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]);
+        // Audio chunk 01wb (3 bytes -> padded to 4 bytes!)
+        movi_body.extend_from_slice(b"01wb");
+        movi_body.extend_from_slice(&3u32.to_le_bytes());
+        movi_body.extend_from_slice(&[0xAA, 0xBB, 0xCC, 0x00]);
+
+        let mut avi = Vec::new();
+        avi.extend_from_slice(b"RIFF");
+        avi.extend_from_slice(&0u32.to_le_bytes()); // patched below
+        avi.extend_from_slice(b"AVI ");
+        avi.extend_from_slice(b"LIST");
+        avi.extend_from_slice(&(movi_body.len() as u32).to_le_bytes());
+        avi.extend_from_slice(&movi_body);
+        if include_idx1 {
+            avi.extend_from_slice(b"idx1");
+            avi.extend_from_slice(&32u32.to_le_bytes());
+            // entry 1: 00dc
+            avi.extend_from_slice(b"00dc");
+            avi.extend_from_slice(&0x10u32.to_le_bytes());
+            avi.extend_from_slice(&4u32.to_le_bytes());
+            avi.extend_from_slice(&4u32.to_le_bytes());
+            // entry 2: 01wb
+            avi.extend_from_slice(b"01wb");
+            avi.extend_from_slice(&0u32.to_le_bytes());
+            avi.extend_from_slice(&16u32.to_le_bytes());
+            avi.extend_from_slice(&3u32.to_le_bytes());
+        }
+        let sz = (avi.len() - 8) as u32;
+        avi[4..8].copy_from_slice(&sz.to_le_bytes());
+        avi
+    }
+
+    #[test]
+    fn healthy_avi_stays_unchanged() {
+        let healthy = build_sample_avi(true);
+        let outcome = repair_video(FileFormat::Avi, &healthy);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, healthy);
+    }
+
+    #[test]
+    fn repairs_avi_missing_idx1_and_wrong_sizes() {
+        let mut broken = build_sample_avi(false);
+        broken[4..8].copy_from_slice(&0u32.to_le_bytes()); // wrong RIFF size
+        broken[16..20].copy_from_slice(&999u32.to_le_bytes()); // wrong movi size
+        let outcome = repair_video(FileFormat::Avi, &broken);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.windows(4).any(|w| w == b"idx1"));
+        assert_eq!(
+            riff::read_u32_le(&outcome.data, 4).unwrap() as usize,
+            outcome.data.len() - 8
+        );
+    }
+
+    #[test]
+    fn refuses_opendml_avix_safely() {
+        let mut avix = build_sample_avi(true);
+        avix.extend_from_slice(b"RIFF\x04\x00\x00\x00AVIX");
+        let outcome = repair_video(FileFormat::Avi, &avix);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert_eq!(outcome.data, avix);
+    }
+
+    #[test]
+    fn healthy_and_damaged_m4a_repair() {
+        let ftyp = default_ftyp(FileFormat::M4a);
+        let mdat = build_box(b"mdat", &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let moov = build_box(b"moov", &build_mvhd(1000, 1000));
+        let mut healthy = Vec::new();
+        healthy.extend_from_slice(&ftyp);
+        healthy.extend_from_slice(&moov);
+        healthy.extend_from_slice(&mdat);
+        let ok = repair_video(FileFormat::M4a, &healthy);
+        assert_eq!(ok.report.status, RepairStatus::Healthy);
+        assert_eq!(ok.data, healthy);
+
+        let mut bad = Vec::new();
+        bad.extend_from_slice(&ftyp);
+        bad.extend_from_slice(&moov);
+        bad.extend_from_slice(&0u32.to_be_bytes()); // zeroed mdat size
+        bad.extend_from_slice(b"mdat");
+        bad.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        let fixed = repair_video(FileFormat::M4a, &bad);
+        assert_eq!(fixed.report.detected_format, FileFormat::M4a);
+        assert_eq!(fixed.report.status, RepairStatus::Repaired);
+
+        let mut missing_moov = Vec::new();
+        missing_moov.extend_from_slice(&ftyp);
+        missing_moov.extend_from_slice(&mdat);
+        let fixed2 = repair_video(FileFormat::M4a, &missing_moov);
+        assert_eq!(fixed2.report.detected_format, FileFormat::M4a);
+        assert_eq!(fixed2.report.status, RepairStatus::PartiallyRepaired);
     }
 }

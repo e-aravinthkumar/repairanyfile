@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 756" width="1344" height="756" role="img" aria-label="SQLite database before and after repair illustration">
+  <defs>
+    <radialGradient id="glow" cx="72%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#09090B" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="emglow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#10B981" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="1344" height="756" fill="#09090B"/>
+  <rect width="1344" height="756" fill="url(#glow)"/>
+
+  <!-- Left Broken Card -->
+  <g transform="translate(132, 198)">
+    <rect width="420" height="360" rx="26" fill="#13161C" stroke="#2D333F" stroke-width="5"/>
+    <g transform="translate(0,0)"><ellipse cx="210" cy="102" rx="112" ry="30" fill="#0B0F14" stroke="#475569" stroke-width="5"/><path d="M98 102v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#475569" stroke-width="5"/></g><g transform="translate(16,0)"><ellipse cx="210" cy="168" rx="112" ry="30" fill="#0B0F14" stroke="#EF4444" stroke-width="5"/><path d="M98 168v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#EF4444" stroke-width="5"/></g><g transform="translate(0,0)"><ellipse cx="210" cy="234" rx="112" ry="30" fill="#0B0F14" stroke="#475569" stroke-width="5"/><path d="M98 234v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#475569" stroke-width="5"/></g>
+    <circle cx="384" cy="36" r="34" fill="#EF4444" stroke="#09090B" stroke-width="6"/>
+    <path d="M384 20v19" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="384" cy="50" r="3.8" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Center Arrow -->
+  <g>
+    <line x1="604" y1="378" x2="730" y2="378" stroke="#10B981" stroke-width="10" stroke-linecap="round"/>
+    <path d="M704 348l34 30-34 30" fill="none" stroke="#10B981" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Right Restored Card -->
+  <g transform="translate(792, 198)">
+    <rect width="420" height="360" rx="26" fill="#11181B" stroke="#10B981" stroke-width="5" filter="url(#emglow)"/>
+    <g transform="translate(0,0)"><ellipse cx="210" cy="102" rx="112" ry="30" fill="#0B0F14" stroke="#10B981" stroke-width="5"/><path d="M98 102v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#10B981" stroke-width="5"/></g><g transform="translate(0,0)"><ellipse cx="210" cy="168" rx="112" ry="30" fill="#0B0F14" stroke="#10B981" stroke-width="5"/><path d="M98 168v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#10B981" stroke-width="5"/></g><g transform="translate(0,0)"><ellipse cx="210" cy="234" rx="112" ry="30" fill="#0B0F14" stroke="#10B981" stroke-width="5"/><path d="M98 234v44c0 17 50 30 112 30s112-13 112-30v-44" fill="none" stroke="#10B981" stroke-width="5"/></g>
+    <circle cx="384" cy="36" r="34" fill="#10B981" stroke="#09090B" stroke-width="6"/>
+    <path d="M369 37l11 11 20-23" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

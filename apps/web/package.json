@@ -11,6 +11,8 @@
     "check:seo": "node scripts/check-seo-html.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "lucide-react": "^1.88.0",

@@ -64,27 +64,10 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         };
     }
 
-    if &out[0..4] != b"RIFF" {
-        out[0..4].copy_from_slice(b"RIFF");
-        issues.push("Corrupted RIFF signature in WAV header".to_string());
-        actions.push("Restored RIFF signature".to_string());
-    }
-    if &out[8..12] != b"WAVE" {
-        out[8..12].copy_from_slice(b"WAVE");
-        issues.push("Corrupted WAVE FourCC marker".to_string());
-        actions.push("Restored WAVE FourCC marker".to_string());
-    }
-
-    let expected_riff_size = (out.len() - 8) as u32;
-    let current_riff_size = u32::from_le_bytes([out[4], out[5], out[6], out[7]]);
-    if current_riff_size != expected_riff_size {
-        out[4..8].copy_from_slice(&expected_riff_size.to_le_bytes());
-        issues.push(format!(
-            "RIFF chunk size mismatch (header={}, actual={})",
-            current_riff_size, expected_riff_size
-        ));
-        actions.push("Recalculated RIFF chunk size".to_string());
-    }
+    let (header_issues, header_actions) =
+        repair_core::riff::validate_and_fix_header(&mut out, b"WAVE", "WAV");
+    issues.extend(header_issues);
+    actions.extend(header_actions);
 
     // Walk subchunks starting at offset 12 to read `block_align` and fix `data` subchunk size
     let mut pos = 12usize;
@@ -103,6 +86,37 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
 
         if &chunk_id == b"data" {
             found_data = true;
+            let padded_declared = chunk_size.saturating_add(chunk_size & 1);
+            let declared_end = payload_start.saturating_add(padded_declared);
+            let is_aligned = block_align <= 1 || chunk_size % block_align == 0;
+            let has_valid_trailing_chunk = chunk_size > 0
+                && is_aligned
+                && declared_end <= out.len()
+                && (declared_end == out.len()
+                    || out.get(declared_end..declared_end + 4).is_some_and(|tag| {
+                        matches!(
+                            tag,
+                            b"LIST"
+                                | b"bext"
+                                | b"id3 "
+                                | b"ID3 "
+                                | b"fact"
+                                | b"smpl"
+                                | b"cue "
+                                | b"PEAK"
+                                | b"JUNK"
+                                | b"PAD "
+                                | b"acid"
+                                | b"inst"
+                                | b"DISP"
+                                | b"CSET"
+                        )
+                    }));
+            if has_valid_trailing_chunk {
+                // Preserve intact `data` chunk and any valid trailing metadata chunks.
+                pos = declared_end;
+                continue;
+            }
             let mut actual_data_len = out.len() - payload_start;
             if block_align > 1 && actual_data_len % block_align != 0 {
                 let aligned = actual_data_len - (actual_data_len % block_align);
@@ -449,5 +463,49 @@ mod tests {
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         let fixed_data = u32::from_le_bytes(outcome.data[40..44].try_into().unwrap());
         assert_eq!(fixed_data, 4);
+    }
+
+    #[test]
+    fn healthy_wav_with_trailing_list_metadata_stays_byte_identical() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        // block_align = 4 bytes (stereo 16-bit PCM)
+        wav.extend_from_slice(&[1, 0, 2, 0, 0x44, 0xAC, 0, 0, 0x10, 0xB1, 2, 0, 4, 0, 16, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&8u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        // Trailing LIST/INFO metadata chunk
+        wav.extend_from_slice(b"LIST");
+        wav.extend_from_slice(&12u32.to_le_bytes());
+        wav.extend_from_slice(b"INFOINAM\x04\x00\x00\x00test");
+        let sz = (wav.len() - 8) as u32;
+        wav[4..8].copy_from_slice(&sz.to_le_bytes());
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, wav);
+    }
+
+    #[test]
+    fn healthy_wav_with_odd_data_and_pad_byte_stays_byte_identical() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        // block_align = 1 byte (8-bit mono PCM)
+        wav.extend_from_slice(&[1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x44, 0xAC, 0, 0, 1, 0, 8, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&5u32.to_le_bytes());
+        wav.extend_from_slice(&[10, 20, 30, 40, 50, 0]); // 5 data bytes + 1 RIFF pad byte
+        let sz = (wav.len() - 8) as u32;
+        wav[4..8].copy_from_slice(&sz.to_le_bytes());
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, wav);
     }
 }

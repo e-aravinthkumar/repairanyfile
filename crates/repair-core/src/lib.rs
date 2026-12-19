@@ -16,14 +16,21 @@ pub enum FileFormat {
     Mp3,
     Mp4,
     Mov,
+    Avi,
+    M4a,
     Xlsx,
     Docx,
     Pptx,
+    Epub,
     Pdf,
     Csv,
     Json,
     Xml,
     Svg,
+    Heic,
+    Psd,
+    Dng,
+    Ai,
     Zip,
     Sqlite,
     Unknown,
@@ -93,6 +100,112 @@ fn has_valid_mp3_frame_header(bytes: &[u8]) -> bool {
     version != 0x01 && layer != 0x00 && bitrate_idx != 0x0F && sample_idx != 0x03
 }
 
+/// Shared RIFF container helpers reused across `repair-audio` (WAV) and `repair-video` (AVI).
+pub mod riff {
+    #[inline]
+    pub fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
+        let slice = bytes.get(offset..offset + 4)?;
+        Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    }
+
+    #[inline]
+    pub fn write_u32_le(bytes: &mut [u8], offset: usize, value: u32) -> bool {
+        if let Some(slice) = bytes.get_mut(offset..offset + 4) {
+            slice.copy_from_slice(&value.to_le_bytes());
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Compute the next chunk offset respecting RIFF word-alignment padding (odd sizes pad 1 byte).
+    #[inline]
+    pub fn next_chunk_offset(data_start: usize, size: u32) -> Option<usize> {
+        let padded = (size as usize).checked_add((size as usize) & 1)?;
+        data_start.checked_add(padded)
+    }
+
+    /// Check whether a RIFF container's `RIFF` magic, form type (e.g. `b"WAVE"`, `b"AVI "`),
+    /// and 32-bit payload size match `out.len() - 8`. Returns `(issues, actions)` descriptions.
+    pub fn validate_and_fix_header(
+        out: &mut [u8],
+        form_type: &[u8; 4],
+        label: &str,
+    ) -> (Vec<String>, Vec<String>) {
+        let mut issues = Vec::new();
+        let mut actions = Vec::new();
+        if out.len() < 12 {
+            return (issues, actions);
+        }
+        if &out[0..4] != b"RIFF" {
+            out[0..4].copy_from_slice(b"RIFF");
+            issues.push(format!("Corrupted RIFF signature in {label} header"));
+            actions.push("Restored RIFF signature".to_string());
+        }
+        if &out[8..12] != form_type {
+            out[8..12].copy_from_slice(form_type);
+            let name = String::from_utf8_lossy(form_type).trim().to_string();
+            issues.push(format!("Corrupted {name} form type in {label} header"));
+            actions.push(format!("Restored {name} form type"));
+        }
+        let expected_size = (out.len() - 8) as u32;
+        if let Some(current_size) = read_u32_le(out, 4) {
+            if current_size != expected_size {
+                write_u32_le(out, 4, expected_size);
+                issues.push(format!(
+                    "RIFF chunk size mismatch (header={current_size}, actual={expected_size})"
+                ));
+                actions.push("Recalculated RIFF chunk size".to_string());
+            }
+        }
+        (issues, actions)
+    }
+}
+
+fn ftyp_has_brand(bytes: &[u8], brands: &[&[u8; 4]]) -> bool {
+    if bytes.len() < 12 || &bytes[4..8] != b"ftyp" {
+        return false;
+    }
+    let major = &bytes[8..12];
+    if brands.iter().any(|b| b.as_slice() == major) {
+        return true;
+    }
+    // Check compatible brands inside the ftyp box (bytes 16..ftyp_end).
+    let box_size = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    let end = box_size.clamp(12, bytes.len()).min(bytes.len());
+    let mut off = 16;
+    while off + 4 <= end {
+        let compat = &bytes[off..off + 4];
+        if brands.iter().any(|b| b.as_slice() == compat) {
+            return true;
+        }
+        off += 4;
+    }
+    false
+}
+
+fn is_epub_zip_header(bytes: &[u8]) -> bool {
+    if bytes.len() < 58 || !bytes.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
+        return false;
+    }
+    let name_len = u16::from_le_bytes([bytes[26], bytes[27]]) as usize;
+    let extra_len = u16::from_le_bytes([bytes[28], bytes[29]]) as usize;
+    let name_start = 30;
+    let name_end = name_start + name_len;
+    if name_len != 8 || bytes.len() < name_end {
+        return false;
+    }
+    if &bytes[name_start..name_end] != b"mimetype" {
+        return false;
+    }
+    let data_start = name_end + extra_len;
+    let mime = b"application/epub+zip";
+    bytes
+        .get(data_start..data_start + mime.len())
+        .map(|s| s == mime)
+        .unwrap_or(false)
+}
+
 /// Detect format from leading magic bytes (with optional filename hint).
 pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(&[0xFF, 0xD8, 0xFF])
@@ -111,25 +224,59 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
         return FileFormat::Wav;
     }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
+        return FileFormat::Avi;
+    }
     if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
         return FileFormat::Gif;
     }
     if bytes.starts_with(b"BM") && bytes.len() >= 14 {
         return FileFormat::Bmp;
     }
+    if bytes.starts_with(b"8BPS") && bytes.len() >= 26 {
+        return FileFormat::Psd;
+    }
     if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
+        if filename_hint
+            .map(|n| n.to_ascii_lowercase().ends_with(".dng"))
+            .unwrap_or(false)
+        {
+            return FileFormat::Dng;
+        }
         return FileFormat::Tiff;
     }
     if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00]) && bytes.len() >= 22 {
         return FileFormat::Ico;
     }
     if bytes.starts_with(b"%PDF-") {
+        if filename_hint
+            .map(|n| n.to_ascii_lowercase().ends_with(".ai"))
+            .unwrap_or(false)
+        {
+            return FileFormat::Ai;
+        }
         return FileFormat::Pdf;
     }
     if bytes.starts_with(b"SQLite format 3\0") {
         return FileFormat::Sqlite;
     }
     if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        // Check HEIC/HEIF brands FIRST so HEIC is never routed to MP4 moov repair.
+        const HEIC_BRANDS: &[&[u8; 4]] = &[b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"];
+        if ftyp_has_brand(bytes, HEIC_BRANDS) {
+            return FileFormat::Heic;
+        }
+        const M4A_BRANDS: &[&[u8; 4]] = &[b"M4A ", b"M4B ", b"M4P "];
+        if ftyp_has_brand(bytes, M4A_BRANDS)
+            || filename_hint
+                .map(|n| {
+                    let l = n.to_ascii_lowercase();
+                    l.ends_with(".m4a") || l.ends_with(".m4b")
+                })
+                .unwrap_or(false)
+        {
+            return FileFormat::M4a;
+        }
         if &bytes[8..12] == b"qt  "
             || filename_hint
                 .map(|n| n.to_ascii_lowercase().ends_with(".mov"))
@@ -149,6 +296,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         return FileFormat::Mp3;
     }
     if bytes.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
+        if is_epub_zip_header(bytes) {
+            return FileFormat::Epub;
+        }
         if let Some(name) = filename_hint {
             let lower = name.to_ascii_lowercase();
             if lower.ends_with(".xlsx") {
@@ -159,6 +309,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
             }
             if lower.ends_with(".pptx") {
                 return FileFormat::Pptx;
+            }
+            if lower.ends_with(".epub") {
+                return FileFormat::Epub;
             }
         }
         return FileFormat::Zip;
@@ -199,6 +352,24 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         if lower.ends_with(".mov") {
             return FileFormat::Mov;
         }
+        if lower.ends_with(".avi") {
+            return FileFormat::Avi;
+        }
+        if lower.ends_with(".m4a") || lower.ends_with(".m4b") {
+            return FileFormat::M4a;
+        }
+        if lower.ends_with(".heic") || lower.ends_with(".heif") {
+            return FileFormat::Heic;
+        }
+        if lower.ends_with(".psd") || lower.ends_with(".psb") {
+            return FileFormat::Psd;
+        }
+        if lower.ends_with(".dng") {
+            return FileFormat::Dng;
+        }
+        if lower.ends_with(".ai") {
+            return FileFormat::Ai;
+        }
         if lower.ends_with(".xlsx") {
             return FileFormat::Xlsx;
         }
@@ -207,6 +378,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         if lower.ends_with(".pptx") {
             return FileFormat::Pptx;
+        }
+        if lower.ends_with(".epub") {
+            return FileFormat::Epub;
         }
         if lower.ends_with(".pdf") {
             return FileFormat::Pdf;
@@ -320,5 +494,44 @@ mod tests {
         let data = [0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00];
         assert_eq!(detect_format(&data, Some("sample_broken.jpg")), FileFormat::Jpeg);
         assert_eq!(detect_format(&data, Some("unknown_file.bin")), FileFormat::Jpeg);
+    }
+
+    #[test]
+    fn detects_avi_m4a_heic_epub_magic() {
+        let avi = b"RIFF\x24\x00\x00\x00AVI LIST";
+        assert_eq!(detect_format(avi, None), FileFormat::Avi);
+
+        let mut m4a = Vec::new();
+        m4a.extend_from_slice(&20u32.to_be_bytes());
+        m4a.extend_from_slice(b"ftypM4A \x00\x00\x00\x00M4A ");
+        assert_eq!(detect_format(&m4a, None), FileFormat::M4a);
+
+        let mut heic = Vec::new();
+        heic.extend_from_slice(&24u32.to_be_bytes());
+        heic.extend_from_slice(b"ftypheic\x00\x00\x00\x00mif1heic");
+        assert_eq!(detect_format(&heic, Some("photo.bin")), FileFormat::Heic);
+
+        let mut epub = Vec::new();
+        epub.extend_from_slice(&[0x50, 0x4B, 0x03, 0x04]);
+        epub.extend_from_slice(&[0u8; 22]);
+        epub.extend_from_slice(&8u16.to_le_bytes()); // name len = 8 ("mimetype")
+        epub.extend_from_slice(&0u16.to_le_bytes()); // extra len = 0
+        epub.extend_from_slice(b"mimetype");
+        epub.extend_from_slice(b"application/epub+zip");
+        assert_eq!(detect_format(&epub, Some("book.bin")), FileFormat::Epub);
+    }
+
+    #[test]
+    fn detects_psd_dng_ai_magic() {
+        let mut psd = vec![0u8; 26];
+        psd[0..4].copy_from_slice(b"8BPS");
+        psd[4..6].copy_from_slice(&1u16.to_be_bytes());
+        assert_eq!(detect_format(&psd, None), FileFormat::Psd);
+
+        let dng = b"II*\0\x08\x00\x00\x00";
+        assert_eq!(detect_format(dng, Some("photo.dng")), FileFormat::Dng);
+
+        let ai = b"%PDF-1.5\n";
+        assert_eq!(detect_format(ai, Some("logo.ai")), FileFormat::Ai);
     }
 }

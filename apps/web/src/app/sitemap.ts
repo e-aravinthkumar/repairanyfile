@@ -16,12 +16,40 @@ export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = CONTENT_LAST_UPDATED;
-  const formatRoutes = FORMAT_SEO_PAGES.map((item) => ({
-    url: absoluteUrl(`/repair/${item.slug}`),
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.9,
-  }));
+  const jpgCoverSlugs = new Set([
+    "jpeg",
+    "png",
+    "webp",
+    "gif",
+    "bmp",
+    "tiff",
+    "ico",
+    "svg",
+    "heic",
+    "psd",
+    "wav",
+    "m4a",
+  ]);
+  const formatDiagramImages: Record<string, string[]> = {
+    jpeg: [absoluteUrl("/diagrams/jpeg-missing-soi-hex-diagram.svg")],
+    bmp: [absoluteUrl("/diagrams/bmp-header-bfsize-hex-diagram.svg")],
+    tiff: [absoluteUrl("/diagrams/tiff-ifd0-magic42-hex-diagram.svg")],
+  };
+
+  const formatRoutes = FORMAT_SEO_PAGES.map((item) => {
+    const coverExt = jpgCoverSlugs.has(item.slug) ? "jpg" : "svg";
+    const images = [
+      absoluteUrl(`/covers/${item.slug}-repair-cover.${coverExt}`),
+      ...(formatDiagramImages[item.slug] ?? []),
+    ];
+    return {
+      url: absoluteUrl(`/repair/${item.slug}`),
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+      images,
+    };
+  });
 
   const fixRoutes = FIX_ISSUE_PAGES.map((item) => ({
     url: absoluteUrl(`/fix/${item.slug}`),

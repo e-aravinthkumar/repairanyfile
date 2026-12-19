@@ -15,15 +15,15 @@ export const HOME_CATEGORIES: HomeCategory[] = [
     id: "images",
     title: "Images",
     description:
-      "JPEG markers & scan stuffing, PNG CRCs & IDAT checks, WebP RIFF, GIF trailers, BMP headers, TIFF IFDs, ICO directories, and SVG tags.",
-    slugs: ["jpeg", "png", "webp", "gif", "bmp", "tiff", "ico", "svg"],
+      "JPEG markers & scan stuffing, PNG CRCs & IDAT checks, WebP RIFF, GIF trailers, BMP headers, TIFF/DNG IFDs, ICO directories, SVG tags, HEIC, and PSD containers.",
+    slugs: ["jpeg", "png", "webp", "gif", "bmp", "tiff", "ico", "svg", "heic", "psd", "dng"],
   },
   {
     id: "audio-video",
     title: "Audio & Video",
     description:
-      "WAV RIFF/data sizing with block alignment, MP3 consecutive-frame resync, and MP4/MOV atom checks.",
-    slugs: ["wav", "mp3", "mp4", "mov"],
+      "WAV RIFF/data sizing with block alignment, MP3 consecutive-frame resync, AVI RIFF/idx1 rebuilding, and MP4/MOV/M4A atom checks.",
+    slugs: ["wav", "mp3", "mp4", "mov", "m4a", "avi"],
   },
   {
     id: "data-sheets",
@@ -36,7 +36,7 @@ export const HOME_CATEGORIES: HomeCategory[] = [
     id: "docs-archives",
     title: "Docs & Archives",
     description:
-      "PDF xref table rebuilding, DOCX/PPTX OOXML recovery, and ZIP bit-3 Data Descriptors.",
-    slugs: ["pdf", "docx", "pptx", "zip"],
+      "PDF & Illustrator (.ai) xref table rebuilding, DOCX/PPTX/EPUB OOXML & ZIP recovery, and bit-3 Data Descriptors.",
+    slugs: ["pdf", "ai", "docx", "pptx", "epub", "zip"],
   },
 ];

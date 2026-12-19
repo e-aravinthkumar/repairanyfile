@@ -26,6 +26,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
 import { CountUpNumber } from "@/components/CountUpNumber";
+import { ReportBrokenFileLink } from "@/components/ReportBrokenFileLink";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
@@ -435,7 +436,7 @@ export function RepairDropzone({
           </label>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
           <span className="w-full sm:w-auto">
             {targetFormatName && defaultSample
               ? `No ${targetFormatName} file handy? Try a broken sample:`
@@ -461,8 +462,8 @@ export function RepairDropzone({
                 onClick={() => void enqueueSample(kind)}
                 className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1 font-medium transition-all active:scale-[0.98] disabled:opacity-50 ${
                   defaultSample === kind
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-500"
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
                 }`}
               >
                 <SampleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -822,6 +823,11 @@ export function RepairDropzone({
                       ))}
                     </ul>
                   )}
+                  {(report.status === "unrecoverable" ||
+                    report.status === "partially_repaired") &&
+                    report.detectedFormat !== "unknown" && (
+                      <ReportBrokenFileLink file={item.file} report={report} />
+                    )}
                 </div>
 
                 {showReferencePrompt && (

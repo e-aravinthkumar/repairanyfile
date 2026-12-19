@@ -17,12 +17,21 @@ export const OG_IMAGE = {
 /** Suffix used by every page title. */
 export const TITLE_SUFFIX = " - RepairAnyFile";
 
+export interface PageMetadataImage {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
 export interface PageMetadataInput {
   title: string;
   description: string;
   /** Site-relative path, e.g. "/repair/jpeg" ("/" for the home page). */
   path: string;
   type?: "website" | "article";
+  /** Optional raster cover image (JPG/PNG) overriding the default /og-image.png. */
+  image?: PageMetadataImage;
 }
 
 export function pageMetadata({
@@ -30,6 +39,7 @@ export function pageMetadata({
   description,
   path,
   type = "website",
+  image = OG_IMAGE,
 }: PageMetadataInput): Metadata {
   const url = absoluteUrl(path);
   return {
@@ -42,13 +52,13 @@ export function pageMetadata({
       url,
       siteName: SITE_NAME,
       type,
-      images: [OG_IMAGE],
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [OG_IMAGE.url],
+      images: [image.url],
     },
   };
 }

@@ -16,13 +16,20 @@ fn run_case(c: &BenchCase) -> (&'static str, String) {
         | FileFormat::Gif
         | FileFormat::Bmp
         | FileFormat::Tiff
-        | FileFormat::Ico => repair_image::repair_image(fmt, &c.bytes),
+        | FileFormat::Ico
+        | FileFormat::Heic
+        | FileFormat::Psd
+        | FileFormat::Dng => repair_image::repair_image(fmt, &c.bytes),
         FileFormat::Wav | FileFormat::Mp3 => repair_audio::repair_audio(fmt, &c.bytes),
-        FileFormat::Mp4 | FileFormat::Mov => repair_video::repair_video(fmt, &c.bytes),
+        FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a | FileFormat::Avi => {
+            repair_video::repair_video(fmt, &c.bytes)
+        }
         FileFormat::Xlsx
         | FileFormat::Docx
         | FileFormat::Pptx
+        | FileFormat::Epub
         | FileFormat::Pdf
+        | FileFormat::Ai
         | FileFormat::Csv
         | FileFormat::Json
         | FileFormat::Xml
@@ -145,6 +152,94 @@ fn main() {
         BenchCase { name: "Missing Central Directory & EOCD", format: "ZIP", filename: "a.zip", bytes: make_zip_entry("readme.txt", b"hello") },
         BenchCase { name: "All-zero payload (honest fail)", format: "JPEG", filename: "zero.jpg", bytes: vec![0u8; 128] },
         BenchCase { name: "Missing moov atom (honest fail)", format: "MP4", filename: "nomoov.mp4", bytes: b"\x00\x00\x00\x10ftypisom\x00\x00\x02\x00\x00\x00\x00\x0cmdat1234".to_vec() },
+        BenchCase {
+            name: "Missing idx1 index & wrong RIFF size",
+            format: "AVI",
+            filename: "a.avi",
+            bytes: {
+                let mut v = Vec::new();
+                v.extend_from_slice(b"RIFF\x00\x00\x00\x00AVI LIST\x10\x00\x00\x00movi00dc\x04\x00\x00\x00\x11\x22\x33\x44");
+                v
+            },
+        },
+        BenchCase {
+            name: "Zeroed mdat size with moov intact",
+            format: "M4A",
+            filename: "a.m4a",
+            bytes: {
+                let mut v = Vec::new();
+                v.extend_from_slice(&20u32.to_be_bytes());
+                v.extend_from_slice(b"ftypM4A \x00\x00\x00\x00M4A ");
+                v.extend_from_slice(&16u32.to_be_bytes());
+                v.extend_from_slice(b"moov\x00\x00\x00\x08mvhd");
+                v.extend_from_slice(&0u32.to_be_bytes()); // zeroed mdat size
+                v.extend_from_slice(b"mdat\x01\x02\x03\x04\x05\x06\x07\x08");
+                v
+            },
+        },
+        BenchCase {
+            name: "Missing Central Directory & EOCD",
+            format: "EPUB",
+            filename: "a.epub",
+            bytes: {
+                let mut v = make_zip_entry("mimetype", b"application/epub+zip");
+                v.extend_from_slice(&make_zip_entry("META-INF/container.xml", b"<container/>"));
+                v
+            },
+        },
+        BenchCase {
+            name: "Trailing garbage after meta/mdat boxes",
+            format: "HEIC",
+            filename: "a.heic",
+            bytes: {
+                let mut v = Vec::new();
+                v.extend_from_slice(&20u32.to_be_bytes());
+                v.extend_from_slice(b"ftypheic\x00\x00\x00\x00mif1");
+                v.extend_from_slice(&20u32.to_be_bytes());
+                v.extend_from_slice(b"meta\x00\x00\x00\x00\x00\x00\x00\x08hdlr");
+                v.extend_from_slice(&12u32.to_be_bytes());
+                v.extend_from_slice(b"mdat\x01\x02\x03\x04");
+                v.extend_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]);
+                v
+            },
+        },
+        BenchCase {
+            name: "Reserved header byte & section length overflow",
+            format: "PSD",
+            filename: "a.psd",
+            bytes: {
+                let mut v = Vec::new();
+                v.extend_from_slice(b"8BPS\x00\x01\xAA\x00\x00\x00\x00\x00");
+                v.extend_from_slice(&3u16.to_be_bytes());
+                v.extend_from_slice(&16u32.to_be_bytes());
+                v.extend_from_slice(&16u32.to_be_bytes());
+                v.extend_from_slice(&8u16.to_be_bytes());
+                v.extend_from_slice(&3u16.to_be_bytes());
+                v.extend_from_slice(&99999u32.to_be_bytes());
+                v.extend_from_slice(&[0u8; 8]);
+                v
+            },
+        },
+        BenchCase {
+            name: "Bad TIFF magic 42 & IFD EOF",
+            format: "DNG",
+            filename: "a.dng",
+            bytes: {
+                let mut v = Vec::new();
+                v.extend_from_slice(b"II\x99\x00");
+                v.extend_from_slice(&8u32.to_le_bytes());
+                v.extend_from_slice(&1u16.to_le_bytes());
+                v.extend_from_slice(&[0u8; 12]);
+                v.extend_from_slice(&9999u32.to_le_bytes());
+                v
+            },
+        },
+        BenchCase {
+            name: "Leading garbage & missing EOF",
+            format: "AI",
+            filename: "a.ai",
+            bytes: b"JUNK%PDF-1.5\n1 0 obj\n<<>>\nendobj\n".to_vec(),
+        },
     ];
 
     let mut passed = 0usize;
