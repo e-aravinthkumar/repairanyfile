@@ -1474,4 +1474,466 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       },
     ],
   },
+  {
+    slug: "avi",
+    name: "AVI",
+    category: "video",
+    extensions: [".avi"],
+    intro:
+      "AVI (Audio Video Interleave) stores video and audio frames inside a RIFF/`AVI ` container followed by an `idx1` frame index at the end of the file. When a recording stops abruptly or a download finishes early, the `RIFF` size, `movi` list size, or `idx1` table becomes wrong or missing—causing VLC to ask whether to rebuild the index or disabling seeking.",
+    errorMessages: [
+      { source: "VLC Media Player", message: "This AVI file is broken. Seeking will not work correctly. Do you want to try to fix it?" },
+      { source: "Windows Media Player", message: "Windows Media Player cannot play the file. The Player might not support the file type or codec." },
+      { source: "FFmpeg", message: "Invalid chunk size / non-interleaved AVI missing idx1" },
+    ],
+    headline: "Repair Corrupted AVI Video Files & Broken idx1 Index Free",
+    metaTitle: "Repair Corrupted AVI Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted AVI RIFF headers, movi chunk sizes, and missing or truncated idx1 indexes 100% locally in your browser. Zero uploads via WebAssembly.",
+    summary:
+      "Validates the `RIFF`/`AVI ` header, recalculates `movi` list sizes, scans `##dc`/`##db`/`##wb` media chunks, and rebuilds missing or truncated `idx1` indexes locally.",
+    symptoms: [
+      "VLC displays 'This AVI file is broken. Seeking will not work correctly' on open",
+      "Scrubbing or fast-forwarding freezes playback or jumps back to 0:00",
+      "Truncated screen recording or dashcam `.avi` plays with wrong total duration",
+    ],
+    repairs: [
+      "Restores corrupted `RIFF` signature and `AVI ` form type markers",
+      "Recalculates mismatched 32-bit `RIFF` and `LIST movi` chunk sizes",
+      "Scans `##dc`, `##db`, and `##wb` media chunks respecting word alignment",
+      "Rebuilds missing or truncated `idx1` frame index tables",
+      "Safely detects and refuses OpenDML (`AVIX` / >2 GB) containers instead of corrupting offsets",
+    ],
+    cannotFix: [
+      "OpenDML multi-RIFF (`AVIX`) AVI files larger than 2 GB (use FFmpeg on desktop)",
+      "Missing or overwritten video/audio frame payloads inside `movi`",
+      "Legacy proprietary codecs that your media player cannot decode after indexing",
+    ],
+    steps: [
+      {
+        title: "Validate RIFF & Guard OpenDML",
+        detail: "Checks the `RIFF`/`AVI ` header and refuses `AVIX` / >2 GB files before modifying bytes.",
+      },
+      {
+        title: "Scan `movi` Chunks & Rebuild `idx1`",
+        detail: "Walks every `##dc`, `##db`, and `##wb` chunk to compute relative offsets and write a clean `idx1`.",
+      },
+      {
+        title: "Download & Test in VLC",
+        detail: "Saves the repaired `.avi` locally—zero bytes ever leave your browser.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why does VLC say my AVI file is broken or missing an index?",
+        answer:
+          "AVI players rely on the `idx1` table at the end of the file to jump between frames. If recording ended suddenly before `idx1` was written, VLC must rebuild or skip seeking.",
+      },
+      {
+        question: "What happens if I drop an OpenDML AVI larger than 2 GB?",
+        answer:
+          "RepairAnyFile detects `AVIX` chunks and >2 GB sizes and stops safely without modifying your file, preventing broken 32-bit offsets.",
+      },
+      {
+        question: "Can Chrome or Safari preview the repaired AVI inline?",
+        answer:
+          "Most web browsers do not natively play AVI containers. Download the repaired file and test playback in VLC, mpv, or your desktop video player.",
+      },
+    ],
+  },
+  {
+    slug: "m4a",
+    name: "M4A",
+    category: "audio",
+    extensions: [".m4a", ".m4b"],
+    intro:
+      "M4A and M4B audio files use the ISO Base Media File Format (ISOBMFF)—the same `ftyp`/`moov`/`mdat` atom structure as MP4 video—to hold AAC or ALAC recordings from iPhone Voice Memos, Zoom, podcasts, and audiobooks. When a recorder crashes mid-session, `mdat` size fields or `moov` metadata atoms are left incomplete.",
+    errorMessages: [
+      { source: "Apple Voice Memos / QuickTime", message: "This file isn't compatible with QuickTime Player." },
+      { source: "VLC / Windows Media Player", message: "Cannot play M4A audio — invalid or missing moov atom." },
+      { source: "FFmpeg", message: "moov atom not found / Error opening input file" },
+    ],
+    headline: "Repair Corrupted M4A & M4B Audio Files Free",
+    metaTitle: "Repair Corrupted M4A Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted M4A and M4B audio recordings by repairing ISOBMFF ftyp, mdat, and moov atoms locally in your browser with inline audio playback preview.",
+    summary:
+      "Reuses ISOBMFF `ftyp`/`mdat`/`moov` atom repair tailored for `M4A ` and `M4B ` brands, with inline `<audio>` preview to confirm playback immediately.",
+    symptoms: [
+      "iPhone Voice Memo or Zoom `.m4a` recording fails to open or shows 0:00 duration",
+      "Audiobook `.m4b` stopped playing after an interrupted transfer or SD card error",
+      "Media player reports `moov atom not found` or incompatible audio file",
+    ],
+    repairs: [
+      "Detects `M4A `, `M4B `, and `M4P ` brands inside the ISOBMFF `ftyp` header",
+      "Repairs zeroed or mismatched `mdat` box lengths when `moov` is present",
+      "Supports reference-file `moov` structure reconstruction when `moov` is missing",
+      "Provides inline browser `<audio>` playback preview for AAC/ALAC streams supported by your browser",
+    ],
+    cannotFix: [
+      "DRM-protected iTunes `.m4p` or encrypted audiobook files",
+      "Recordings where the raw AAC/ALAC `mdat` audio frames were overwritten with zeros",
+      "Missing `moov` atoms without a healthy reference recording from the same device/settings",
+    ],
+    steps: [
+      {
+        title: "Parse M4A/M4B Atom Tree",
+        detail: "Reads `ftyp`, `mdat`, and `moov` boxes locally in WebAssembly without uploading audio.",
+      },
+      {
+        title: "Repair Container Bounds",
+        detail: "Fixes truncated `mdat` sizes and validates metadata box alignment.",
+      },
+      {
+        title: "Preview & Save",
+        detail: "Play back the recovered audio right in the browser before downloading.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why do M4A and M4B files break like MP4 videos?",
+        answer:
+          "Because M4A/M4B are audio-only ISOBMFF containers built on the same `ftyp`/`mdat`/`moov` box layout as MP4. An interrupted write leaves `moov` or `mdat` lengths inconsistent.",
+      },
+      {
+        question: "Can I listen to the repaired M4A before downloading?",
+        answer:
+          "Yes—RepairAnyFile renders an inline HTML5 `<audio>` player for M4A files so you can verify audio playback immediately.",
+      },
+      {
+        question: "Does this remove DRM from purchased M4B/M4P files?",
+        answer:
+          "No. RepairAnyFile only fixes container corruption and cannot decrypt FairPlay or other DRM-protected audio.",
+      },
+    ],
+  },
+  {
+    slug: "epub",
+    name: "EPUB",
+    category: "document",
+    extensions: [".epub"],
+    intro:
+      "An EPUB eBook is a specialized ZIP archive with strict container rules: the very first entry must be an uncompressed `mimetype` file containing `application/epub+zip`, and `META-INF/container.xml` must point to the book's OPF package document. Even a small download cutoff breaks the ZIP End of Central Directory (EOCD) or violates the `mimetype` rule.",
+    errorMessages: [
+      { source: "Calibre", message: "Error: Failed to open book — zipfile.BadZipFile: File is not a zip file" },
+      { source: "Apple Books / Kobo", message: "This book can't be opened. It may be damaged or in an unrecognized format." },
+      { source: "EPUBCheck", message: "PKG-006: Mimetype file entry is missing or not the first file in the archive." },
+    ],
+    headline: "Repair Corrupted EPUB eBook Files Free",
+    metaTitle: "Repair Corrupted EPUB Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted EPUB eBooks locally by rebuilding ZIP EOCD directories and verifying uncompressed mimetype and META-INF/container.xml entries.",
+    summary:
+      "Rebuilds damaged ZIP Central Directories and EOCD records inside `.epub` archives, checks that `mimetype` is first and uncompressed (`application/epub+zip`), and verifies `META-INF/container.xml`.",
+    symptoms: [
+      "Calibre or Apple Books reports that the `.epub` is not a valid ZIP file",
+      "Incomplete eBook download fails with missing End of Central Directory",
+      "EPUBCheck rejects the archive because `mimetype` is compressed or missing `META-INF/container.xml`",
+    ],
+    repairs: [
+      "Carves intact local ZIP entries (`PK\\x03\\x04`) and rebuilds the Central Directory and EOCD",
+      "Verifies the first entry is named `mimetype`, stored uncompressed (method 0), and equals `application/epub+zip`",
+      "Checks for the required `META-INF/container.xml` manifest entry",
+      "Flags extra-field padding violations on the `mimetype` header",
+    ],
+    cannotFix: [
+      "DRM-locked `.epub` files (Adobe ADEPT / Kindle KFX) without authorized keys",
+      "Broken internal XHTML chapter markup or missing OPF/NCX files inside an otherwise valid ZIP",
+      "Archives where the local deflate payloads were truncated mid-stream",
+    ],
+    steps: [
+      {
+        title: "Rebuild EPUB ZIP Directory",
+        detail: "Scans local headers and reconstructs a valid Central Directory and EOCD record.",
+      },
+      {
+        title: "Check EPUB Spec Rules",
+        detail: "Confirms uncompressed `mimetype` is entry #1 with zero extra padding and checks `META-INF/container.xml`.",
+      },
+      {
+        title: "Download Locally",
+        detail: "Saves the repaired `.epub` directly in your browser for Calibre, Apple Books, or Kobo.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why does my EPUB fail to open even though it unzips?",
+        answer:
+          "The EPUB spec requires `mimetype` (`application/epub+zip`) to be the very first entry, stored uncompressed with no extra header bytes, plus a valid `META-INF/container.xml`. Re-zipping manually often breaks those rules.",
+      },
+      {
+        question: "Can RepairAnyFile remove Adobe DRM from an eBook?",
+        answer:
+          "No. It only repairs container/ZIP structure and checks EPUB compliance—encrypted DRM content is never altered.",
+      },
+      {
+        question: "Are my eBooks uploaded to a server?",
+        answer:
+          "No. All EPUB parsing and ZIP directory rebuilding runs 100% client-side in WebAssembly.",
+      },
+    ],
+  },
+  {
+    slug: "heic",
+    name: "HEIC",
+    category: "image",
+    extensions: [".heic", ".heif"],
+    intro:
+      "HEIC/HEIF photos from iPhones, iPads, and modern cameras use the ISO Base Media File Format (ISOBMFF) with `ftyp` brands like `heic`, `heix`, `mif1`, or `msf1`—storing image tiles and item locations inside `meta`, `hdlr`, `pitm`, `iinf`, `iloc`, `idat`, and `mdat` boxes. They are NOT MP4 videos and must never be processed with `moov` atom repair.",
+    errorMessages: [
+      { source: "Windows Photos", message: "It looks like we don't support this file format / This HEIC file appears to be damaged." },
+      { source: "macOS Preview / Photos", message: "The file couldn't be opened because it isn't in the correct format." },
+      { source: "ImageMagick / libheif", message: "Invalid iloc offset or truncated ISOBMFF meta box" },
+    ],
+    headline: "Repair Corrupted HEIC & HEIF Photo Containers Free",
+    metaTitle: "Repair Corrupted HEIC Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Repair corrupted HEIC and HEIF ISOBMFF containers (ftyp, meta, iloc, mdat) locally in your browser without treating them as MP4 video. Zero uploads.",
+    summary:
+      "Parses `ftyp`/`meta`/`hdlr`/`pitm`/`iinf`/`iloc`/`idat`/`mdat` boxes dedicated to HEIC images, fixes bad box sizes, clamps out-of-bounds `iloc` offsets, and strips trailing garbage bytes.",
+    symptoms: [
+      "iPhone HEIC photo refuses to open in Windows Photos or macOS Preview",
+      "Cloud sync or AirDrop transfer left trailing garbage bytes after `mdat`",
+      "HEIC decoder rejects file due to out-of-bounds `iloc` extent offsets or bad box sizes",
+    ],
+    repairs: [
+      "Dedicated HEIC/HEIF brand detection (`heic`, `heix`, `mif1`, `msf1`) separate from MP4/MOV",
+      "Validates and repairs top-level and `meta` child box lengths (`ftyp`, `meta`, `hdlr`, `pitm`, `iinf`, `iloc`, `idat`, `mdat`)",
+      "Clamps out-of-bounds `iloc` extent offsets and lengths back inside container bounds",
+      "Strips trailing garbage bytes appended after the final valid ISOBMFF box",
+    ],
+    cannotFix: [
+      "Missing HEVC/H.265 compressed image tile bitstreams inside `mdat`",
+      "Chrome/Firefox inline pixel preview (browsers lack native HEIC `<img>` decoding—download to verify)",
+      "Zeroed-out or encrypted image files without an `ftyp` header",
+    ],
+    steps: [
+      {
+        title: "Parse HEIC Box Hierarchy",
+        detail: "Reads `ftyp` and `meta` child boxes directly in WebAssembly without invoking MP4 `moov` logic.",
+      },
+      {
+        title: "Clamp `iloc` & Strip Garbage",
+        detail: "Fixes invalid box lengths, clamps out-of-range `iloc` extents, and trims trailing bytes.",
+      },
+      {
+        title: "Verify in Apple Photos / Windows",
+        detail: "Download the verified container and open it in Apple Photos, Preview, or the Windows HEIF extension.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why doesn't Chrome or Firefox show a preview image for HEIC?",
+        answer:
+          "Chrome and Firefox do not natively decode HEIC inside `<img>` tags due to licensing. RepairAnyFile verifies the container structure in WebAssembly so you can download and open it in Apple Photos or with the Windows HEIF Image Extension.",
+      },
+      {
+        question: "Why shouldn't HEIC files be repaired with an MP4 tool?",
+        answer:
+          "Both use ISOBMFF boxes, but MP4 relies on a `moov` video index while HEIC stores image metadata in `meta`/`iloc`/`iinf`. Running MP4 `moov` logic on an HEIC photo can corrupt or reject a valid image.",
+      },
+      {
+        question: "Are my iPhone photos uploaded to any server?",
+        answer:
+          "No. Every HEIC box check and `iloc` repair runs 100% locally inside your browser with zero bytes uploaded.",
+      },
+    ],
+  },
+  {
+    slug: "psd",
+    name: "PSD",
+    category: "image",
+    extensions: [".psd", ".psb"],
+    intro:
+      "Adobe Photoshop PSD and PSB (Large Document Format) files open with a fixed 26-byte `8BPS` header declaring version, channels, dimensions, bit depth, and color mode—followed by three length-prefixed sections (Color Mode Data, Image Resources, and Layer & Mask Information) before the raw Image Data. If any section length overflows or reserved header bytes are corrupted, Photoshop refuses to load the document even when your layers remain intact.",
+    errorMessages: [
+      { source: "Adobe Photoshop", message: "Could not complete your request because the file is not compatible with this version of Photoshop." },
+      { source: "Adobe Photoshop", message: "Could not complete your request because of a disk error / unexpected end-of-file." },
+      { source: "GIMP / Photopea", message: "Error loading PSD file: Invalid header or section length." },
+    ],
+    headline: "Repair Corrupted Photoshop PSD & PSB Files Free",
+    metaTitle: "Repair Corrupted PSD Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted Adobe Photoshop PSD and PSB files by repairing 8BPS headers, reserved bytes, and overflowing section lengths locally in your browser.",
+    summary:
+      "Validates the 26-byte `8BPS` header (version, reserved zeros, geometry, depth, color mode) and clamps overflowing Color Mode, Image Resources, and Layer & Mask section lengths.",
+    symptoms: [
+      "Photoshop says the PSD is 'not compatible with this version of Photoshop'",
+      "Interrupted save left an overflowing Layer & Mask Information section length",
+      "Non-zero reserved bytes in offsets 6–11 cause Photopea or GIMP to reject the file",
+    ],
+    repairs: [
+      "Restores corrupted `8BPS` signature and invalid PSD/PSB version fields",
+      "Zeroes corrupted reserved bytes at header offsets 6–11",
+      "Clamps overflowing Color Mode Data, Image Resources, and Layer & Mask section lengths",
+      "Reports exact geometry, channel count, and bit depth transparently",
+    ],
+    cannotFix: [
+      "Severely truncated PSDs missing the 26-byte `8BPS` header or valid width/height/channels",
+      "Zeroed-out compressed layer pixel channels inside the trailing Image Data block",
+      "Inline browser `<img>` previews (download to verify in Photoshop, Photopea, or GIMP)",
+    ],
+    steps: [
+      {
+        title: "Validate 8BPS Header",
+        detail: "Checks signature, version (1=PSD, 2=PSB), reserved zeros, channels, dimensions, and bit depth.",
+      },
+      {
+        title: "Clamp Section Lengths",
+        detail: "Walks Color Mode Data, Image Resources, and Layer & Mask Info to fix overflowing lengths.",
+      },
+      {
+        title: "Download & Open in Photoshop",
+        detail: "Saves the repaired PSD/PSB locally—zero bytes ever leave your browser.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why does Photoshop claim my PSD is 'not compatible'?",
+        answer:
+          "That message is commonly triggered by corrupted reserved bytes (offsets 6–11), a flipped version flag, or a section length pointing past EOF—not necessarily an actual version mismatch.",
+      },
+      {
+        question: "Does this support large PSB files too?",
+        answer:
+          "Yes—the parser recognizes version 2 (`PSB`) headers, 300,000 px max dimensions, and 64-bit Layer & Mask section lengths, within browser memory limits.",
+      },
+      {
+        question: "Are my layered design files uploaded anywhere?",
+        answer:
+          "No. Every PSD/PSB header check and section clamp runs 100% locally in your browser via WebAssembly.",
+      },
+    ],
+  },
+  {
+    slug: "dng",
+    name: "DNG",
+    category: "image",
+    extensions: [".dng"],
+    intro:
+      "Adobe Digital Negative (DNG) is an open RAW photography format built directly on the TIFF/EP container specification (`II*\\0` little-endian or `MM\\0*` big-endian). If a camera card transfer glitches or header magic version `42` / IFD0 pointer breaks, Lightroom, Camera Raw, and Darktable fail to import the photo even though the sensor data remains intact.",
+    errorMessages: [
+      { source: "Adobe Lightroom / Camera Raw", message: "The file appears to be unsupported or damaged." },
+      { source: "macOS Preview / Photos", message: "The file could not be opened because it isn't in the correct format." },
+      { source: "ExifTool / LibRaw", message: "Bad TIFF header or out-of-bounds IFD0 pointer." },
+    ],
+    headline: "Repair Corrupted Adobe DNG RAW Photo Containers Free",
+    metaTitle: "Repair Corrupted DNG Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted Adobe DNG RAW files by repairing TIFF/EP magic headers, version 42 flags, and out-of-bounds IFD0 pointers locally in your browser.",
+    summary:
+      "Reuses our TIFF/EP binary container repair engine to restore `II*\\0`/`MM\\0*` magic headers, fix version `42`, and terminate out-of-bounds IFD0 directory pointers on `.dng` files.",
+    symptoms: [
+      "Lightroom reports 'The file appears to be unsupported or damaged' on a `.dng` import",
+      "Photo recovered from an SD card has a broken TIFF byte-order or version `42` header",
+      "Out-of-bounds next-IFD pointer prevents Darktable or ExifTool from reading tags",
+    ],
+    repairs: [
+      "Restores corrupted TIFF/EP byte-order signatures and magic version `42`",
+      "Validates and terminates out-of-bounds IFD0 and next-IFD directory pointers",
+      "Reports clear container-level verification status without altering RAW sensor pixels",
+    ],
+    cannotFix: [
+      "Proprietary non-DNG RAW formats (`.cr3`, `.nef`, `.arw`)",
+      "Overwritten or zeroed-out Bayer/linear sensor data inside image strips/tiles",
+      "Inline browser `<img>` previews (download to verify in Lightroom, Camera Raw, or Darktable)",
+    ],
+    steps: [
+      {
+        title: "Validate TIFF/EP Header",
+        detail: "Checks byte order (`II`/`MM`), magic version `42`, and initial IFD0 offset.",
+      },
+      {
+        title: "Fix IFD Pointers",
+        detail: "Repairs or safely terminates out-of-bounds directory pointers while preserving sensor bytes.",
+      },
+      {
+        title: "Verify in Lightroom or Darktable",
+        detail: "Download your repaired `.dng` and open it locally in your RAW editor.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why can a TIFF repair engine fix DNG RAW files?",
+        answer:
+          "Because Adobe's DNG specification is built directly on top of TIFF/EP. Header magic, byte order, and IFD directory chaining follow the same binary layout.",
+      },
+      {
+        question: "Does this modify my RAW sensor image quality?",
+        answer:
+          "No. RepairAnyFile only touches container header and IFD pointer bytes—it never re-encodes or degrades RAW pixel data.",
+      },
+      {
+        question: "Can Chrome or Firefox preview DNG files inline?",
+        answer:
+          "No—browsers do not natively decode RAW DNG images in `<img>` tags. Download the verified file to open in Lightroom, Camera Raw, or Darktable.",
+      },
+    ],
+  },
+  {
+    slug: "ai",
+    name: "AI",
+    category: "document",
+    extensions: [".ai"],
+    intro:
+      "Modern Adobe Illustrator (`.ai` CS and newer) files are PDF-compatible containers under the hood—starting with `%PDF-`, storing vector objects, and ending with a cross-reference (`xref`) table and `%%EOF` marker. When a save crashes or a transfer appends garbage bytes, Illustrator can refuse to open the artwork even when the vector streams are intact.",
+    errorMessages: [
+      { source: "Adobe Illustrator", message: "Can't open the illustration. The file format is invalid or damaged." },
+      { source: "Adobe Illustrator", message: "An unknown error has occurred while opening this file." },
+      { source: "Acrobat / PDF viewers", message: "There was an error opening this document. The file is damaged and could not be repaired." },
+    ],
+    headline: "Repair Corrupted Adobe Illustrator (.ai) Files Free",
+    metaTitle: "Repair Corrupted AI Files Free (No Upload) - RepairAnyFile",
+    metaDescription:
+      "Fix corrupted PDF-compatible Adobe Illustrator (.ai) files by stripping leading garbage, restoring %%EOF, and rebuilding xref tables locally.",
+    summary:
+      "Reuses our PDF container repair engine on modern `.ai` (CS+) files to trim leading garbage before `%PDF-`, restore missing `%%EOF` markers, and rebuild shifted `xref` tables.",
+    symptoms: [
+      "Illustrator displays 'Can't open the illustration' on a modern `.ai` file",
+      "Leading junk bytes before `%PDF-` stop PDF readers and Illustrator from recognizing the file",
+      "Truncated download is missing the trailing `%%EOF` or has a shifted `xref` table",
+    ],
+    repairs: [
+      "Strips leading garbage bytes before the `%PDF-` container header",
+      "Rebuilds missing or offset-shifted PDF cross-reference (`xref`) tables",
+      "Restores missing trailing `%%EOF` end-of-file markers",
+      "Processes vector artwork 100% locally in WebAssembly with zero uploads",
+    ],
+    cannotFix: [
+      "Legacy pre-CS PostScript-only `.ai` files that are not PDF-compatible containers",
+      "Illustrator files saved with 'Create PDF Compatible File' turned OFF",
+      "Missing or zeroed-out compressed Illustrator Private Data streams",
+    ],
+    steps: [
+      {
+        title: "Verify PDF-Compatible Header",
+        detail: "Locates the `%PDF-` header inside the `.ai` container and strips leading junk bytes.",
+      },
+      {
+        title: "Rebuild xref & %%EOF",
+        detail: "Scans indirect objects to reconstruct shifted `xref` offsets and restores the `%%EOF` trailer.",
+      },
+      {
+        title: "Open in Illustrator",
+        detail: "Download the repaired `.ai` file and verify layers/paths in Adobe Illustrator or a PDF viewer.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why does a PDF repair tool work on Adobe Illustrator (.ai) files?",
+        answer:
+          "Since Illustrator CS, `.ai` files default to saving a full PDF-compatible wrapper around the vector artwork. Repairing the `%PDF-` header, `xref` table, and `%%EOF` marker restores readability for both Illustrator and PDF viewers.",
+      },
+      {
+        question: "What about older .ai files saved without PDF compatibility?",
+        answer:
+          "Legacy PostScript-only `.ai` files do not use `%PDF-` or `xref` tables and cannot be rebuilt with this engine.",
+      },
+      {
+        question: "Are my client vector files uploaded to any server?",
+        answer:
+          "No. RepairAnyFile runs completely inside your browser via WebAssembly—zero bytes leave your device.",
+      },
+    ],
+  },
 ];

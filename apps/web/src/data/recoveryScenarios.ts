@@ -364,7 +364,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
       "Media where WhatsApp or Telegram failed to download the payload beyond the first few kilobytes of header data, leaving almost no image or video frames on disk.",
       "End-to-end encrypted `.enc` or app-cache files that have not yet been decrypted by the messaging client on your phone.",
       "Videos larger than 150 MB on mobile browsers (open on a desktop browser for up to 512 MB support, or use `untrunc` on desktop).",
-      "Sticker packs or proprietary animated formats outside our 21 supported recovery engines.",
+      "Sticker packs or proprietary animated formats outside our 28 supported recovery engines.",
     ],
     faqs: [
       {
@@ -439,7 +439,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     cannotRecover: [
       "Fragmented `.chk` files that only contain middle clusters without a leading format header, because magic bytes only appear at cluster 0 of the original file.",
       "BitLocker-encrypted, EFS-encrypted, or password-protected files without their decryption keys.",
-      "Formats outside our 21 supported recovery engines (such as `.exe`, `.dll`, or proprietary CAD files), though `/tools/file-identifier` can still show their leading hex bytes.",
+      "Formats outside our 28 supported recovery engines (such as `.exe`, `.dll`, or proprietary CAD files), though `/tools/file-identifier` can still show their leading hex bytes.",
     ],
     faqs: [
       {
@@ -455,7 +455,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
       {
         question: "What if a .chk file shows 'unknown' format?",
         answer:
-          "That usually means the `.chk` fragment is a middle cluster of a larger file without a leading header, or a proprietary format outside our 21 supported engines.",
+          "That usually means the `.chk` fragment is a middle cluster of a larger file without a leading header, or a proprietary format outside our 28 supported engines.",
       },
     ],
   },

@@ -4,11 +4,12 @@ import { ArrowLeft, Terminal } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { pageMetadata } from "@/lib/seo";
+import { ENGINE_VERSION } from "@/config/site";
 
 export const metadata: Metadata = pageMetadata({
   title: "Open-Source Repair Benchmark - RepairAnyFile",
   description:
-    "Reproducible Rust benchmark results across all 21 supported formats, including honest partial-recovery and unrecoverable cases.",
+    "Reproducible Rust benchmark results across all 28 supported formats, including honest partial-recovery and unrecoverable cases.",
   path: "/benchmark",
 });
 
@@ -40,6 +41,13 @@ const BENCHMARK_ROWS: {
   { format: "ZIP", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Recovers local entries and rebuilds Central Directory" },
   { format: "JPEG", scenario: "All-zero payload (honest fail)", status: "Unrecoverable", summary: "Rejects zeroed files missing DQT/SOF/SOS headers" },
   { format: "MP4", scenario: "Missing moov atom (honest fail)", status: "Partial", summary: "Fixes mdat size, but warns that missing moov index cannot be invented" },
+  { format: "AVI", scenario: "Missing idx1 index & wrong RIFF size", status: "Repaired", summary: "Rebuilds idx1 from movi chunks and recalculates RIFF/movi sizes (refuses OpenDML AVIX / >2 GB)" },
+  { format: "M4A", scenario: "Zeroed mdat size with moov intact", status: "Repaired", summary: "Repairs ISOBMFF M4A/M4B container box sizes with inline audio preview" },
+  { format: "EPUB", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Rebuilds ZIP EOCD and verifies uncompressed mimetype & META-INF/container.xml" },
+  { format: "HEIC", scenario: "Trailing garbage after meta/mdat boxes", status: "Repaired", summary: "Validates ftyp/meta/iloc boxes, strips trailing bytes (Container verified)" },
+  { format: "PSD", scenario: "Reserved header byte & section length overflow", status: "Repaired", summary: "Zeroes reserved bytes in 8BPS header and clamps overflowing section lengths" },
+  { format: "DNG", scenario: "Bad TIFF magic 42 & IFD EOF", status: "Repaired", summary: "Restores TIFF/EP magic 42 and terminates out-of-bounds IFD0 pointer" },
+  { format: "AI", scenario: "Leading garbage & missing EOF", status: "Partial", summary: "Strips garbage before %PDF- and restores %%EOF on PDF-compatible .ai containers" },
 ];
 
 export default function BenchmarkPage() {
@@ -71,8 +79,12 @@ export default function BenchmarkPage() {
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Unlike closed-source tools that claim &ldquo;100% recovery&rdquo;,
             RepairAnyFile ships a reproducible Rust benchmark harness testing{" "}
-            {BENCHMARK_ROWS.length} corruption scenarios across all 21 formats—including cases that
+            {BENCHMARK_ROWS.length} corruption scenarios across all 28 formats—including cases that
             honestly report Partial or Unrecoverable.
+          </p>
+
+          <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+            Last tested: December 19, 2026 • Engine: WASM v{ENGINE_VERSION}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">

@@ -18,6 +18,233 @@ import { isSampleKind } from "@/lib/sampleKinds";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
 
+interface RelatedLinkItem {
+  label: string;
+  href: string;
+  kind: "Fix Guide" | "Recovery" | "Deep Dive" | "Tool";
+}
+
+const FORMAT_COVER_IMAGES: Record<
+  string,
+  { src: string; alt: string; caption: string }
+> = {
+  jpeg: {
+    src: "/covers/jpeg-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a corrupted glitched JPEG mountain photo restored cleanly in RepairAnyFile",
+    caption: "Before & after: corrupted JPEG photo markers restored locally in your browser with zero uploads.",
+  },
+  png: {
+    src: "/covers/png-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a glitched PNG leaf image over transparency restored cleanly in RepairAnyFile",
+    caption: "Before & after: broken PNG signature, CRCs, and IEND trailer repaired locally with zero uploads.",
+  },
+  webp: {
+    src: "/covers/webp-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a glitched WebP coastal photo restored cleanly in RepairAnyFile",
+    caption: "Before & after: damaged WebP RIFF container padding and chunk sizes fixed locally.",
+  },
+  gif: {
+    src: "/covers/gif-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a corrupted GIF filmstrip frame restored cleanly in RepairAnyFile",
+    caption: "Before & after: broken GIF header signature and missing 0x3B trailer restored locally.",
+  },
+  bmp: {
+    src: "/covers/bmp-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a glitched pixel-art BMP sunset bitmap restored cleanly in RepairAnyFile",
+    caption: "Before & after: damaged BMP bitmap header and alignment repaired locally in your browser.",
+  },
+  tiff: {
+    src: "/covers/tiff-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a misaligned coastal TIFF archival photo restored cleanly in RepairAnyFile",
+    caption: "Before & after: broken TIFF/EP header and IFD directory pointers restored locally without losing detail.",
+  },
+  ico: {
+    src: "/covers/ico-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a scrambled favicon ICO grid restored into crisp app icons",
+    caption: "Before & after: corrupted ICONDIR header and entry sizes repaired locally in your browser.",
+  },
+  svg: {
+    src: "/covers/svg-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing broken unclosed SVG bezier paths restored into a clean vector emblem",
+    caption: "Before & after: truncated SVG XML tags and invalid bytes repaired locally in WebAssembly.",
+  },
+  heic: {
+    src: "/covers/heic-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a glitched iPhone HEIC portrait photo restored cleanly",
+    caption: "Before & after: HEIC ISOBMFF meta, box sizes, and iloc offsets verified and repaired locally.",
+  },
+  psd: {
+    src: "/covers/psd-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing misaligned Photoshop PSD layers neatly restored",
+    caption: "Before & after: Photoshop PSD/PSB 8BPS headers and section lengths repaired locally.",
+  },
+  dng: {
+    src: "/covers/dng-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a banded DNG RAW photo restored cleanly",
+    caption: "Before & after: Adobe DNG TIFF/EP headers and IFD0 pointers repaired locally.",
+  },
+  wav: {
+    src: "/covers/wav-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a corrupted red WAV audio waveform restored into a smooth emerald waveform",
+    caption: "Before & after: WAV RIFF and data chunk sizes recalculated locally without altering intact metadata.",
+  },
+  mp3: {
+    src: "/covers/mp3-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing broken MP3 audio waveform bars restored cleanly",
+    caption: "Before & after: MP3 MPEG frame resynchronization removes garbage bytes locally.",
+  },
+  m4a: {
+    src: "/covers/m4a-repair-cover.jpg",
+    alt: "Visual before-and-after illustration showing a broken M4A voice memo waveform restored cleanly",
+    caption: "Before & after: M4A/M4B ISOBMFF atoms repaired locally with inline audio preview.",
+  },
+  mp4: {
+    src: "/covers/mp4-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a broken MP4 film frame restored into a playable video frame",
+    caption: "Before & after: MP4 mdat sizes and moov index atoms repaired or reconstructed locally.",
+  },
+  mov: {
+    src: "/covers/mov-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a broken MOV QuickTime frame restored into a playable video",
+    caption: "Before & after: QuickTime MOV atom sizes and index metadata repaired locally.",
+  },
+  avi: {
+    src: "/covers/avi-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a broken AVI film frame restored with rebuilt idx1 index",
+    caption: "Before & after: AVI RIFF/movi sizes and idx1 seeking index rebuilt locally.",
+  },
+  pdf: {
+    src: "/covers/pdf-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a cracked PDF document restored cleanly",
+    caption: "Before & after: PDF leading garbage removed, xref table rebuilt, and %%EOF restored locally.",
+  },
+  ai: {
+    src: "/covers/ai-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing broken Adobe Illustrator vector paths restored cleanly",
+    caption: "Before & after: PDF-compatible Illustrator (.ai) headers and xref tables repaired locally.",
+  },
+  docx: {
+    src: "/covers/docx-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a damaged Word DOCX document restored cleanly",
+    caption: "Before & after: DOCX ZIP Central Directory and EOCD rebuilt locally in WebAssembly.",
+  },
+  pptx: {
+    src: "/covers/pptx-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a damaged PowerPoint PPTX slide restored cleanly",
+    caption: "Before & after: PPTX OOXML archive directory rebuilt locally with zero uploads.",
+  },
+  epub: {
+    src: "/covers/epub-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a cracked EPUB eBook restored cleanly",
+    caption: "Before & after: EPUB ZIP directory rebuilt and mimetype/container.xml verified locally.",
+  },
+  zip: {
+    src: "/covers/zip-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a broken ZIP archive zipper restored cleanly",
+    caption: "Before & after: ZIP local headers carved and Central Directory / EOCD rebuilt locally.",
+  },
+  xlsx: {
+    src: "/covers/xlsx-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a damaged Excel XLSX spreadsheet grid restored cleanly",
+    caption: "Before & after: XLSX OOXML archive headers and EOCD index rebuilt locally.",
+  },
+  csv: {
+    src: "/covers/csv-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing a corrupted CSV table grid restored cleanly",
+    caption: "Before & after: CSV NUL bytes stripped and unclosed quotes balanced locally.",
+  },
+  json: {
+    src: "/covers/json-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing broken JSON curly braces restored cleanly",
+    caption: "Before & after: JSON trailing commas removed and unclosed braces/brackets closed locally.",
+  },
+  xml: {
+    src: "/covers/xml-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing broken XML angle-bracket tags restored cleanly",
+    caption: "Before & after: XML NUL bytes cleaned and unclosed markup tags closed locally.",
+  },
+  sqlite: {
+    src: "/covers/sqlite-repair-cover.svg",
+    alt: "Visual before-and-after illustration showing misaligned SQLite database cylinders restored cleanly",
+    caption: "Before & after: SQLite 3 header magic, page count, and freelist pointers repaired locally.",
+  },
+};
+
+const FORMAT_HEX_DIAGRAMS: Record<
+  string,
+  { src: string; alt: string; caption: string }
+> = {
+  jpeg: {
+    src: "/diagrams/jpeg-missing-soi-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken JPEG header missing SOI FF D8 and EOI FF D9 versus a locally repaired header with both markers restored",
+    caption:
+      "Byte-level example: restoring missing JPEG SOI (FF D8) and trailing EOI (FF D9) markers around an intact APP0 segment.",
+  },
+  bmp: {
+    src: "/diagrams/bmp-header-bfsize-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken BMP header with zeroed signature and bfSize versus a repaired BM (42 4D) signature and exact 32-bit file size",
+    caption:
+      "Byte-level example: restoring the BMP \"BM\" (42 4D) magic signature and recalculating the 32-bit little-endian bfSize field.",
+  },
+  tiff: {
+    src: "/diagrams/tiff-ifd0-magic42-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken TIFF/DNG header with invalid magic version and overflowing next_ifd pointer versus repaired magic 42 (2A 00) and zero-terminated next_ifd",
+    caption:
+      "Byte-level example: restoring TIFF/DNG magic version 42 (2A 00) and terminating an out-of-bounds IFD0 next-directory pointer.",
+  },
+};
+
+const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
+  jpeg: [
+    { label: "Fix JPEG Invalid Marker / SOI Not Found", href: "/fix/jpeg-invalid-marker", kind: "Fix Guide" },
+    { label: "Recover Corrupted Photos from an SD Card", href: "/recover/sd-card-corrupted-photos", kind: "Recovery" },
+    { label: "Recover WhatsApp & Telegram Media", href: "/recover/whatsapp-telegram-corrupted-media", kind: "Recovery" },
+    { label: "Inside PNG & JPEG Corruption", href: "/guides/inside-png-jpeg-corruption", kind: "Deep Dive" },
+    { label: "EXIF Metadata & JPEG Markers", href: "/guides/exif-metadata-and-jpeg-markers", kind: "Deep Dive" },
+    { label: "EXIF Privacy Stripper Tool", href: "/tools/exif-privacy", kind: "Tool" },
+  ],
+  bmp: [
+    { label: "Fix BMP & ICO Invalid Header", href: "/fix/bmp-ico-invalid-header", kind: "Fix Guide" },
+    { label: "Recover Corrupted Photos from an SD Card", href: "/recover/sd-card-corrupted-photos", kind: "Recovery" },
+    { label: "CHKDSK .CHK File Recovery", href: "/recover/chkdsk-chk-file-recovery", kind: "Recovery" },
+    { label: "Magic Bytes & File Signatures", href: "/guides/magic-bytes-and-file-signatures", kind: "Deep Dive" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+    { label: "Hex Diff Tool", href: "/tools/hex-diff", kind: "Tool" },
+  ],
+  tiff: [
+    { label: "Fix TIFF Bad Magic Number / IFD Error", href: "/fix/tiff-bad-magic-number-ifd-error", kind: "Fix Guide" },
+    { label: "Recover Corrupted Photos from an SD Card", href: "/recover/sd-card-corrupted-photos", kind: "Recovery" },
+    { label: "Interrupted Browser Download Recovery", href: "/recover/interrupted-browser-download", kind: "Recovery" },
+    { label: "Magic Bytes & File Signatures", href: "/guides/magic-bytes-and-file-signatures", kind: "Deep Dive" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+    { label: "SHA-256 Hash Check Tool", href: "/tools/hash-check", kind: "Tool" },
+  ],
+  mp4: [
+    { label: "Fix MP4 moov Atom Not Found", href: "/fix/mp4-moov-atom-not-found", kind: "Fix Guide" },
+    { label: "Recover GoPro & DJI Corrupted Video", href: "/recover/gopro-dji-corrupted-video", kind: "Recovery" },
+    { label: "Recover Crashed OBS Recording", href: "/recover/obs-crashed-recording", kind: "Recovery" },
+    { label: "Recover iPhone & Android Video", href: "/recover/iphone-android-corrupted-video", kind: "Recovery" },
+    { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+  ],
+  png: [
+    { label: "Fix PNG CRC Error", href: "/fix/png-crc-error", kind: "Fix Guide" },
+    { label: "Fix PNG IDAT Decompression Error", href: "/fix/png-idat-decompression-error", kind: "Fix Guide" },
+    { label: "Recover Interrupted Browser Downloads", href: "/recover/interrupted-browser-download", kind: "Recovery" },
+    { label: "Inside PNG & JPEG Corruption", href: "/guides/inside-png-jpeg-corruption", kind: "Deep Dive" },
+    { label: "EXIF Privacy Stripper Tool", href: "/tools/exif-privacy", kind: "Tool" },
+    { label: "Hex Diff Tool", href: "/tools/hex-diff", kind: "Tool" },
+  ],
+  mp3: [
+    { label: "Fix Skipping MP3 / Corrupt Frames", href: "/fix/mp3-skipping-corrupted-frames", kind: "Fix Guide" },
+    { label: "Recover WhatsApp & Telegram Media", href: "/recover/whatsapp-telegram-corrupted-media", kind: "Recovery" },
+    { label: "Recover Interrupted Browser Downloads", href: "/recover/interrupted-browser-download", kind: "Recovery" },
+    { label: "WAV RIFF Chunks & Audio Headers", href: "/guides/wav-riff-chunks-and-audio-headers", kind: "Deep Dive" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+    { label: "SHA-256 Hash Check Tool", href: "/tools/hash-check", kind: "Tool" },
+  ],
+};
+
 function renderInlineCode(text: string): React.ReactNode {
   const parts = text.split(/(`[^`]+`)/g);
   return parts.map((part, i) =>
@@ -46,10 +273,16 @@ export async function generateMetadata({
   const { format } = await params;
   const entry = FORMAT_SEO_PAGES.find((item) => item.slug === format);
   if (!entry) return {};
+  const cover = FORMAT_COVER_IMAGES[entry.slug];
+  const ogImage =
+    cover && cover.src.endsWith(".jpg")
+      ? { url: cover.src, width: 1344, height: 756, alt: cover.alt }
+      : undefined;
   return pageMetadata({
     title: entry.metaTitle,
     description: entry.metaDescription,
     path: `/repair/${entry.slug}`,
+    image: ogImage,
   });
 }
 
@@ -171,6 +404,23 @@ export default async function RepairFormatPage({
           />
         </div>
 
+        {FORMAT_COVER_IMAGES[entry.slug] && (
+          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-2xl border border-zinc-200 bg-[#09090B] p-2 shadow-sm dark:border-zinc-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={FORMAT_COVER_IMAGES[entry.slug].src}
+              alt={FORMAT_COVER_IMAGES[entry.slug].alt}
+              width={1344}
+              height={756}
+              loading="lazy"
+              className="h-auto w-full rounded-xl object-cover"
+            />
+            <figcaption className="px-2 py-2 text-center text-xs text-zinc-400">
+              {FORMAT_COVER_IMAGES[entry.slug].caption}
+            </figcaption>
+          </figure>
+        )}
+
         <section aria-labelledby="how-format-breaks" className="mx-auto mt-14 max-w-3xl">
           <h2 id="how-format-breaks" className="text-xl font-semibold">
             How {entry.name} Files Break
@@ -274,6 +524,59 @@ export default async function RepairFormatPage({
             ))}
           </div>
         </section>
+
+        {FORMAT_HEX_DIAGRAMS[entry.slug] && (
+          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#111113]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={FORMAT_HEX_DIAGRAMS[entry.slug].src}
+              alt={FORMAT_HEX_DIAGRAMS[entry.slug].alt}
+              width={880}
+              height={260}
+              loading="lazy"
+              className="h-auto w-full rounded-xl"
+            />
+            <figcaption className="mt-2.5 px-1 text-center text-xs text-slate-600 dark:text-slate-400">
+              {FORMAT_HEX_DIAGRAMS[entry.slug].caption}
+            </figcaption>
+          </figure>
+        )}
+
+        {RELATED_FORMAT_RESOURCES[entry.slug] && (
+          <section
+            aria-labelledby="related-resources-heading"
+            className="mx-auto mt-10 max-w-3xl"
+          >
+            <h2
+              id="related-resources-heading"
+              className="text-xl font-semibold"
+            >
+              Related Errors &amp; Recovery Guides
+            </h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {RELATED_FORMAT_RESOURCES[entry.slug].map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+                >
+                  <div className="min-w-0">
+                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      {item.kind}
+                    </span>
+                    <span className="font-medium text-slate-900 group-hover:text-emerald-700 dark:text-slate-100 dark:group-hover:text-emerald-300">
+                      {item.label}
+                    </span>
+                  </div>
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {(relatedIssues.length > 0 || siblingFormats.length > 0) && (
           <section className="mx-auto mt-10 max-w-3xl space-y-4">

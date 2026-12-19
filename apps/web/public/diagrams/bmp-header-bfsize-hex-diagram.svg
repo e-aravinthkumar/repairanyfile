@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" width="880" height="260" role="img" aria-label="BMP broken signature and bfSize versus repaired BM signature and recalculated 32-bit bfSize">
+  <rect width="880" height="260" rx="16" fill="#09090B" stroke="#27272A"/>
+  <text x="32" y="38" fill="#FAFAFA" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">BMP Header Repair: Signature (BM) &amp; 32-bit bfSize</text>
+  <text x="848" y="38" text-anchor="end" fill="#71717A" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12">repairanyfile.com/repair/bmp</text>
+
+  <!-- Broken Row -->
+  <rect x="32" y="64" width="816" height="72" rx="12" fill="#111113" stroke="#7F1D1D"/>
+  <text x="52" y="92" fill="#FCA5A5" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" font-weight="700">BROKEN (BYTES 0x00–0x0D)</text>
+  <text x="52" y="118" fill="#F87171" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="18" font-weight="700">00 00</text>
+  <text x="128" y="118" fill="#F87171" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="18" font-weight="700">00 00 00 00</text>
+  <text x="278" y="118" fill="#E4E4E7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="18">00 00 00 00  36 00 00 00</text>
+  <text x="615" y="117" fill="#FCA5A5" font-family="IBM Plex Sans, ui-sans-serif, sans-serif" font-size="12">Bad BM + zeroed bfSize</text>
+
+  <!-- Repaired Row -->
+  <rect x="32" y="156" width="816" height="72" rx="12" fill="#111113" stroke="#065F46"/>
+  <text x="52" y="184" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" font-weight="700">REPAIRED LOCALLY (WASM)</text>
+  <rect x="48" y="195" width="70" height="28" rx="6" fill="#064E3B" stroke="#10B981"/>
+  <text x="83" y="215" text-anchor="middle" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="17" font-weight="700">42 4D</text>
+  <rect x="128" y="195" width="136" height="28" rx="6" fill="#064E3B" stroke="#10B981"/>
+  <text x="196" y="215" text-anchor="middle" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="17" font-weight="700">36 04 00 00</text>
+  <text x="278" y="215" fill="#E4E4E7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="18">00 00 00 00  36 00 00 00</text>
+  <text x="615" y="214" fill="#6EE7B7" font-family="IBM Plex Sans, ui-sans-serif, sans-serif" font-size="12">Restored &quot;BM&quot; + exact bfSize</text>
+</svg>

@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   Cpu,
   Download,
-  FileWarning,
+  LifeBuoy,
   ShieldCheck,
   Sparkles,
   UploadCloud,
@@ -21,10 +21,10 @@ import {
   FileAnatomyDiagram,
   WhereFileGoesDiagram,
 } from "@/components/TrustDiagrams";
-import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
 import { joinFormatNames, SUPPORTED_FORMAT_NAMES } from "@/data/formatLabels";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
 import { PROBLEM_HUB_CATEGORIES } from "@/data/problemHub";
+import { RECOVERY_SCENARIOS } from "@/data/recoveryScenarios";
 import { pageMetadata } from "@/lib/seo";
 import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
 import { HOME_META_DESCRIPTION } from "@/data/formatLabels";
@@ -226,49 +226,48 @@ export default function HomePage() {
         </section>
 
         <section
-          id="error-guides"
-          aria-labelledby="error-guides-heading"
+          id="recovery-scenarios"
+          aria-labelledby="recovery-scenarios-heading"
           className="mx-auto mt-16 max-w-5xl"
         >
           <div className="mb-6 text-center">
             <h2
-              id="error-guides-heading"
+              id="recovery-scenarios-heading"
               className="text-2xl font-bold tracking-tight"
             >
-              Common File Error Guides
+              Recovery Scenarios
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Troubleshooting specific error messages? Jump directly to a fix
-              guide.
+              Real-world data loss situations—from crashed recordings to SD card errors.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {FIX_ISSUE_PAGES.map((issue) => (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {RECOVERY_SCENARIOS.map((scenario) => (
               <Link
-                key={issue.slug}
-                href={`/fix/${issue.slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                key={scenario.slug}
+                href={`/recover/${scenario.slug}`}
+                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase text-emerald-700 dark:text-emerald-400">
-                    <FileWarning className="h-3.5 w-3.5" aria-hidden="true" />
-                    {issue.formatSlug}
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-emerald-700 dark:text-emerald-400">
+                    <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Recovery Guide
                   </span>
-                  <h3 className="mt-1 text-sm font-semibold group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
-                    {issue.headline}
+                  <h3 className="mt-1.5 text-sm font-semibold leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
+                    {scenario.headline}
                   </h3>
-                  <p className="mt-1.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
-                    {issue.symptom}
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
+                    {scenario.situation}
                   </p>
                 </div>
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  Open guide
+                  Read guide
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </Link>
             ))}
           </div>
-          </section>
+        </section>
         </div>
       </main>
 

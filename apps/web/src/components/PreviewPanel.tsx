@@ -236,7 +236,29 @@ export function PreviewPanel({
     );
   }
 
-  if (format === "wav" || format === "mp3") {
+  if (format === "heic") {
+    return (
+      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+        Container verified, download to open in Apple Photos or the Windows HEIF extension.
+      </div>
+    );
+  }
+
+  if (format === "psd" || format === "dng" || format === "ai") {
+    const apps =
+      format === "psd"
+        ? "Photoshop, Photopea, or GIMP"
+        : format === "dng"
+          ? "Lightroom, Camera Raw, or Darktable"
+          : "Adobe Illustrator or a PDF viewer";
+    return (
+      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+        Container verified — browsers cannot preview {format.toUpperCase()} inline. Download to open in {apps}.
+      </div>
+    );
+  }
+
+  if (format === "wav" || format === "mp3" || format === "m4a") {
     return (
       <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
         <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">

@@ -74,13 +74,20 @@ fn dispatch_repair(format: FileFormat, bytes: &[u8]) -> Result<repair_core::Repa
         | FileFormat::Gif
         | FileFormat::Bmp
         | FileFormat::Tiff
-        | FileFormat::Ico => repair_image::repair_image(format, bytes),
+        | FileFormat::Ico
+        | FileFormat::Heic
+        | FileFormat::Psd
+        | FileFormat::Dng => repair_image::repair_image(format, bytes),
         FileFormat::Wav | FileFormat::Mp3 => repair_audio::repair_audio(format, bytes),
-        FileFormat::Mp4 | FileFormat::Mov => repair_video::repair_video(format, bytes),
+        FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a | FileFormat::Avi => {
+            repair_video::repair_video(format, bytes)
+        }
         FileFormat::Xlsx
         | FileFormat::Docx
         | FileFormat::Pptx
+        | FileFormat::Epub
         | FileFormat::Pdf
+        | FileFormat::Ai
         | FileFormat::Csv
         | FileFormat::Json
         | FileFormat::Xml
@@ -125,10 +132,10 @@ pub fn repair_video_with_reference(
         return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
     }
     let detected = detect_format(broken_bytes, filename_hint.as_deref());
-    let format = if matches!(detected, FileFormat::Mov) {
-        FileFormat::Mov
-    } else {
-        FileFormat::Mp4
+    let format = match detected {
+        FileFormat::Mov => FileFormat::Mov,
+        FileFormat::M4a => FileFormat::M4a,
+        _ => FileFormat::Mp4,
     };
     let outcome = repair_video::repair_video_with_reference(format, broken_bytes, reference_bytes);
     let report_json = serde_json::to_string(&outcome.report)
@@ -674,8 +681,8 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }
             }
         }
-        FileFormat::Sqlite => {
-            if bytes.len() >= 100 {
+        FileFormat::Sqlite
+            if bytes.len() >= 100 => {
                 let raw_ps = u16::from_be_bytes([bytes[16], bytes[17]]) as usize;
                 let ps = if raw_ps == 1 { 65_536 } else { raw_ps };
                 let pages = u32::from_be_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]);
@@ -708,7 +715,6 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                     }
                 }
             }
-        }
         _ => {}
     }
     entries

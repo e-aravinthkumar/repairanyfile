@@ -193,7 +193,7 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
         )}
       </section>
 
-      {/* 21 Supported Formats Grid (all links remain in DOM for Googlebot) */}
+      {/* 28 Supported Formats Grid (all links remain in DOM for Googlebot) */}
       <section aria-labelledby="supported-formats" className="space-y-4">
         <div className="flex items-baseline justify-between gap-2">
           <h2

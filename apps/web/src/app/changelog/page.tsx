@@ -6,7 +6,7 @@ import { Header } from "@/components/Header";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Changelog (WASM v0.2.0) - RepairAnyFile",
+  title: "Changelog (WASM v0.3.0) - RepairAnyFile",
   description:
     "Public changelog, supported format repairs, and known limitations for the RepairAnyFile Rust/WebAssembly recovery engine.",
   path: "/changelog",
@@ -39,13 +39,55 @@ export default function ChangelogPage() {
           </div>
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                WASM v0.2.0 — Deep Recovery, File Inspector &amp; UX Polish (Dec 12, 2026)
+                WASM v0.3.0 — 7 New Formats: AVI, M4A, EPUB, HEIC, PSD, DNG &amp; AI + SEO Sprint (Dec 19, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Expanded to 28 Formats:</strong> Added dedicated Rust/WASM recovery engines and guides for{" "}
+                <Link href="/repair/avi" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">AVI</Link>{" "}
+                (RIFF/<code className="font-mono text-xs">movi</code>/<code className="font-mono text-xs">idx1</code> rebuild with OpenDML <code className="font-mono text-xs">AVIX</code>/&gt;2 GB safety guard),{" "}
+                <Link href="/repair/m4a" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">M4A</Link>{" "}
+                (ISOBMFF <code className="font-mono text-xs">M4A </code>/<code className="font-mono text-xs">M4B </code> repair + inline <code className="font-mono text-xs">&lt;audio&gt;</code> preview),{" "}
+                <Link href="/repair/epub" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">EPUB</Link>{" "}
+                (ZIP EOCD rebuild + <code className="font-mono text-xs">mimetype</code> &amp; <code className="font-mono text-xs">META-INF/container.xml</code> checks), and{" "}
+                <Link href="/repair/heic" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">HEIC</Link>{" "}
+                (dedicated <code className="font-mono text-xs">ftyp</code>/<code className="font-mono text-xs">meta</code>/<code className="font-mono text-xs">iloc</code> parser, separate from MP4 <code className="font-mono text-xs">moov</code>). Also added Adobe formats:{" "}
+                <Link href="/repair/psd" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">PSD</Link>{" "}
+                (<code className="font-mono text-xs">8BPS</code> header &amp; section length repair),{" "}
+                <Link href="/repair/dng" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">DNG</Link>{" "}
+                (TIFF/EP RAW header/IFD repair), and{" "}
+                <Link href="/repair/ai" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">AI</Link>{" "}
+                (PDF-compatible Illustrator <code className="font-mono text-xs">xref</code>/<code className="font-mono text-xs">%%EOF</code> repair).
+              </li>
+              <li>
+                <strong>Shared RIFF Helpers &amp; Magic-Byte Routing:</strong> Unified RIFF header/size validation in <code className="font-mono text-xs">repair-core</code> and added routing across the dropzone, <code className="font-mono text-xs">/inspect</code>, and <code className="font-mono text-xs">/tools/file-identifier</code>.
+              </li>
+              <li>
+                <strong>Redirects, Internal Links &amp; Dark-Mode Contrast:</strong> Added <code className="font-mono text-xs">301</code> redirects (<code className="font-mono text-xs">/repair/jpg</code>, <code className="font-mono text-xs">/repair/tif</code>, <code className="font-mono text-xs">/repair/db</code>), homepage <em>Recovery Scenarios</em> links, related guide blocks on top format pages, and stronger dark-mode contrast on hero sample buttons.
+              </li>
+              <li>
+                <strong>WAV Trailing-Metadata Fix:</strong> Preserves aligned WAV <code className="font-mono text-xs">data</code> chunks when valid trailing metadata chunks (<code className="font-mono text-xs">LIST</code>, <code className="font-mono text-xs">bext</code>, <code className="font-mono text-xs">id3 </code>) follow, covered by byte-identical Rust unit tests.
+              </li>
+              <li>
+                <strong>11 New Error-Guide Pages (41 Total):</strong> Published Wave 1 and Wave 2 <code className="font-mono text-xs">/fix/*</code> guides targeting exact viewer, Office, PDF, Python, FFmpeg, <code className="font-mono text-xs">libjpeg</code>, Audacity, and JSON error messages.
+              </li>
+              <li>
+                <strong>Visual Covers, Hex Diagrams &amp; Trust Polish:</strong> Added 28 format covers (including 12 raster <code className="font-mono text-xs">og:image</code> overrides), 3 technical hex diagrams (indexed in the image sitemap), self-hosted <code className="font-mono text-xs">IBM Plex Sans</code> / <code className="font-mono text-xs">IBM Plex Mono</code> fonts, <code className="font-mono text-xs">/llms.txt</code>, an opt-in broken-file GitHub report link, and renamed the header button to <em>Support the project</em>.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                WASM v0.2.0 — Deep Recovery, File Inspector &amp; UX Polish (Dec 12, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>

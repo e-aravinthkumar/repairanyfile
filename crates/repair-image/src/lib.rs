@@ -37,7 +37,480 @@ const STANDARD_JPEG_DHT: &[u8] = &[
     0xF7, 0xF8, 0xF9, 0xFA,
 ];
 
-/// Repair a JPEG, PNG, WebP, GIF, BMP, TIFF, or ICO byte buffer.
+/// Parse and repair an HEIC/HEIF (ISOBMFF) image container without treating it as MP4 `moov`.
+/// Validates `ftyp` + top-level/meta boxes (`meta`, `hdlr`, `pitm`, `iinf`, `iloc`, `idat`, `mdat`),
+/// repairs bad box sizes, clamps out-of-bounds `iloc` offsets, and strips trailing garbage.
+fn repair_heic(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 12 || &bytes[4..8] != b"ftyp" {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Heic,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "HEIC file is missing a valid ISOBMFF `ftyp` header.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Missing or corrupted HEIC `ftyp` box header".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec![
+                    "HEIC/HEIF files must start with an `ftyp` box (`heic`, `heix`, `mif1`, or `msf1`).".to_string(),
+                ],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut out = bytes.to_vec();
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+    let mut found_meta = false;
+    let mut found_mdat_or_idat = false;
+    let mut meta_children: Vec<String> = Vec::new();
+
+    let is_known_top = |tag: &[u8]| {
+        matches!(
+            tag,
+            b"ftyp" | b"meta" | b"mdat" | b"free" | b"skip" | b"uuid" | b"jumb"
+        )
+    };
+
+    let mut pos = 0usize;
+    let mut last_valid_end = 0usize;
+    while pos + 8 <= out.len() {
+        let raw_size = u32::from_be_bytes([out[pos], out[pos + 1], out[pos + 2], out[pos + 3]]) as usize;
+        let tag = [out[pos + 4], out[pos + 5], out[pos + 6], out[pos + 7]];
+        if !is_known_top(&tag) {
+            break;
+        }
+
+        let box_size = if raw_size == 0 || raw_size < 8 || pos.saturating_add(raw_size) > out.len() {
+            let fixed = out.len() - pos;
+            out[pos..pos + 4].copy_from_slice(&(fixed as u32).to_be_bytes());
+            let tag_str = String::from_utf8_lossy(&tag);
+            issues.push(format!(
+                "Invalid `{tag_str}` box size (header={raw_size}, clamped={fixed})"
+            ));
+            actions.push(format!("Repaired `{tag_str}` box size to {fixed} bytes"));
+            fixed
+        } else {
+            raw_size
+        };
+
+        if &tag == b"meta" {
+            found_meta = true;
+            // FullBox: 8-byte header + 4-byte version/flags, then child boxes.
+            let mut mpos = pos + 12;
+            let meta_end = pos + box_size;
+            while mpos + 8 <= meta_end {
+                let mraw = u32::from_be_bytes([
+                    out[mpos],
+                    out[mpos + 1],
+                    out[mpos + 2],
+                    out[mpos + 3],
+                ]) as usize;
+                let mtag = [out[mpos + 4], out[mpos + 5], out[mpos + 6], out[mpos + 7]];
+                let msize = if mraw == 0 || mraw < 8 || mpos.saturating_add(mraw) > meta_end {
+                    let fixed = meta_end - mpos;
+                    out[mpos..mpos + 4].copy_from_slice(&(fixed as u32).to_be_bytes());
+                    let t = String::from_utf8_lossy(&mtag);
+                    issues.push(format!("Invalid meta child `{t}` box size ({mraw} -> {fixed})"));
+                    actions.push(format!("Repaired `{t}` box size inside `meta`"));
+                    fixed
+                } else {
+                    mraw
+                };
+                if matches!(&mtag, b"hdlr" | b"pitm" | b"iinf" | b"iloc" | b"idat" | b"iprp") {
+                    meta_children.push(String::from_utf8_lossy(&mtag).to_string());
+                }
+                if &mtag == b"idat" {
+                    found_mdat_or_idat = true;
+                }
+                if &mtag == b"iloc" && msize >= 16 {
+                    let version = out[mpos + 8];
+                    let sizes_byte0 = out[mpos + 12];
+                    let sizes_byte1 = out[mpos + 13];
+                    let offset_size = ((sizes_byte0 >> 4) & 0x0F) as usize;
+                    let length_size = (sizes_byte0 & 0x0F) as usize;
+                    let base_offset_size = ((sizes_byte1 >> 4) & 0x0F) as usize;
+                    let index_size = if version == 1 || version == 2 {
+                        (sizes_byte1 & 0x0F) as usize
+                    } else {
+                        0
+                    };
+                    let (item_count, mut cur) = if version < 2 {
+                        (
+                            u16::from_be_bytes([out[mpos + 14], out[mpos + 15]]) as usize,
+                            mpos + 16,
+                        )
+                    } else if msize >= 18 {
+                        (
+                            u32::from_be_bytes([
+                                out[mpos + 14],
+                                out[mpos + 15],
+                                out[mpos + 16],
+                                out[mpos + 17],
+                            ]) as usize,
+                            mpos + 18,
+                        )
+                    } else {
+                        (0, meta_end)
+                    };
+                    let file_len = out.len() as u64;
+                    let mut clamped = 0usize;
+                    for _ in 0..item_count {
+                        let id_bytes = if version < 2 { 2 } else { 4 };
+                        if cur + id_bytes > mpos + msize {
+                            break;
+                        }
+                        cur += id_bytes;
+                        if version == 1 || version == 2 {
+                            if cur + 2 > mpos + msize {
+                                break;
+                            }
+                            cur += 2; // construction_method
+                        }
+                        if cur + 2 + base_offset_size + 2 > mpos + msize {
+                            break;
+                        }
+                        cur += 2; // data_reference_index
+                        let base_off_pos = cur;
+                        let base_offset = match base_offset_size {
+                            4 => u32::from_be_bytes([
+                                out[base_off_pos],
+                                out[base_off_pos + 1],
+                                out[base_off_pos + 2],
+                                out[base_off_pos + 3],
+                            ]) as u64,
+                            _ => 0,
+                        };
+                        cur += base_offset_size;
+                        let extent_count = u16::from_be_bytes([out[cur], out[cur + 1]]) as usize;
+                        cur += 2;
+                        for _ in 0..extent_count {
+                            cur += index_size;
+                            if cur + offset_size + length_size > mpos + msize {
+                                break;
+                            }
+                            if offset_size == 4 {
+                                let ext_off = u32::from_be_bytes([
+                                    out[cur],
+                                    out[cur + 1],
+                                    out[cur + 2],
+                                    out[cur + 3],
+                                ]) as u64;
+                                if base_offset.saturating_add(ext_off) > file_len {
+                                    let safe_off = file_len.saturating_sub(base_offset) as u32;
+                                    out[cur..cur + 4].copy_from_slice(&safe_off.to_be_bytes());
+                                    clamped += 1;
+                                }
+                            }
+                            let eff_off = if offset_size == 4 {
+                                u32::from_be_bytes([
+                                    out[cur],
+                                    out[cur + 1],
+                                    out[cur + 2],
+                                    out[cur + 3],
+                                ]) as u64
+                            } else {
+                                0
+                            };
+                            cur += offset_size;
+                            if length_size == 4 {
+                                let ext_len = u32::from_be_bytes([
+                                    out[cur],
+                                    out[cur + 1],
+                                    out[cur + 2],
+                                    out[cur + 3],
+                                ]) as u64;
+                                let start = base_offset.saturating_add(eff_off);
+                                if start.saturating_add(ext_len) > file_len {
+                                    let safe_len = file_len.saturating_sub(start) as u32;
+                                    out[cur..cur + 4].copy_from_slice(&safe_len.to_be_bytes());
+                                    clamped += 1;
+                                }
+                            }
+                            cur += length_size;
+                        }
+                    }
+                    if clamped > 0 {
+                        issues.push(format!(
+                            "Found {clamped} out-of-bounds `iloc` offset/length value(s)"
+                        ));
+                        actions.push(format!(
+                            "Clamped {clamped} `iloc` extent value(s) to container bounds"
+                        ));
+                    }
+                }
+                mpos += msize;
+            }
+        } else if &tag == b"mdat" {
+            found_mdat_or_idat = true;
+        }
+
+        pos += box_size;
+        last_valid_end = pos;
+    }
+
+    if last_valid_end > 0 && last_valid_end < out.len() {
+        let trailing = out.len() - last_valid_end;
+        out.truncate(last_valid_end);
+        issues.push(format!("Removed {trailing} trailing garbage byte(s) after last ISOBMFF box"));
+        actions.push(format!("Stripped {trailing} trailing byte(s)"));
+    }
+
+    if !found_meta {
+        issues.push("Missing `meta` metadata box in HEIC container".to_string());
+    }
+    if !found_mdat_or_idat {
+        issues.push("Missing `mdat` or `idat` image data box in HEIC container".to_string());
+    }
+
+    let status = if issues.is_empty() {
+        RepairStatus::Healthy
+    } else if found_meta && found_mdat_or_idat {
+        RepairStatus::Repaired
+    } else {
+        RepairStatus::PartiallyRepaired
+    };
+
+    if actions.is_empty() {
+        actions.push(format!(
+            "Verified HEIC `ftyp` and `meta` boxes ({})",
+            if meta_children.is_empty() {
+                "none".to_string()
+            } else {
+                meta_children.join(", ")
+            }
+        ));
+    }
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        "HEIC container structure verified (`ftyp`, `meta`, and image data boxes are intact). Download to open in Apple Photos or the Windows HEIF extension.".to_string()
+    } else if status == RepairStatus::Repaired {
+        format!(
+            "Repaired HEIC container ({} fix(es)). Container verified—download to open in Apple Photos or the Windows HEIF extension.",
+            actions.len()
+        )
+    } else {
+        "HEIC container checked with missing required boxes (`meta` or `mdat`/`idat`).".to_string()
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Heic,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes: vec![
+                "Chrome and Firefox cannot display HEIC inside `<img>` tags. Download the repaired file to verify in Apple Photos, Preview, or the Windows HEIF Image Extension.".to_string(),
+            ],
+            recovered_percentage: if found_meta && found_mdat_or_idat {
+                Some(100.0)
+            } else {
+                None
+            },
+        },
+        data: out,
+    }
+}
+
+fn repair_dng(bytes: &[u8]) -> RepairOutcome {
+    let mut outcome = repair_tiff(bytes);
+    outcome.report.detected_format = FileFormat::Dng;
+    outcome.report.verification_status = VerificationStatus::ContainerOnly;
+    outcome.report.notes.push(
+        "DNG (Adobe Digital Negative) uses a TIFF/EP container. Download and open in Lightroom, Camera Raw, Darktable, or Photos to verify RAW rendering."
+            .to_string(),
+    );
+    outcome
+}
+
+/// Validate and repair an Adobe Photoshop PSD (`version=1`) or PSB (`version=2`) container.
+/// Checks the 26-byte `8BPS` header, reserved bytes, dimensions/depth/color mode, and clamps
+/// the 3 length-prefixed sections (Color Mode Data, Image Resources, Layer & Mask Info).
+fn repair_psd(bytes: &[u8]) -> RepairOutcome {
+    if bytes.len() < 26 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Psd,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "PSD/PSB file is too small to contain the 26-byte `8BPS` header."
+                    .to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["File is smaller than 26 bytes".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec![
+                    "A valid Photoshop PSD/PSB requires a 26-byte `8BPS` header.".to_string(),
+                ],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let mut out = bytes.to_vec();
+    let mut issues = Vec::new();
+    let mut actions = Vec::new();
+
+    if &out[0..4] != b"8BPS" {
+        out[0..4].copy_from_slice(b"8BPS");
+        issues.push("Corrupted `8BPS` Photoshop signature".to_string());
+        actions.push("Restored `8BPS` signature".to_string());
+    }
+
+    let version = u16::from_be_bytes([out[4], out[5]]);
+    let is_psb = version == 2;
+    if version != 1 && version != 2 {
+        out[4..6].copy_from_slice(&1u16.to_be_bytes());
+        issues.push(format!("Invalid PSD version ({version}); expected 1 (PSD) or 2 (PSB)"));
+        actions.push("Reset PSD version field to 1".to_string());
+    }
+
+    if out[6..12].iter().any(|&b| b != 0) {
+        out[6..12].fill(0);
+        issues.push("Non-zero reserved bytes in PSD header (offsets 6–11)".to_string());
+        actions.push("Zeroed reserved header bytes".to_string());
+    }
+
+    let channels = u16::from_be_bytes([out[12], out[13]]);
+    let height = u32::from_be_bytes([out[14], out[15], out[16], out[17]]);
+    let width = u32::from_be_bytes([out[18], out[19], out[20], out[21]]);
+    let depth = u16::from_be_bytes([out[22], out[23]]);
+    let color_mode = u16::from_be_bytes([out[24], out[25]]);
+
+    let max_dim = if is_psb { 300_000 } else { 30_000 };
+    if channels == 0 || channels > 56 || height == 0 || height > max_dim || width == 0 || width > max_dim {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Psd,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary:
+                    "PSD header dimensions or channel count are invalid and cannot be safely invented."
+                        .to_string(),
+                original_size: bytes.len(),
+                repaired_size: out.len(),
+                issues_found: vec![format!(
+                    "Invalid PSD geometry (channels={channels}, width={width}, height={height})"
+                )],
+                actions_taken: actions,
+                notes: vec![
+                    "Without valid width, height, and channel count, Photoshop cannot decode image data."
+                        .to_string(),
+                ],
+                recovered_percentage: None,
+            },
+            data: out,
+        };
+    }
+
+    if !matches!(depth, 1 | 8 | 16 | 32) {
+        issues.push(format!("Unusual PSD bit depth ({depth})"));
+    }
+    if !matches!(color_mode, 0 | 1 | 2 | 3 | 4 | 7 | 8 | 9) {
+        issues.push(format!("Unknown PSD color mode ({color_mode})"));
+    }
+
+    // Walk the 3 length-prefixed sections after offset 26.
+    let mut pos = 26usize;
+    let section_names = [
+        "Color Mode Data",
+        "Image Resources",
+        "Layer and Mask Information",
+    ];
+    for (idx, name) in section_names.iter().enumerate() {
+        let len_size = if is_psb && idx == 2 { 8 } else { 4 };
+        if pos + len_size > out.len() {
+            issues.push(format!("Truncated before `{name}` section length"));
+            break;
+        }
+        let avail = out.len() - (pos + len_size);
+        let declared = if len_size == 8 {
+            u64::from_be_bytes([
+                out[pos],
+                out[pos + 1],
+                out[pos + 2],
+                out[pos + 3],
+                out[pos + 4],
+                out[pos + 5],
+                out[pos + 6],
+                out[pos + 7],
+            ]) as usize
+        } else {
+            u32::from_be_bytes([out[pos], out[pos + 1], out[pos + 2], out[pos + 3]]) as usize
+        };
+        if declared > avail {
+            if len_size == 8 {
+                out[pos..pos + 8].copy_from_slice(&(avail as u64).to_be_bytes());
+            } else {
+                out[pos..pos + 4].copy_from_slice(&(avail as u32).to_be_bytes());
+            }
+            issues.push(format!(
+                "`{name}` section length overflow (header={declared}, available={avail})"
+            ));
+            actions.push(format!("Clamped `{name}` length to {avail} bytes"));
+            pos = out.len();
+        } else {
+            pos += len_size + declared;
+        }
+    }
+
+    if pos >= out.len() {
+        issues.push("Missing trailing Image Data section after Layer & Mask Info".to_string());
+    }
+
+    let status = if issues.is_empty() {
+        RepairStatus::Healthy
+    } else if !actions.is_empty() {
+        RepairStatus::Repaired
+    } else {
+        RepairStatus::PartiallyRepaired
+    };
+
+    if actions.is_empty() {
+        actions.push(format!(
+            "Verified PSD `8BPS` header ({width}×{height}, {channels} ch, {depth}-bit) and section bounds"
+        ));
+    }
+
+    let plain_summary = if status == RepairStatus::Healthy {
+        format!(
+            "PSD container verified ({width}×{height}, {channels} channels, {depth}-bit). Download to open in Photoshop, Photopea, or GIMP."
+        )
+    } else {
+        format!(
+            "Repaired PSD container ({} fix(es); {width}×{height}). Download to open in Photoshop, Photopea, or GIMP.",
+            actions.len()
+        )
+    };
+
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: FileFormat::Psd,
+            status,
+            verification_status: VerificationStatus::ContainerOnly,
+            plain_summary,
+            original_size: bytes.len(),
+            repaired_size: out.len(),
+            issues_found: issues,
+            actions_taken: actions,
+            notes: vec![
+                "Browsers cannot render PSD/PSB files natively inside `<img>` tags. Download the repaired file and test in Photoshop, Photopea, or GIMP.".to_string(),
+            ],
+            recovered_percentage: Some(100.0),
+        },
+        data: out,
+    }
+}
+
+/// Repair a JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, HEIC, PSD, or DNG byte buffer.
 pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     match format {
         FileFormat::Jpeg => repair_jpeg(bytes),
@@ -47,6 +520,9 @@ pub fn repair_image(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         FileFormat::Bmp => repair_bmp(bytes),
         FileFormat::Tiff => repair_tiff(bytes),
         FileFormat::Ico => repair_ico(bytes),
+        FileFormat::Heic => repair_heic(bytes),
+        FileFormat::Psd => repair_psd(bytes),
+        FileFormat::Dng => repair_dng(bytes),
         _ => RepairOutcome {
             report: RepairReport {
                 detected_format: format,
@@ -395,7 +871,7 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             if !has_idat && actual_len >= 2 {
                 let cmf = raw_chunk_data[0];
                 let flg = raw_chunk_data[1];
-                if (cmf & 0x0F) != 8 || (((cmf as u16) * 256 + (flg as u16)) % 31) != 0 {
+                if (cmf & 0x0F) != 8 || !((cmf as u16) * 256 + (flg as u16)).is_multiple_of(31) {
                     let mut patched = raw_chunk_data.to_vec();
                     patched[0] = 0x78;
                     patched[1] = 0x9C;
@@ -1414,5 +1890,121 @@ mod tests {
             u32::from_le_bytes(outcome.data[14..18].try_into().unwrap()),
             8
         );
+    }
+
+    fn build_box(tag: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(8 + payload.len());
+        out.extend_from_slice(&((8 + payload.len()) as u32).to_be_bytes());
+        out.extend_from_slice(tag);
+        out.extend_from_slice(payload);
+        out
+    }
+
+    fn build_sample_heic(ext_off: u32, ext_len: u32) -> Vec<u8> {
+        let ftyp = build_box(b"ftyp", b"heic\x00\x00\x00\x00mif1heic");
+        let hdlr = build_box(b"hdlr", b"\x00\x00\x00\x00\x00\x00\x00\x00pict");
+        let pitm = build_box(b"pitm", &[0, 0, 0, 0, 0, 1]);
+        let mut iloc_p = Vec::new();
+        iloc_p.extend_from_slice(&[0, 0, 0, 0]); // version 0, flags 0
+        iloc_p.push(0x44); // offset_size=4, length_size=4
+        iloc_p.push(0x00); // base_offset_size=0, reserved=0
+        iloc_p.extend_from_slice(&1u16.to_be_bytes()); // item_count=1
+        iloc_p.extend_from_slice(&1u16.to_be_bytes()); // item_id=1
+        iloc_p.extend_from_slice(&0u16.to_be_bytes()); // data_ref=0
+        iloc_p.extend_from_slice(&1u16.to_be_bytes()); // extent_count=1
+        iloc_p.extend_from_slice(&ext_off.to_be_bytes());
+        iloc_p.extend_from_slice(&ext_len.to_be_bytes());
+        let iloc = build_box(b"iloc", &iloc_p);
+        let mut meta_p = vec![0u8; 4]; // FullBox version/flags
+        meta_p.extend_from_slice(&hdlr);
+        meta_p.extend_from_slice(&pitm);
+        meta_p.extend_from_slice(&iloc);
+        let meta = build_box(b"meta", &meta_p);
+        let mdat = build_box(b"mdat", &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let mut heic = Vec::new();
+        heic.extend_from_slice(&ftyp);
+        heic.extend_from_slice(&meta);
+        heic.extend_from_slice(&mdat);
+        heic
+    }
+
+    #[test]
+    fn healthy_heic_stays_unchanged() {
+        let heic = build_sample_heic(0, 8);
+        let outcome = repair_image(FileFormat::Heic, &heic);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.report.verification_status, VerificationStatus::ContainerOnly);
+        assert_eq!(outcome.data, heic);
+    }
+
+    #[test]
+    fn repairs_heic_bad_box_size_and_trailing_garbage() {
+        let mut heic = build_sample_heic(0, 8);
+        heic.extend_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]);
+        let outcome = repair_image(FileFormat::Heic, &heic);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.data.len(), heic.len() - 4);
+    }
+
+    #[test]
+    fn clamps_heic_out_of_bounds_iloc() {
+        let heic = build_sample_heic(99999, 99999);
+        let outcome = repair_image(FileFormat::Heic, &heic);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|s| s.contains("iloc")));
+    }
+
+    fn build_sample_psd() -> Vec<u8> {
+        let mut psd = Vec::new();
+        psd.extend_from_slice(b"8BPS");
+        psd.extend_from_slice(&1u16.to_be_bytes()); // version 1
+        psd.extend_from_slice(&[0u8; 6]); // reserved
+        psd.extend_from_slice(&3u16.to_be_bytes()); // RGB channels
+        psd.extend_from_slice(&16u32.to_be_bytes()); // height
+        psd.extend_from_slice(&16u32.to_be_bytes()); // width
+        psd.extend_from_slice(&8u16.to_be_bytes()); // depth
+        psd.extend_from_slice(&3u16.to_be_bytes()); // RGB color mode
+        psd.extend_from_slice(&0u32.to_be_bytes()); // Color Mode Data len
+        psd.extend_from_slice(&0u32.to_be_bytes()); // Image Resources len
+        psd.extend_from_slice(&0u32.to_be_bytes()); // Layer & Mask len
+        psd.extend_from_slice(&[0u8; 8]); // minimal Image Data
+        psd
+    }
+
+    #[test]
+    fn healthy_psd_stays_unchanged() {
+        let psd = build_sample_psd();
+        let outcome = repair_image(FileFormat::Psd, &psd);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.data, psd);
+    }
+
+    #[test]
+    fn repairs_psd_reserved_bytes_and_section_overflow() {
+        let mut psd = build_sample_psd();
+        psd[6] = 0xAA; // bad reserved byte
+        psd[26..30].copy_from_slice(&99999u32.to_be_bytes()); // Color Mode Data overflow
+        let outcome = repair_image(FileFormat::Psd, &psd);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(&outcome.data[6..12], &[0u8; 6]);
+    }
+
+    #[test]
+    fn repairs_dng_bad_magic_via_tiff_engine() {
+        let mut dng = Vec::new();
+        dng.extend_from_slice(b"II");
+        dng.extend_from_slice(&99u16.to_le_bytes()); // bad TIFF magic 42
+        dng.extend_from_slice(&8u32.to_le_bytes());
+        dng.extend_from_slice(&1u16.to_le_bytes());
+        dng.extend_from_slice(&[0u8; 12]);
+        dng.extend_from_slice(&9999u32.to_le_bytes());
+        let outcome = repair_image(FileFormat::Dng, &dng);
+        assert_eq!(outcome.report.detected_format, FileFormat::Dng);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(&outcome.data[0..4], b"II*\0");
     }
 }
