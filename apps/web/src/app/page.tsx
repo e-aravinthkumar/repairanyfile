@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Archive,
   ArrowRight,
   CheckCircle2,
   Cpu,
   Download,
-  FileText,
-  Film,
-  Image as ImageIcon,
   LifeBuoy,
   ShieldCheck,
   UploadCloud,
@@ -74,48 +70,6 @@ const COMMON_ERRORS = [
   { label: "Unexpected end of archive", href: "/fix/zip-unexpected-end-of-archive" },
 ] as const;
 
-const CATEGORY_CARDS = [
-  {
-    id: "photos",
-    label: "Images",
-    count: SIDEBAR_COUNTS.images,
-    icon: ImageIcon,
-    accent: "border-t-emerald-500",
-    tone: "emerald",
-    description: "JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, SVG, HEIC, PSD & DNG headers.",
-    href: "/#cat-photos",
-  },
-  {
-    id: "video-audio",
-    label: "Video & Audio",
-    count: SIDEBAR_COUNTS.videoAudio,
-    icon: Film,
-    accent: "border-t-blue-500",
-    tone: "blue",
-    description: "MP4, MOV, AVI, M4A, WAV & MP3 container, moov, idx1 & frame repair.",
-    href: "/#cat-video-audio",
-  },
-  {
-    id: "docs-sheets",
-    label: "Docs & Sheets",
-    count: SIDEBAR_COUNTS.docsSheets,
-    icon: FileText,
-    accent: "border-t-amber-500",
-    tone: "amber",
-    description: "PDF, DOCX, XLSX, PPTX, EPUB, AI & CSV structural recovery.",
-    href: "/#cat-docs-sheets",
-  },
-  {
-    id: "archives",
-    label: "Archives & Data",
-    count: SIDEBAR_COUNTS.archivesData,
-    icon: Archive,
-    accent: "border-t-zinc-500",
-    tone: "zinc",
-    description: "ZIP, JSON, XML & SQLite directory, bracket, and header repair.",
-    href: "/#cat-archives",
-  },
-] as const;
 
 export default function HomePage() {
   const hubProblems = PROBLEM_HUB_CATEGORIES.flatMap((group) =>
@@ -263,54 +217,6 @@ export default function HomePage() {
 
           {/* Local Personal Workspace (Recent & Favorites) */}
           <WorkspaceBar />
-
-          {/* Category Hub Cards */}
-          <section aria-labelledby="categories-heading" className="mx-auto max-w-5xl">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                id="categories-heading"
-                className="text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
-              >
-                Browse by file category
-              </h2>
-              <Link
-                href="/#supported-formats"
-                className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-              >
-                Jump to all {FORMAT_SEO_PAGES.length} formats →
-              </Link>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {CATEGORY_CARDS.map((cat) => {
-                return (
-                  <Link
-                    key={cat.id}
-                    href={cat.href}
-                    className={`group flex flex-col justify-between press-card border-t-4 ${cat.accent} p-4`}
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <IconTile icon={cat.icon} tone={cat.tone} />
-                        <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                          {cat.count}
-                        </span>
-                      </div>
-                      <h3 className="mt-3 text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                        {cat.label}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        {cat.description}
-                      </p>
-                    </div>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                      Explore hub
-                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
 
           {/* Existing Problem & Format Filter Hub (all links remain crawlable in DOM) */}
           <div className="mx-auto max-w-5xl">
