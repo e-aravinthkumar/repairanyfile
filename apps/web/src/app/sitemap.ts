@@ -16,30 +16,21 @@ export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = CONTENT_LAST_UPDATED;
-  const jpgCoverSlugs = new Set([
-    "jpeg",
-    "png",
-    "webp",
-    "gif",
-    "bmp",
-    "tiff",
-    "ico",
-    "svg",
-    "heic",
-    "psd",
-    "wav",
-    "m4a",
-  ]);
   const formatDiagramImages: Record<string, string[]> = {
     jpeg: [absoluteUrl("/diagrams/jpeg-missing-soi-hex-diagram.svg")],
     bmp: [absoluteUrl("/diagrams/bmp-header-bfsize-hex-diagram.svg")],
     tiff: [absoluteUrl("/diagrams/tiff-ifd0-magic42-hex-diagram.svg")],
+    zip: [absoluteUrl("/diagrams/zip-docx-eocd-hex-diagram.svg")],
+    docx: [absoluteUrl("/diagrams/zip-docx-eocd-hex-diagram.svg")],
+    mp4: [absoluteUrl("/diagrams/mp4-moov-mdat-hex-diagram.svg")],
+    mov: [absoluteUrl("/diagrams/mp4-moov-mdat-hex-diagram.svg")],
+    wav: [absoluteUrl("/diagrams/wav-riff-header-hex-diagram.svg")],
+    pdf: [absoluteUrl("/diagrams/pdf-xref-eof-hex-diagram.svg")],
   };
 
   const formatRoutes = FORMAT_SEO_PAGES.map((item) => {
-    const coverExt = jpgCoverSlugs.has(item.slug) ? "jpg" : "svg";
     const images = [
-      absoluteUrl(`/covers/${item.slug}-repair-cover.${coverExt}`),
+      absoluteUrl(`/covers/${item.slug}-repair-cover.jpg`),
       ...(formatDiagramImages[item.slug] ?? []),
     ];
     return {

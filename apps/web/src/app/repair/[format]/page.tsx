@@ -20,6 +20,8 @@ import { isSampleKind } from "@/lib/sampleKinds";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbList, faqPage } from "@/lib/structuredData";
 
+const DEMO_VIDEO_FORMATS = new Set(["epub", "mp4", "mov", "avi", "wav", "mp3"]);
+
 interface RelatedLinkItem {
   label: string;
   href: string;
@@ -81,7 +83,7 @@ const FORMAT_COVER_IMAGES: Record<
     caption: "Before & after: Photoshop PSD/PSB 8BPS headers and section lengths repaired locally.",
   },
   dng: {
-    src: "/covers/dng-repair-cover.svg",
+    src: "/covers/dng-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a banded DNG RAW photo restored cleanly",
     caption: "Before & after: Adobe DNG TIFF/EP headers and IFD0 pointers repaired locally.",
   },
@@ -91,7 +93,7 @@ const FORMAT_COVER_IMAGES: Record<
     caption: "Before & after: WAV RIFF and data chunk sizes recalculated locally without altering intact metadata.",
   },
   mp3: {
-    src: "/covers/mp3-repair-cover.svg",
+    src: "/covers/mp3-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing broken MP3 audio waveform bars restored cleanly",
     caption: "Before & after: MP3 MPEG frame resynchronization removes garbage bytes locally.",
   },
@@ -101,72 +103,72 @@ const FORMAT_COVER_IMAGES: Record<
     caption: "Before & after: M4A/M4B ISOBMFF atoms repaired locally with inline audio preview.",
   },
   mp4: {
-    src: "/covers/mp4-repair-cover.svg",
+    src: "/covers/mp4-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a broken MP4 film frame restored into a playable video frame",
     caption: "Before & after: MP4 mdat sizes and moov index atoms repaired or reconstructed locally.",
   },
   mov: {
-    src: "/covers/mov-repair-cover.svg",
+    src: "/covers/mov-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a broken MOV QuickTime frame restored into a playable video",
     caption: "Before & after: QuickTime MOV atom sizes and index metadata repaired locally.",
   },
   avi: {
-    src: "/covers/avi-repair-cover.svg",
+    src: "/covers/avi-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a broken AVI film frame restored with rebuilt idx1 index",
     caption: "Before & after: AVI RIFF/movi sizes and idx1 seeking index rebuilt locally.",
   },
   pdf: {
-    src: "/covers/pdf-repair-cover.svg",
+    src: "/covers/pdf-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a cracked PDF document restored cleanly",
     caption: "Before & after: PDF leading garbage removed, xref table rebuilt, and %%EOF restored locally.",
   },
   ai: {
-    src: "/covers/ai-repair-cover.svg",
+    src: "/covers/ai-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing broken Adobe Illustrator vector paths restored cleanly",
     caption: "Before & after: PDF-compatible Illustrator (.ai) headers and xref tables repaired locally.",
   },
   docx: {
-    src: "/covers/docx-repair-cover.svg",
+    src: "/covers/docx-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a damaged Word DOCX document restored cleanly",
     caption: "Before & after: DOCX ZIP Central Directory and EOCD rebuilt locally in WebAssembly.",
   },
   pptx: {
-    src: "/covers/pptx-repair-cover.svg",
+    src: "/covers/pptx-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a damaged PowerPoint PPTX slide restored cleanly",
     caption: "Before & after: PPTX OOXML archive directory rebuilt locally with zero uploads.",
   },
   epub: {
-    src: "/covers/epub-repair-cover.svg",
+    src: "/covers/epub-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a cracked EPUB eBook restored cleanly",
     caption: "Before & after: EPUB ZIP directory rebuilt and mimetype/container.xml verified locally.",
   },
   zip: {
-    src: "/covers/zip-repair-cover.svg",
+    src: "/covers/zip-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a broken ZIP archive zipper restored cleanly",
     caption: "Before & after: ZIP local headers carved and Central Directory / EOCD rebuilt locally.",
   },
   xlsx: {
-    src: "/covers/xlsx-repair-cover.svg",
+    src: "/covers/xlsx-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a damaged Excel XLSX spreadsheet grid restored cleanly",
     caption: "Before & after: XLSX OOXML archive headers and EOCD index rebuilt locally.",
   },
   csv: {
-    src: "/covers/csv-repair-cover.svg",
+    src: "/covers/csv-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing a corrupted CSV table grid restored cleanly",
     caption: "Before & after: CSV NUL bytes stripped and unclosed quotes balanced locally.",
   },
   json: {
-    src: "/covers/json-repair-cover.svg",
+    src: "/covers/json-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing broken JSON curly braces restored cleanly",
     caption: "Before & after: JSON trailing commas removed and unclosed braces/brackets closed locally.",
   },
   xml: {
-    src: "/covers/xml-repair-cover.svg",
+    src: "/covers/xml-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing broken XML angle-bracket tags restored cleanly",
     caption: "Before & after: XML NUL bytes cleaned and unclosed markup tags closed locally.",
   },
   sqlite: {
-    src: "/covers/sqlite-repair-cover.svg",
+    src: "/covers/sqlite-repair-cover.jpg",
     alt: "Visual before-and-after illustration showing misaligned SQLite database cylinders restored cleanly",
     caption: "Before & after: SQLite 3 header magic, page count, and freelist pointers repaired locally.",
   },
@@ -193,6 +195,42 @@ const FORMAT_HEX_DIAGRAMS: Record<
     alt: "Hex byte comparison showing a broken TIFF/DNG header with invalid magic version and overflowing next_ifd pointer versus repaired magic 42 (2A 00) and zero-terminated next_ifd",
     caption:
       "Byte-level example: restoring TIFF/DNG magic version 42 (2A 00) and terminating an out-of-bounds IFD0 next-directory pointer.",
+  },
+  zip: {
+    src: "/diagrams/zip-docx-eocd-hex-diagram.svg",
+    alt: "Hex byte comparison showing a truncated ZIP archive missing EOCD PK 05 06 versus a rebuilt Central Directory PK 01 02 and EOCD trailer",
+    caption:
+      "Byte-level example: rebuilding the Central Directory (50 4B 01 02) and End of Central Directory (50 4B 05 06) from intact local entries.",
+  },
+  docx: {
+    src: "/diagrams/zip-docx-eocd-hex-diagram.svg",
+    alt: "Hex byte comparison showing a truncated DOCX container missing EOCD PK 05 06 versus a rebuilt Central Directory PK 01 02 and EOCD trailer",
+    caption:
+      "Byte-level example: DOCX files are ZIP archives—rebuilding the Central Directory and EOCD lets Word and python-docx reopen intact XML parts.",
+  },
+  mp4: {
+    src: "/diagrams/mp4-moov-mdat-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken MP4 with zeroed mdat size and missing moov atom versus a repaired mdat size and reconstructed moov index",
+    caption:
+      "Byte-level example: fixing a zeroed mdat box length and reconstructing the missing moov frame index using a healthy reference clip.",
+  },
+  mov: {
+    src: "/diagrams/mp4-moov-mdat-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken MOV with zeroed mdat size and missing moov atom versus a repaired mdat size and reconstructed moov index",
+    caption:
+      "Byte-level example: QuickTime MOV shares the ISOBMFF box layout—fixing mdat lengths and rebuilding missing moov restores playback.",
+  },
+  wav: {
+    src: "/diagrams/wav-riff-header-hex-diagram.svg",
+    alt: "Hex byte comparison showing a broken WAV header with missing RIFF signature versus a repaired RIFF WAVE header and aligned data chunk size",
+    caption:
+      "Byte-level example: restoring RIFF (52 49 46 46) and riff_size while preserving valid trailing LIST, bext, or id3 metadata chunks.",
+  },
+  pdf: {
+    src: "/diagrams/pdf-xref-eof-hex-diagram.svg",
+    alt: "Hex byte comparison showing a damaged PDF cross-reference table and missing EOF marker versus a rebuilt xref table and %%EOF trailer",
+    caption:
+      "Byte-level example: scanning intact PDF object headers to rebuild the xref offset table and restore startxref plus %%EOF.",
   },
 };
 
@@ -442,16 +480,32 @@ export default async function RepairFormatPage({
         </div>
 
         {FORMAT_COVER_IMAGES[entry.slug] && (
-          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-2xl border border-zinc-200 bg-[#09090B] p-2 shadow-sm dark:border-zinc-800">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={FORMAT_COVER_IMAGES[entry.slug].src}
-              alt={FORMAT_COVER_IMAGES[entry.slug].alt}
-              width={1344}
-              height={756}
-              loading="lazy"
-              className="h-auto w-full rounded-xl object-cover"
-            />
+          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-md border border-zinc-200 bg-[#09090B] p-2 shadow-sm dark:border-zinc-800">
+            {DEMO_VIDEO_FORMATS.has(entry.slug) ? (
+              <video
+                src={`/covers/${entry.slug}-repair-demo.mp4`}
+                poster={FORMAT_COVER_IMAGES[entry.slug].src}
+                width={960}
+                height={540}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-label={FORMAT_COVER_IMAGES[entry.slug].alt}
+                className="h-auto w-full rounded object-cover"
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={FORMAT_COVER_IMAGES[entry.slug].src}
+                alt={FORMAT_COVER_IMAGES[entry.slug].alt}
+                width={1200}
+                height={675}
+                loading="lazy"
+                className="h-auto w-full rounded object-cover"
+              />
+            )}
             <figcaption className="px-2 py-2 text-center text-xs text-zinc-400">
               {FORMAT_COVER_IMAGES[entry.slug].caption}
             </figcaption>
