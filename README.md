@@ -10,14 +10,14 @@
 
 Most "corrupted" files still contain their data. What breaks is the small structure around it: a header, a checksum, an index. RepairAnyFile rebuilds that structure locally in a Web Worker. Your file never leaves your device: no account, no upload, no paywall.
 
-## Supported formats (21)
+## Supported formats (28)
 
 | Category | Formats |
 | --- | --- |
-| Images | JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, SVG |
-| Audio | WAV, MP3 |
-| Video | MP4, MOV (including `moov` rebuild from a healthy reference clip) |
-| Documents | DOCX, XLSX, PPTX, PDF |
+| Images | JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, SVG, HEIC, PSD, DNG |
+| Audio | WAV, MP3, M4A/M4B |
+| Video | MP4, MOV (including `moov` rebuild from a healthy reference clip), AVI (`idx1` rebuild) |
+| Documents | DOCX, XLSX, PPTX, PDF, EPUB, AI (PDF-compatible) |
 | Data | CSV, JSON, XML, SQLite |
 | Archives | ZIP |
 
@@ -25,7 +25,7 @@ Most "corrupted" files still contain their data. What breaks is the small struct
 
 - **File Inspector** (`/inspect`): see what's wrong before repairing.
 - **Local tools** (`/tools`): file identifier, hash checker, hex diff, EXIF privacy cleaner, data validator, ZIP salvage.
-- **Benchmark** (`/benchmark`): what does and doesn't recover, per format.
+- **Benchmark** (`/benchmark`): reproducible test cases showing what does and doesn't recover, per format (source: `crates/repair-wasm/examples/benchmark.rs`).
 - **Verify 0 bytes uploaded** (`/verify`): how to confirm it yourself in DevTools.
 - **Guides** (`/guides`) and per-error fix pages (`/fix/...`).
 
@@ -38,10 +38,10 @@ It can't bring back data that was overwritten, never written to disk, encrypted 
 ```
 crates/
   repair-core    format detection (magic bytes), RepairReport, shared errors
-  repair-image   JPEG, PNG, WebP, GIF, BMP, TIFF, ICO
+  repair-image   JPEG, PNG, WebP, GIF, BMP, TIFF, ICO, HEIC, PSD, DNG
   repair-audio   WAV, MP3
-  repair-sheet   ZIP/OOXML (DOCX, XLSX, PPTX), CSV, JSON, XML, SVG, PDF, SQLite
-  repair-video   MP4/MOV atoms, reference-based moov rebuild
+  repair-sheet   ZIP/OOXML (DOCX, XLSX, PPTX), EPUB, PDF, AI, CSV, JSON, XML, SVG, SQLite
+  repair-video   MP4/MOV/M4A atoms, reference-based moov rebuild, AVI idx1 rebuild
   repair-wasm    wasm-bindgen bindings -> apps/web/public/wasm/
 apps/web         Next.js static export (output: "export"), Tailwind
 ```
