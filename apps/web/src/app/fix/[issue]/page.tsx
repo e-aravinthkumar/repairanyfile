@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { InspectionTag } from "@/components/InspectionTag";
 import { JsonLd } from "@/components/JsonLd";
+import { PageWorkspaceActions } from "@/components/PageWorkspaceActions";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import { FIX_ISSUE_PAGES, relatedFixGuides } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
@@ -141,7 +143,31 @@ export default async function FixIssuePage({
           <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
             {renderInlineCode(entry.symptom)}
           </p>
+          <PageWorkspaceActions
+            entry={{
+              href: pagePath,
+              title: entry.headline,
+              kind: "fix",
+              category: formatName,
+            }}
+            relatedHref="#how-to-fix"
+            relatedLabel="Steps"
+            parentHref={`/repair/${entry.formatSlug}`}
+            parentLabel={`${formatName} repair`}
+          />
         </div>
+
+        <InspectionTag
+          engine={
+            formatEntry?.category === "image"
+              ? "repair-image"
+              : formatEntry?.category === "video" || entry.formatSlug === "m4a"
+                ? "repair-video"
+                : formatEntry?.category === "audio"
+                  ? "repair-audio"
+                  : "repair-sheet"
+          }
+        />
 
         <div id="repair-dropzone" className="mt-8">
           <RepairDropzone

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight, Lock } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { InspectionTag } from "@/components/InspectionTag";
 import { JsonLd } from "@/components/JsonLd";
+import { PageWorkspaceActions } from "@/components/PageWorkspaceActions";
 import {
   absoluteUrl,
   breadcrumbList,
@@ -86,7 +88,19 @@ export function ToolPageLayout({
             <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
               {subtitle}
             </p>
+            <PageWorkspaceActions
+              entry={{
+                href: path,
+                title,
+                kind: "tool",
+                category: "Browser Tools",
+              }}
+              parentHref="/tools"
+              parentLabel="All tools"
+            />
           </header>
+
+          <InspectionTag engine="Browser / WASM" modeLabel="Offline Ready" />
 
           {children}
 

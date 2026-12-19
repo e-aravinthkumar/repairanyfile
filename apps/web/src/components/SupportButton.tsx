@@ -25,10 +25,11 @@ export function SupportButton() {
         onPointerEnter={() => void loadDonationModal()}
         onFocus={() => void loadDonationModal()}
         aria-haspopup="dialog"
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 active:bg-zinc-200 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+        aria-label="Support the project"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 active:bg-zinc-200 sm:w-auto sm:px-3.5 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
       >
-        <Heart className="h-3.5 w-3.5 text-rose-500/80" aria-hidden="true" />
-        Support the project
+        <Heart className="h-3.5 w-3.5 shrink-0 text-rose-500/80" aria-hidden="true" />
+        <span className="hidden sm:inline">Support the project</span>
       </button>
       {open && (
         <DonationModal

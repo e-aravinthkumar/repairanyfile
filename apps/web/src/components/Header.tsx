@@ -1,74 +1,81 @@
+"use client";
+
 import Link from "next/link";
+import { PanelLeftOpen, Search } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { MobileNav } from "@/components/MobileNav";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useWorkbench } from "@/components/WorkbenchShell";
 import { GITHUB_REPO_URL } from "@/lib/structuredData";
 
 export function Header() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-[#FAFAFA]/85 backdrop-blur-md dark:border-zinc-800 dark:bg-[#09090B]/85">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 font-bold tracking-tight">
-          <BrandLogo className="h-8 w-8" />
-          <span className="text-base sm:text-lg text-zinc-950 dark:text-zinc-50">
-            RepairAnyFile
-          </span>
-        </Link>
+  const { sidebarOpen, toggleSidebar, openSearch } = useWorkbench();
 
-        <nav
-          aria-label="Primary"
-          className="flex items-center gap-2 sm:gap-3 lg:gap-4 text-sm font-medium text-zinc-600 dark:text-zinc-400"
-        >
+  return (
+    <header className="sticky top-0 z-30 h-14 border-b border-zinc-200 bg-[#FAFAFA]/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#09090B]/90">
+      <div className="flex h-full w-full items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {!sidebarOpen && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
           <Link
-            href="/#supported-formats"
-            className="hidden md:inline-flex items-center whitespace-nowrap rounded-md px-2 py-1.5 transition-colors hover:text-zinc-950 dark:hover:text-zinc-50"
+            href="/"
+            className={`flex shrink-0 items-center gap-2 font-bold tracking-tight ${
+              sidebarOpen ? "lg:hidden" : ""
+            }`}
           >
-            Formats
-          </Link>
-          <Link
-            href="/tools"
-            className="hidden md:inline-flex items-center whitespace-nowrap rounded-md px-2 py-1.5 transition-colors hover:text-zinc-950 dark:hover:text-zinc-50"
-          >
-            Tools
-          </Link>
-          <Link
-            href="/inspect"
-            className="hidden lg:inline-flex items-center whitespace-nowrap rounded-md px-2 py-1.5 transition-colors hover:text-zinc-950 dark:hover:text-zinc-50"
-          >
-            Inspect
-          </Link>
-          <Link
-            href="/guides"
-            className="hidden md:inline-flex items-center whitespace-nowrap rounded-md px-2 py-1.5 transition-colors hover:text-zinc-950 dark:hover:text-zinc-50"
-          >
-            Guides
-          </Link>
-          <Link
-            href="/benchmark"
-            className="hidden md:inline-flex items-center whitespace-nowrap rounded-md px-2 py-1.5 transition-colors hover:text-zinc-950 dark:hover:text-zinc-50"
-          >
-            Benchmark
+            <BrandLogo className="h-7 w-7" />
+            <span className="text-base text-zinc-950 dark:text-zinc-50">
+              RepairAnyFile
+            </span>
           </Link>
 
           <Link
             href="/verify"
-            className="hidden xl:inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:text-emerald-300"
+            className="hidden items-center gap-2 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:text-emerald-300 lg:inline-flex"
           >
             <span className="relative flex h-2 w-2" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
-            0 Bytes Uploaded
+            100% Local · 0 Bytes Uploaded
           </Link>
+        </div>
+
+        <nav
+          aria-label="Primary utility"
+          className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-zinc-600 sm:gap-2 dark:text-zinc-400"
+        >
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search formats, error guides, and tools"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-600 transition-colors hover:border-emerald-500/60 hover:text-zinc-950 sm:w-auto sm:px-2.5 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400 dark:hover:border-emerald-500/50 dark:hover:text-zinc-50"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+              ⌘K
+            </kbd>
+          </button>
 
           <a
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="RepairAnyFile on GitHub"
-            className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 sm:inline-flex dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
           >
             <GitHubIcon className="h-4 w-4" />
           </a>

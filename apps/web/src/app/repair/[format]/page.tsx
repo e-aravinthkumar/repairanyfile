@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { InspectionTag } from "@/components/InspectionTag";
 import { JsonLd } from "@/components/JsonLd";
+import { PageWorkspaceActions } from "@/components/PageWorkspaceActions";
 import { RepairDropzone } from "@/components/RepairDropzone";
 import { fixGuidesForFormat } from "@/data/fixGuides";
 import { FORMAT_SEO_PAGES } from "@/data/formats";
@@ -394,7 +396,31 @@ export default async function RepairFormatPage({
               ))}
             </p>
           )}
+          <PageWorkspaceActions
+            entry={{
+              href: `/repair/${entry.slug}`,
+              title: `${entry.name} Repair`,
+              kind: "format",
+              category: entry.category,
+            }}
+            relatedHref="#can-cannot-repair"
+            relatedLabel="Limits"
+            parentHref="/#supported-formats"
+            parentLabel="All formats"
+          />
         </div>
+
+        <InspectionTag
+          engine={
+            entry.category === "image"
+              ? "repair-image"
+              : entry.category === "video" || entry.slug === "m4a"
+                ? "repair-video"
+                : entry.category === "audio"
+                  ? "repair-audio"
+                  : "repair-sheet"
+          }
+        />
 
         <div className="mt-8">
           <RepairDropzone
