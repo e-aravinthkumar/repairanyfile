@@ -17,6 +17,7 @@ interface ToolPageLayoutProps {
   title: string;
   subtitle: string;
   path: string;
+  howItWorks?: { heading: string; body: string }[];
   faqs: { question: string; answer: string }[];
   children: ReactNode;
 }
@@ -26,6 +27,7 @@ export function ToolPageLayout({
   title,
   subtitle,
   path,
+  howItWorks,
   faqs,
   children,
 }: ToolPageLayoutProps) {
@@ -103,6 +105,35 @@ export function ToolPageLayout({
           <InspectionTag engine="Browser / WASM" modeLabel="Offline Ready" />
 
           {children}
+
+          {howItWorks && howItWorks.length > 0 && (
+            <section
+              className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]"
+              aria-labelledby="tool-how-heading"
+            >
+              <h2
+                id="tool-how-heading"
+                className="text-xl font-bold tracking-tight text-slate-900 dark:text-white"
+              >
+                How It Works
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {howItWorks.map((item) => (
+                  <div
+                    key={item.heading}
+                    className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40"
+                  >
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {item.heading}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      {item.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="space-y-3" aria-labelledby="tool-faq-heading">
             <h2

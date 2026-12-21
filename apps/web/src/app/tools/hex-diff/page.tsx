@@ -28,12 +28,24 @@ const FAQS = [
   },
 ];
 
+const HOW_IT_WORKS = [
+  {
+    heading: "Transparent Byte-Level Verification",
+    body: "Compare the original buffer against the repaired output produced by the Rust/WASM engine to see every changed offset in hex and ASCII before trusting or replacing a backup.",
+  },
+  {
+    heading: "Headers, Checksums & Trailers",
+    body: "Most structural repairs touch only a handful of bytes—such as RIFF chunk sizes, PNG CRC32s, missing JPEG SOI/EOI markers, PDF xref tables, or rebuilt ZIP Central Directories—leaving payloads intact.",
+  },
+];
+
 export default function HexDiffPage() {
   return (
     <ToolPageLayout
       title="Corrupted vs. Repaired Hex Diff"
       subtitle="See the exact hex and ASCII bytes our WebAssembly repair engine patches, inserts, or trims so you can verify every structural fix transparently."
       path="/tools/hex-diff"
+      howItWorks={HOW_IT_WORKS}
       faqs={FAQS}
     >
       <HexDiffTool />

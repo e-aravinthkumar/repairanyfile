@@ -28,12 +28,24 @@ const FAQS = [
   },
 ];
 
+const HOW_IT_WORKS = [
+  {
+    heading: "Sequential Local Header Carving",
+    body: "When an interrupted download or crash deletes the trailing End of Central Directory (EOCD), the scanner walks the archive for PK\\x03\\x04 local headers to recover every surviving entry name and payload.",
+  },
+  {
+    heading: "Extract One File or Rebuild All",
+    body: "Pull out intact XML documents, spreadsheets, slides, or photos individually—or synthesize a fresh Central Directory so standard archive tools can open the repaired ZIP, XLSX, DOCX, or PPTX normally.",
+  },
+];
+
 export default function ZipSalvagePage() {
   return (
     <ToolPageLayout
       title="Damaged ZIP & Office Entry Extractor"
       subtitle="Scan local PK\x03\x04 headers inside corrupted ZIP, XLSX, DOCX, and PPTX archives to extract intact files individually or rebuild the archive locally."
       path="/tools/zip-salvage"
+      howItWorks={HOW_IT_WORKS}
       faqs={FAQS}
     >
       <ZipSalvageTool />

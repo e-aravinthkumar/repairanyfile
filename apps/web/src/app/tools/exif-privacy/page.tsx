@@ -28,12 +28,24 @@ const FAQS = [
   },
 ];
 
+const HOW_IT_WORKS = [
+  {
+    heading: "Container-Level Stripping",
+    body: "Rather than re-encoding pixels, the WebAssembly engine removes JPEG APP1 EXIF/XMP/IPTC segments, PNG eXIf/tEXt/iTXt chunks, and WebP EXIF/XMP chunks while copying the compressed image stream verbatim.",
+  },
+  {
+    heading: "Zero Pre-Strip Exposure",
+    body: "Photos containing home GPS coordinates, capture timestamps, and camera serial numbers are inspected and cleaned strictly in local browser memory—never uploaded before removal.",
+  },
+];
+
 export default function ExifPrivacyPage() {
   return (
     <ToolPageLayout
       title="EXIF & Photo Metadata Stripper"
       subtitle="Inspect hidden camera, software, and GPS location tags inside JPEG, PNG, and WebP images—then strip all metadata losslessly with zero uploads."
       path="/tools/exif-privacy"
+      howItWorks={HOW_IT_WORKS}
       faqs={FAQS}
     >
       <ExifPrivacyTool />

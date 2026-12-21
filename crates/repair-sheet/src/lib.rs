@@ -201,6 +201,29 @@ fn repair_ai(bytes: &[u8]) -> RepairOutcome {
 /// Carves Local File Headers (`PK\x03\x04`) and rebuilds the ZIP Central Directory & EOCD
 /// when missing or truncated (common in corrupted `.xlsx`, `.docx`, `.zip` files).
 fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
+    const ZIP64_EOCD_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x06];
+    const ZIP64_LOCATOR_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x07];
+    let has_zip64 = bytes
+        .windows(4)
+        .any(|w| w == ZIP64_EOCD_SIG || w == ZIP64_LOCATOR_SIG);
+    if has_zip64 {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: format,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::ContainerOnly,
+                plain_summary: "ZIP64 archive detected — refusing safe 32-bit Central Directory rewrite.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["ZIP64 (64-bit offset/size) archive is not safely rewriteable with 32-bit ZIP headers.".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["Use desktop tools like `7z x archive.zip` or `zip -FF archive.zip --out fixed.zip` to recover ZIP64 archives safely.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     if bytes.starts_with(&LOCAL_FILE_SIG) && has_valid_eocd(bytes) {
         return RepairOutcome {
             report: RepairReport {
@@ -589,15 +612,23 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    let has_xref = out.windows(4).any(|w| w == b"xref") || out.windows(5).any(|w| w == b"/XRef");
+    let has_xref_stream = out.windows(5).any(|w| w == b"/XRef");
+    let has_obj_stm = out.windows(7).any(|w| w == b"/ObjStm");
+    let has_xref = out.windows(4).any(|w| w == b"xref") || has_xref_stream;
     let mut rebuilt_xref = false;
+
+    if has_xref_stream || has_obj_stm {
+        notes.push("PDF 1.5+ compressed cross-reference (`/XRef`) or object streams (`/ObjStm`) detected; intact stream objects were preserved.".to_string());
+    }
 
     if !has_xref || pdf_start > 0 {
         if !has_xref {
             issues.push("Missing PDF cross-reference (`xref`) table".to_string());
         } else if pdf_start > 0 {
-            if let Some(old_xref) = out.windows(4).rposition(|w| w == b"xref") {
-                out.truncate(old_xref);
+            if !has_xref_stream {
+                if let Some(old_xref) = out.windows(4).rposition(|w| w == b"xref") {
+                    out.truncate(old_xref);
+                }
             }
             issues.push("PDF `xref` byte offsets were shifted by leading garbage".to_string());
         }
@@ -1047,6 +1078,27 @@ fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
         actions.push("Restored text encoding to UTF-8 (1)".to_string());
     }
 
+    if out[18] == 2 || out[19] == 2 {
+        notes.push("Database uses WAL (Write-Ahead Logging) mode. Always back up companion `-wal` and `-shm` files alongside the main `.db` file so uncommitted transactions are not lost.".to_string());
+    }
+
+    let pages_to_scan = (actual_pages as usize).min(64);
+    let mut suspect_pages = 0usize;
+    for page_idx in 0..pages_to_scan {
+        let page_start = page_idx * page_size;
+        let btree_off = if page_idx == 0 { 100 } else { page_start };
+        if let Some(&ptype) = out.get(btree_off) {
+            if !matches!(ptype, 0x00 | 0x02 | 0x05 | 0x0A | 0x0D) {
+                suspect_pages += 1;
+            }
+        }
+    }
+    if suspect_pages > 0 {
+        notes.push(format!(
+            "Read-only scan spotted {suspect_pages} of {pages_to_scan} sampled pages with unexpected B-tree headers. If queries fail, run `sqlite3 repaired.db \".recover\" | sqlite3 recovered.db`."
+        ));
+    }
+
     let status = if issues.is_empty() {
         actions.push("Verified SQLite 3 magic, page size, page count, and freelist header".to_string());
         notes.push("SQLite header is intact. If queries still fail, run `PRAGMA integrity_check;` or `.recover` in the SQLite CLI to salvage damaged B-tree rows.".to_string());
@@ -1343,5 +1395,36 @@ mod tests {
             RepairStatus::Repaired | RepairStatus::PartiallyRepaired
         ));
         assert!(outcome.data.starts_with(b"%PDF-"));
+    }
+
+    #[test]
+    fn rejects_zip64_archive_safely() {
+        let mut zip64 = vec![0x50, 0x4B, 0x03, 0x04];
+        zip64.extend_from_slice(&[0u8; 32]);
+        zip64.extend_from_slice(&[0x50, 0x4B, 0x06, 0x06]); // ZIP64 EOCD
+        zip64.extend_from_slice(&[0u8; 48]);
+        let outcome = repair_sheet(FileFormat::Zip, &zip64);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|s| s.contains("ZIP64")));
+    }
+
+    #[test]
+    fn sqlite_reports_wal_mode_and_suspect_btree_pages() {
+        let mut db = vec![0u8; 4096];
+        db[0..16].copy_from_slice(b"SQLite format 3\0");
+        db[16..18].copy_from_slice(&4096u16.to_be_bytes());
+        db[18] = 2; // WAL write version
+        db[19] = 2; // WAL read version
+        db[28..32].copy_from_slice(&1u32.to_be_bytes());
+        db[56..60].copy_from_slice(&1u32.to_be_bytes());
+        db[100] = 0xFF; // invalid B-tree page type byte
+
+        let outcome = repair_sheet(FileFormat::Sqlite, &db);
+        assert!(outcome.report.notes.iter().any(|n| n.contains("WAL")));
+        assert!(outcome.report.notes.iter().any(|n| n.contains("B-tree")));
     }
 }

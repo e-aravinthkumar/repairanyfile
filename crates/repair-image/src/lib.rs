@@ -319,10 +319,60 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+fn has_dng_version_tag(bytes: &[u8]) -> bool {
+    if bytes.len() < 8 {
+        return false;
+    }
+    let little = match &bytes[0..2] {
+        b"II" => true,
+        b"MM" => false,
+        _ => return false,
+    };
+    let read_u16 = |off: usize| -> Option<u16> {
+        let s = bytes.get(off..off.checked_add(2)?)?;
+        Some(if little {
+            u16::from_le_bytes([s[0], s[1]])
+        } else {
+            u16::from_be_bytes([s[0], s[1]])
+        })
+    };
+    let read_u32 = |off: usize| -> Option<u32> {
+        let s = bytes.get(off..off.checked_add(4)?)?;
+        Some(if little {
+            u32::from_le_bytes([s[0], s[1], s[2], s[3]])
+        } else {
+            u32::from_be_bytes([s[0], s[1], s[2], s[3]])
+        })
+    };
+    let Some(ifd0) = read_u32(4).map(|v| v as usize) else {
+        return false;
+    };
+    let Some(count) = read_u16(ifd0).map(|v| v as usize) else {
+        return false;
+    };
+    for i in 0..count.min(256) {
+        let entry_off = ifd0 + 2 + i * 12;
+        if read_u16(entry_off) == Some(0xC612) {
+            return true;
+        }
+    }
+    false
+}
+
 fn repair_dng(bytes: &[u8]) -> RepairOutcome {
     let mut outcome = repair_tiff(bytes);
     outcome.report.detected_format = FileFormat::Dng;
     outcome.report.verification_status = VerificationStatus::ContainerOnly;
+    if has_dng_version_tag(&outcome.data) {
+        outcome.report.actions_taken.push(
+            "Verified TIFF/EP DNGVersion tag (0xC612) in IFD0".to_string(),
+        );
+    } else if outcome.report.status != RepairStatus::Unrecoverable {
+        outcome.report.notes.push(
+            "DNGVersion tag (0xC612) was not found in IFD0; the file may be a standard TIFF renamed to .dng or have a damaged IFD0 table."
+                .to_string(),
+        );
+    }
     outcome.report.notes.push(
         "DNG (Adobe Digital Negative) uses a TIFF/EP container. Download and open in Lightroom, Camera Raw, Darktable, or Photos to verify RAW rendering."
             .to_string(),

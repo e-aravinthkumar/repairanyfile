@@ -28,12 +28,24 @@ const FAQS = [
   },
 ];
 
+const HOW_IT_WORKS = [
+  {
+    heading: "Magic Byte Signature Detection",
+    body: "Instead of trusting renamed extensions like .chk, .tmp, or .bin, the detector inspects leading binary signatures (e.g., FF D8 FF for JPEG, %PDF- for PDF, PK\\x03\\x04 for ZIP/Office, and ftyp brands for MP4/MOV/HEIC).",
+  },
+  {
+    heading: "Rename or Repair in One Flow",
+    body: "Once the true container format is confirmed, download a copy with the proper extension immediately or pass the file straight to the matching WebAssembly structural repair engine.",
+  },
+];
+
 export default function FileIdentifierPage() {
   return (
     <ToolPageLayout
       title="Magic Bytes & File Type Identifier"
       subtitle="Drop any unknown, extensionless, .bin, .tmp, or .chk file to detect its true binary format, view leading magic hex bytes, fix its extension, or repair it locally."
       path="/tools/file-identifier"
+      howItWorks={HOW_IT_WORKS}
       faqs={FAQS}
     >
       <FileIdentifierTool />

@@ -396,7 +396,7 @@ export function RepairDropzone({
 
         <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
           {isAnyProcessing ? (
-            <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
             <UploadCloud className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
           )}
@@ -482,7 +482,7 @@ export function RepairDropzone({
             >
               {isAnyProcessing ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   <span>
                     Inspecting {queue.length} file{queue.length === 1 ? "" : "s"}… View below ↓
                   </span>
@@ -583,7 +583,7 @@ export function RepairDropzone({
                     <div className="flex min-w-0 items-center gap-3">
                       <Loader2
                         className={`h-5 w-5 shrink-0 text-emerald-600 ${
-                          item.status === "processing" ? "animate-spin" : "opacity-40"
+                          item.status === "processing" ? "animate-spin motion-reduce:animate-none" : "opacity-40"
                         }`}
                         aria-hidden="true"
                       />
@@ -665,7 +665,8 @@ export function RepairDropzone({
 
             const showReferencePrompt =
               (report.detectedFormat === "mp4" ||
-                report.detectedFormat === "mov") &&
+                report.detectedFormat === "mov" ||
+                report.detectedFormat === "m4a") &&
               report.issuesFound.some((i) => i.includes("moov")) &&
               report.status !== "repaired" &&
               !rebuiltMoovIds[item.id];
@@ -838,7 +839,7 @@ export function RepairDropzone({
                           Have a working video from the same camera or OBS profile?
                         </p>
                         <p className="mt-0.5 text-emerald-800 dark:text-emerald-300">
-                          Select a healthy reference MP4/MOV to rebuild the missing{" "}
+                          Select a healthy reference MP4/MOV/M4A to rebuild the missing{" "}
                           <code className="font-mono">moov</code> index locally.
                         </p>
                       </div>
@@ -847,7 +848,7 @@ export function RepairDropzone({
                           id={refInputId}
                           type="file"
                           disabled={isAttachingRef}
-                          accept="video/mp4,video/quicktime,.mp4,.mov"
+                          accept="video/mp4,video/quicktime,audio/mp4,.mp4,.mov,.m4a"
                           className="peer sr-only"
                           onChange={(e) => {
                             const refFile = e.target.files?.[0];
@@ -868,7 +869,7 @@ export function RepairDropzone({
                           }`}
                         >
                           {isAttachingRef ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                           ) : (
                             <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
