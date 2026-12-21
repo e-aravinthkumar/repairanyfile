@@ -48,7 +48,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "jpeg-invalid-marker",
     formatSlug: "jpeg",
     headline: "Fix 'Invalid JPEG Marker' Error Online Free",
-    metaTitle: "Fix \"Invalid JPEG Marker\" & \"SOI Not Found in JPEG\" - RepairAnyFile",
+    metaTitle: "Fix Invalid JPEG Marker & Missing SOI - RepairAnyFile",
     metaDescription:
       "Fix \"Invalid JPEG marker\" and \"SOI not found in JPEG\" errors free in your browser. Restores missing FF D8 headers & markers—0 bytes uploaded.",
     symptom:
@@ -267,7 +267,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "mp3-skipping-corrupted-frames",
     formatSlug: "mp3",
     headline: "Fix Skipping MP3 or 0:00 Duration VBR Header",
-    metaTitle: "Fix MP3 Skipping or Wrong Duration (Corrupt VBR Header) - RepairAnyFile",
+    metaTitle: "Fix MP3 Skipping & Wrong Duration - RepairAnyFile",
     metaDescription:
       "Resynchronize MPEG audio frames and strip broken Xing/Info VBR headers locally in your browser. Causes, step-by-step fix, and what can't be recovered.",
     symptom:
@@ -340,7 +340,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "xlsx",
     alsoAppliesTo: ["zip"],
     headline: "Fix 'Excel Cannot Open the File Because the File Format Is Not Valid'",
-    metaTitle: "Fix \"Excel File Format or Extension Is Not Valid\" - RepairAnyFile",
+    metaTitle: "Fix Excel Format or Extension Invalid - RepairAnyFile",
     metaDescription:
       "Recover .xlsx workbooks when Excel says the file format or extension is not valid. 100% client-side WebAssembly. Causes, fix steps, and limits.",
     symptom:
@@ -417,7 +417,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "pdf-xref-missing-damaged",
     formatSlug: "pdf",
     headline: "Fix 'Damaged PDF' or Missing xref Table Online Free",
-    metaTitle: "Fix PDF \"Damaged and Could Not Be Repaired\" (Missing xref) - RepairAnyFile",
+    metaTitle: "Fix Damaged PDF (Missing xref Table) - RepairAnyFile",
     metaDescription:
       "Rebuild missing PDF xref cross-reference tables and %%EOF trailers 100% locally in your browser. Causes, step-by-step fix, and honest limits.",
     symptom:
@@ -493,7 +493,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "docx",
     alsoAppliesTo: ["zip", "pptx"],
     headline: "Fix 'Word Experienced an Error Trying to Open the File'",
-    metaTitle: "Fix \"Word Experienced an Error Trying to Open the File\" - RepairAnyFile",
+    metaTitle: "Fix Word Error Opening DOCX File - RepairAnyFile",
     metaDescription:
       "Recover .docx Word documents when Microsoft Word reports an error opening the file or corrupted contents. Causes, step-by-step fix, and limits.",
     symptom:
@@ -569,7 +569,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 'End-of-Central-Directory Signature Not Found' ZIP Error",
-    metaTitle: "Fix \"End of Central Directory Not Found\" (ZIP / DOCX) - RepairAnyFile",
+    metaTitle: "Fix ZIP End of Central Directory Error - RepairAnyFile",
     metaDescription:
       "Fix \"End of central directory signature not found\" and \"Could not find EOCD\" on ZIP, DOCX & XLSX free in your browser—no upload, instant rebuild.",
     symptom:
@@ -797,7 +797,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "sqlite-database-disk-image-is-malformed",
     formatSlug: "sqlite",
     headline: "Fix 'database disk image is malformed' in SQLite (.db / .sqlite)",
-    metaTitle: "Fix SQLite 'database disk image is malformed' - RepairAnyFile",
+    metaTitle: "Fix SQLite Malformed Disk Image Error - RepairAnyFile",
     metaDescription:
       "Repair corrupted SQLite 3 headers, invalid page sizes, mismatched page counts, and broken freelist pointers locally in your browser with zero uploads.",
     symptom:
@@ -863,7 +863,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "mp4",
     alsoAppliesTo: ["mov"],
     headline: "Fix Windows Media Player Error 0xc00d36c4 on MP4 & MOV Files",
-    metaTitle: "Fix Error 0xc00d36c4 Unplayable MP4 Video (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Error 0xc00d36c4 Unplayable MP4 - RepairAnyFile",
     metaDescription:
       "Fix Windows Media Player error 0xc00d36c4 locally in your browser. Repairs truncated mdat sizes and rebuilds missing moov atoms using a healthy reference video.",
     symptom:
@@ -934,7 +934,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "mov",
     alsoAppliesTo: ["mp4"],
     headline: "Fix QuickTime 'The Document Could Not Be Opened' on MOV Videos",
-    metaTitle: "Fix QuickTime Cannot Open MOV File (No Upload) - RepairAnyFile",
+    metaTitle: "Fix QuickTime Cannot Open MOV File - RepairAnyFile",
     metaDescription:
       "Repair unplayable QuickTime MOV files locally in your browser. Fixes broken ftyp/mdat container sizes and rebuilds missing moov atoms from a reference MOV.",
     symptom:
@@ -1011,7 +1011,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "photoshop-invalid-jpeg-marker",
     formatSlug: "jpeg",
     headline: "Fix Photoshop 'Unknown or Invalid JPEG Marker Type Is Found'",
-    metaTitle: "Fix Photoshop Unknown or Invalid JPEG Marker Error - RepairAnyFile",
+    metaTitle: "Fix Photoshop Invalid JPEG Marker - RepairAnyFile",
     metaDescription:
       "Fix Photoshop's 'unknown or invalid JPEG marker type is found' error locally in your browser by repairing SOI, DHT, EXIF APP1, and EOI markers.",
     symptom:
@@ -1083,7 +1083,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "webp",
     alsoAppliesTo: ["jpeg", "png"],
     headline: "Fix Windows Photos 'It Looks Like We Don't Support This File Format'",
-    metaTitle: "Fix Windows Photos 'Don't Support This File Format' - RepairAnyFile",
+    metaTitle: "Fix Windows Photos Unsupported Format - RepairAnyFile",
     metaDescription:
       "Fix WebP, JPEG, and PNG images with Windows Photos unsupported file format errors by repairing RIFF, SOI, and chunk headers locally in your browser.",
     symptom:
@@ -1154,7 +1154,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "png-idat-decompression-error",
     formatSlug: "png",
     headline: "Fix PNG 'IDAT Decompression Error' & Zlib Stream Corruption",
-    metaTitle: "Fix PNG IDAT Zlib Decompression Error (No Upload) - RepairAnyFile",
+    metaTitle: "Fix PNG IDAT Decompression Error - RepairAnyFile",
     metaDescription:
       "Repair PNG images failing with IDAT zlib header or CRC32 errors locally in your browser. Fixes IHDR/IDAT chunk CRCs, zlib headers, and missing IEND.",
     symptom:
@@ -1225,7 +1225,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "gif-image-truncated-before-trailer",
     formatSlug: "gif",
     headline: "Fix Truncated GIF Images & Corrupted GIF89a Headers",
-    metaTitle: "Fix Corrupted or Truncated GIF File (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Corrupted or Truncated GIF File - RepairAnyFile",
     metaDescription:
       "Repair GIF images with damaged GIF87a/GIF89a headers or missing 0x3B trailer bytes locally in your browser with zero file uploads.",
     symptom:
@@ -1376,7 +1376,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "bmp",
     alsoAppliesTo: ["ico"],
     headline: "Fix Invalid BMP Bitmap Header & Corrupted ICO Directory",
-    metaTitle: "Fix Corrupted BMP Header & ICO Directory (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Corrupted BMP Header & ICO File - RepairAnyFile",
     metaDescription:
       "Repair BMP files with corrupted BM/bfSize headers and Windows ICO files with wrong icon directory byte counts locally in your browser.",
     symptom:
@@ -1453,7 +1453,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "pptx",
     alsoAppliesTo: ["xlsx", "docx", "zip"],
     headline: "Fix 'PowerPoint Found a Problem with Content' in PPTX Files",
-    metaTitle: "Fix PowerPoint Found a Problem With Content (PPTX) - RepairAnyFile",
+    metaTitle: "Fix PowerPoint Content Problem (PPTX) - RepairAnyFile",
     metaDescription:
       "Fix corrupted PPTX presentations locally in your browser by rebuilding missing ZIP Central Directories and salvaging intact slides and media.",
     symptom:
@@ -1524,7 +1524,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "csv-garbled-encoding-unclosed-quotes",
     formatSlug: "csv",
     headline: "Fix Broken CSV Files: Unclosed Quotes, NUL Bytes & Truncated Rows",
-    metaTitle: "Fix Broken CSV Unclosed Quotes & NUL Bytes (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Broken CSV Quotes & NUL Bytes - RepairAnyFile",
     metaDescription:
       "Repair corrupted CSV exports locally in your browser. Closes dangling quotes, strips NUL bytes, and cleans truncated rows without uploading sensitive data.",
     symptom:
@@ -1601,7 +1601,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "xml",
     alsoAppliesTo: ["svg"],
     headline: "Fix XML & SVG 'Parsing Error: Premature End of Data / Unclosed Tag'",
-    metaTitle: "Fix XML & SVG Parsing Error Unclosed Tag (No Upload) - RepairAnyFile",
+    metaTitle: "Fix XML & SVG Unclosed Tag Error - RepairAnyFile",
     metaDescription:
       "Repair malformed XML and SVG files locally in your browser. Strips NUL bytes and closes truncated or unclosed tags without uploading data.",
     symptom:
@@ -1678,7 +1678,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 7-Zip & WinRAR 'Unexpected End of Archive' on ZIP Files",
-    metaTitle: "Fix WinRAR & 7-Zip \"Unexpected End of Archive\" (Free) - RepairAnyFile",
+    metaTitle: "Fix Unexpected End of Archive Error - RepairAnyFile",
     metaDescription:
       "Fix WinRAR & 7-Zip \"Unexpected end of archive\" errors on truncated ZIP files free in your browser. Rebuilds directory locally—zero uploads.",
     symptom:
@@ -1749,7 +1749,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "vlc-avi-broken-index",
     formatSlug: "avi",
     headline: "Fix VLC 'This AVI File Is Broken' / Missing idx1 Index",
-    metaTitle: "Fix VLC AVI Broken Index Error Free (No Upload) - RepairAnyFile",
+    metaTitle: "Fix VLC AVI Broken Index Error - RepairAnyFile",
     metaDescription:
       "Fix VLC 'This AVI file is broken. Seeking will not work correctly' by rebuilding missing or truncated idx1 indexes locally in your browser. Zero uploads.",
     symptom:
@@ -1819,7 +1819,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "m4a-audio-wont-play",
     formatSlug: "m4a",
     headline: "Fix Corrupted M4A & M4B Audio Files That Won't Play",
-    metaTitle: "Fix M4A Audio Won't Play Error Free (No Upload) - RepairAnyFile",
+    metaTitle: "Fix M4A Audio Won't Play Error - RepairAnyFile",
     metaDescription:
       "Fix corrupted M4A and M4B recordings from Voice Memos or Zoom that won't play or show 0:00 duration by repairing ftyp, mdat, and moov atoms locally.",
     symptom:
@@ -1889,7 +1889,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "epub-corrupt-cannot-open",
     formatSlug: "epub",
     headline: "Fix Corrupted EPUB eBook That Won't Open in Calibre or Apple Books",
-    metaTitle: "Fix Corrupt EPUB Cannot Open Free (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Corrupt EPUB Cannot Open Error - RepairAnyFile",
     metaDescription:
       "Fix corrupted EPUB eBooks that fail in Calibre, Apple Books, or Kobo by rebuilding ZIP EOCD directories and checking mimetype and container.xml locally.",
     symptom:
@@ -1959,7 +1959,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "heic-corrupted-cannot-open-windows",
     formatSlug: "heic",
     headline: "Fix Corrupted HEIC Photos That Won't Open on Windows or Mac",
-    metaTitle: "Fix Corrupted HEIC Cannot Open Free (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Corrupted HEIC Cannot Open - RepairAnyFile",
     metaDescription:
       "Fix corrupted HEIC and HEIF iPhone photos that won't open in Windows Photos or macOS Preview by repairing ISOBMFF ftyp, meta, and iloc boxes locally.",
     symptom:
@@ -2236,7 +2236,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "word-found-unreadable-content-docx",
     formatSlug: "docx",
     headline: "Fix 'Word Found Unreadable Content' Error in DOCX Files",
-    metaTitle: "Fix 'Word Found Unreadable Content' DOCX Error - RepairAnyFile",
+    metaTitle: "Fix Word Unreadable Content (DOCX) - RepairAnyFile",
     metaDescription:
       "Fix 'Word found unreadable content in .docx. Do you want to recover the contents?' locally by rebuilding ZIP EOCD directories—no uploads.",
     symptom:
@@ -2374,7 +2374,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "pdf-cross-reference-table-rebuild",
     formatSlug: "pdf",
     headline: "Rebuild a Damaged PDF Cross-Reference Table (xref) Online Free",
-    metaTitle: "Fix & Rebuild PDF Cross-Reference Table (xref) - RepairAnyFile",
+    metaTitle: "Fix & Rebuild PDF xref Table - RepairAnyFile",
     metaDescription:
       "Rebuild missing or corrupted PDF cross-reference (xref) tables locally in your browser. Fixes shifted byte offsets—0 bytes uploaded.",
     symptom:
@@ -2514,7 +2514,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "bmp",
     alsoAppliesTo: ["tiff"],
     headline: "Fix Windows Photos Can't Open BMP or TIFF ('Damaged, Corrupted, or Too Large')",
-    metaTitle: "Fix Windows Photos Can't Open BMP / TIFF Free - RepairAnyFile",
+    metaTitle: "Fix Windows Photos BMP / TIFF Error - RepairAnyFile",
     metaDescription:
       "Fix Windows Photos 'damaged, corrupted, or too large' errors on BMP and TIFF images by repairing headers and IFD pointers locally—zero uploads.",
     symptom:
@@ -2584,7 +2584,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "tiff",
     alsoAppliesTo: ["bmp"],
     headline: "Fix Photoshop 'Not the Right Kind of Document' Error on TIFF & BMP",
-    metaTitle: "Fix Photoshop TIFF / BMP Cannot Open Error Free - RepairAnyFile",
+    metaTitle: "Fix Photoshop TIFF / BMP Open Error - RepairAnyFile",
     metaDescription:
       "Fix Adobe Photoshop 'not the right kind of document' errors on TIFF and BMP files by repairing magic headers, bfSize, and IFD pointers locally.",
     symptom:
@@ -2655,7 +2655,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["docx", "xlsx", "epub"],
     headline: "Fix Python zipfile.BadZipFile: File is not a zip file",
-    metaTitle: "Fix zipfile.BadZipFile: File Is Not a Zip File - RepairAnyFile",
+    metaTitle: "Fix Python zipfile.BadZipFile Error - RepairAnyFile",
     metaDescription:
       "Fix Python zipfile.BadZipFile: File is not a zip file errors on ZIP, DOCX, XLSX, and EPUB archives by rebuilding missing EOCD headers locally.",
     symptom:
@@ -2796,7 +2796,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "jpeg-not-a-jpeg-file-starts-with",
     formatSlug: "jpeg",
     headline: "Fix 'Not a JPEG file: starts with 0x...' (libjpeg / Pillow / OpenCV)",
-    metaTitle: "Fix 'Not a JPEG File: Starts With 0x...' Error - RepairAnyFile",
+    metaTitle: "Fix 'Not a JPEG File' Header Error - RepairAnyFile",
     metaDescription:
       "Fix libjpeg, Pillow, and OpenCV 'Not a JPEG file: starts with 0x...' errors by repairing missing SOI headers or identifying the real file format locally.",
     symptom:
@@ -2866,7 +2866,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "wav-file-riff-header-corrupted-audacity",
     formatSlug: "wav",
     headline: "Fix Audacity & Python wave.Error: 'file does not start with RIFF id'",
-    metaTitle: "Fix WAV 'Does Not Start With RIFF ID' Error Free - RepairAnyFile",
+    metaTitle: "Fix WAV Missing RIFF ID Error - RepairAnyFile",
     metaDescription:
       "Fix Python wave.Error and Audacity 'file does not start with RIFF id' errors on WAV recordings by restoring RIFF/WAVE headers locally.",
     symptom:
@@ -2936,7 +2936,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "json-unexpected-token-trailing-comma",
     formatSlug: "json",
     headline: "Fix JSON 'SyntaxError: Unexpected token' & Trailing Comma Errors",
-    metaTitle: "Fix JSON Unexpected Token & Trailing Comma Free - RepairAnyFile",
+    metaTitle: "Fix JSON Unexpected Token & Comma - RepairAnyFile",
     metaDescription:
       "Fix JSON 'SyntaxError: Unexpected token', trailing commas, single quotes, and unclosed brackets 100% locally in your browser—no data uploaded.",
     symptom:

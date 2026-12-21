@@ -25,7 +25,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "gopro-dji-corrupted-video",
     headline: "Recover Corrupted GoPro & DJI Drone MP4/MOV Videos",
-    metaTitle: "Recover Corrupted GoPro & DJI MP4 Video (No Upload) - RepairAnyFile",
+    metaTitle: "Recover Corrupted GoPro & DJI MP4s - RepairAnyFile",
     metaDescription:
       "Fix unplayable GoPro and DJI drone MP4/MOV clips after battery loss or crash locally in your browser. Repairs mdat lengths and rebuilds missing moov atoms.",
     situation:
@@ -95,7 +95,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "obs-crashed-recording",
     headline: "Fix Unplayable OBS Studio MP4/MOV Recordings After a Crash",
-    metaTitle: "Fix Crashed OBS MP4 Recording Locally (No Upload) - RepairAnyFile",
+    metaTitle: "Fix Crashed OBS MP4 Recordings - RepairAnyFile",
     metaDescription:
       "Recover OBS Studio MP4 or MOV recordings that won't open after a PC crash or power loss. Repairs mdat lengths and rebuilds missing moov atoms in-browser.",
     situation:
@@ -170,7 +170,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "sd-card-corrupted-photos",
     headline: "Repair Corrupted Photos Recovered From an SD Card or USB Drive",
-    metaTitle: "Repair Corrupted SD Card Photos Locally (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted SD Card Photos - RepairAnyFile",
     metaDescription:
       "Fix half-gray, unreadable, or invalid-marker JPEG, PNG, and WebP photos recovered from formatted or corrupted SD cards 100% locally in your browser.",
     situation:
@@ -246,7 +246,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "interrupted-browser-download",
     headline: "Fix Corrupted ZIP, PDF, and Media Files From Interrupted Downloads",
-    metaTitle: "Fix Interrupted Download ZIP, PDF & Media Files - RepairAnyFile",
+    metaTitle: "Fix Interrupted Download Files - RepairAnyFile",
     metaDescription:
       "Salvage truncated ZIP archives, PDFs, Office files, and images from interrupted Chrome, Edge, or Safari downloads 100% locally in your browser.",
     situation:
@@ -316,7 +316,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "whatsapp-telegram-corrupted-media",
     headline: "Fix Corrupted Photos, Videos & PDFs From WhatsApp or Telegram",
-    metaTitle: "Fix Corrupted WhatsApp & Telegram Media Files - RepairAnyFile",
+    metaTitle: "Fix Corrupted WhatsApp & Telegram Media - RepairAnyFile",
     metaDescription:
       "Fix JPEG, WebP, MP4, and PDF files received via WhatsApp or Telegram that show unsupported format, invalid marker, or won't open—100% locally.",
     situation:
@@ -387,7 +387,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "chkdsk-chk-file-recovery",
     headline: "Identify & Repair CHKDSK .chk Files (FOUND.000) in Browser",
-    metaTitle: "Identify & Repair CHKDSK .chk Files (No Upload) - RepairAnyFile",
+    metaTitle: "Identify & Repair CHKDSK .chk Files - RepairAnyFile",
     metaDescription:
       "Identify unknown FILE0000.CHK files from Windows CHKDSK FOUND.000 folders using magic bytes, restore real extensions, and repair truncated headers locally.",
     situation:
@@ -462,7 +462,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "power-outage-corrupted-document",
     headline: "Recover Word, Excel, PowerPoint, PDF & SQLite After Power Loss",
-    metaTitle: "Recover Documents & Databases After Power Outage - RepairAnyFile",
+    metaTitle: "Recover Files After a Power Outage - RepairAnyFile",
     metaDescription:
       "Repair corrupted DOCX, XLSX, PPTX, PDF, and SQLite files after a sudden power outage or PC crash locally in your browser.",
     situation:

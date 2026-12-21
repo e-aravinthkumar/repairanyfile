@@ -86,6 +86,43 @@ export default function AboutPage() {
             </div>
           </section>
 
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              How It Works Under the Hood
+            </h2>
+            <p>
+              The repair engine is split into focused Rust crates—covering core
+              magic-byte detection, images, audio, video, documents/archives,
+              and structured data—compiled to a single WebAssembly module via{" "}
+              <code className="font-mono text-xs">wasm-bindgen</code>. The web
+              app is a static Next.js export with a strict Content Security
+              Policy and a service worker that precaches the app shell and WASM
+              binary so repairs work offline after the first load.
+            </p>
+            <p>
+              For streamable containers larger than 25 MB (WAV, WebP, BMP, GIF,
+              and PDF), a Web Worker reads only the leading and trailing 64 KB
+              slices using <code className="font-mono text-xs">File.slice()</code>{" "}
+              and stitches repaired headers back onto the untouched payload in
+              constant memory.
+            </p>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              Honest Limits
+            </h2>
+            <p>
+              RepairAnyFile rebuilds broken structure around surviving bytes—such
+              as headers, chunk sizes, CRC32 checksums, ZIP Central Directories,
+              PDF <code className="font-mono text-xs">xref</code> tables, and
+              missing <code className="font-mono text-xs">moov</code> atoms
+              (when a healthy reference video is supplied). It never invents
+              overwritten pixels, audio, or document text, and it cannot bypass
+              encryption without the original key or password.
+            </p>
+          </section>
+
           <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
             <Link href="/verify" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
               Verify 0 Bytes Uploaded

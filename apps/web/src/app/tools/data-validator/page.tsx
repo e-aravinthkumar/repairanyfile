@@ -4,7 +4,7 @@ import { ToolPageLayout } from "@/components/tools/ToolPageLayout";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Local JSON, XML & CSV Validator and Auto-Fixer - RepairAnyFile",
+  title: "JSON, XML & CSV Validator & Fixer - RepairAnyFile",
   description:
     "Validate and repair broken JSON, XML, CSV, and SVG files locally in your browser. Fix trailing commas, unclosed tags, and NUL bytes with zero uploads.",
   path: "/tools/data-validator",
