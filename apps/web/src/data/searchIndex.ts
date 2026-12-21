@@ -52,6 +52,36 @@ export const BROWSER_TOOLS = [
     description: "Extract intact entries from damaged or truncated ZIP archives.",
     keywords: "extract unzip recover archive eocd central directory",
   },
+  {
+    href: "/tools/corruption-scanner",
+    title: "Corruption Scanner",
+    description: "Batch-scan files for all-zero blocks, broken headers, and missing trailers.",
+    keywords: "scan batch zero bytes sd card corrupt verify csv",
+  },
+  {
+    href: "/tools/pdf-privacy",
+    title: "PDF Metadata Cleaner",
+    description: "Inspect PDF structure and blank /Info author, creator, and date fields.",
+    keywords: "pdf metadata author producer privacy strip clean xref objstm",
+  },
+  {
+    href: "/tools/media-info",
+    title: "Media Info",
+    description: "Inspect MP4/MOV/M4A atoms, faststart moov, WAV/AVI chunks, and MP3 headers.",
+    keywords: "mediainfo mp4 mov m4a ftyp moov faststart mdat wav avi mp3 xing",
+  },
+  {
+    href: "/tools/sqlite-inspector",
+    title: "SQLite Inspector",
+    description: "Check SQLite header geometry, WAL mode, B-tree page health, and .recover command.",
+    keywords: "sqlite db malformed header wal btree recover pages",
+  },
+  {
+    href: "/tools/file-compare",
+    title: "File Compare",
+    description: "Compare any two files byte-by-byte with SHA-256 and hex/ASCII diff.",
+    keywords: "compare diff two files sha256 hex binary identical",
+  },
 ] as const;
 
 export const KEY_PAGES = [

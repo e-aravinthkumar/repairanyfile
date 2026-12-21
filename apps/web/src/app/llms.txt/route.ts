@@ -58,6 +58,11 @@ export function GET() {
     `- [Hex Diff](${SITE_URL}/tools/hex-diff)`,
     `- [ZIP & Office Salvage](${SITE_URL}/tools/zip-salvage)`,
     `- [JSON, XML, CSV & SVG Validator](${SITE_URL}/tools/data-validator)`,
+    `- [Zero-Byte & Corruption Scanner](${SITE_URL}/tools/corruption-scanner)`,
+    `- [PDF Metadata Cleaner & Inspector](${SITE_URL}/tools/pdf-privacy)`,
+    `- [Media Container & Atom Info](${SITE_URL}/tools/media-info)`,
+    `- [SQLite Header & Page Health Checker](${SITE_URL}/tools/sqlite-inspector)`,
+    `- [Two-File Byte & Hex Compare](${SITE_URL}/tools/file-compare)`,
     "",
   ];
 

@@ -4,8 +4,12 @@ import {
   Archive,
   ArrowRight,
   Binary,
+  Database,
   FileCode2,
+  FileDiff,
   FileSearch,
+  FileWarning,
+  Film,
   GitCompare,
   Lock,
   ShieldCheck,
@@ -81,6 +85,46 @@ const TOOLS = [
     icon: FileCode2,
     badge: "Data",
   },
+  {
+    href: "/tools/corruption-scanner",
+    title: "Zero-Byte & Corruption Scanner",
+    description:
+      "Batch-scan recovered files for all-zero blocks, broken magic headers, and missing end markers with CSV export.",
+    icon: FileWarning,
+    badge: "Batch Scan",
+  },
+  {
+    href: "/tools/pdf-privacy",
+    title: "PDF Metadata Cleaner & Inspector",
+    description:
+      "Inspect PDF version, encryption, /XRef, and /ObjStm status—and blank /Info author, creator, and date fields locally.",
+    icon: ShieldCheck,
+    badge: "Privacy",
+  },
+  {
+    href: "/tools/media-info",
+    title: "Media Container & Atom Info",
+    description:
+      "Inspect MP4/MOV/M4A faststart moov placement, WAV/AVI RIFF chunks, and MP3 ID3/Xing headers on multi-GB files.",
+    icon: Film,
+    badge: "Media",
+  },
+  {
+    href: "/tools/sqlite-inspector",
+    title: "SQLite Header & Page Health Checker",
+    description:
+      "Check SQLite 3 header geometry, WAL mode, trailing partial pages, and B-tree page health with a .recover CLI command.",
+    icon: Database,
+    badge: "Database",
+  },
+  {
+    href: "/tools/file-compare",
+    title: "Two-File Byte & Hex Compare",
+    description:
+      "Compare any two files byte-by-byte with SHA-256 checksums and side-by-side hex and ASCII diffs locally.",
+    icon: FileDiff,
+    badge: "Diff",
+  },
 ];
 
 export default function ToolsHubPage() {
@@ -113,7 +157,7 @@ export default function ToolsHubPage() {
           <header className="space-y-3">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300">
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-              7 Client-Side Utilities • 0 Bytes Uploaded
+              12 Client-Side Utilities • 0 Bytes Uploaded
             </span>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
               Browser File Diagnostic &amp; Privacy Tools
