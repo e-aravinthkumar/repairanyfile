@@ -46,18 +46,19 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         };
     }
 
-    if out.starts_with(b"RF64") {
+    if out.starts_with(b"RF64") || out.starts_with(b"BW64") {
+        let kind = if out.starts_with(b"BW64") { "BW64" } else { "RF64" };
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Wav,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "RF64 (>4 GB) WAV files exceed browser WebAssembly limits.".to_string(),
+                plain_summary: format!("{kind} (>4 GB) WAV files exceed browser WebAssembly limits."),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["Unsupported RF64 (>4 GB) WAV container".to_string()],
+                issues_found: vec![format!("Unsupported {kind} (>4 GB) WAV container")],
                 actions_taken: Vec::new(),
-                notes: vec!["Standard RIFF WAV supports up to 4 GB; RF64 64-bit containers cannot be processed in browser memory.".to_string()],
+                notes: vec!["Standard RIFF WAV supports up to 4 GB; 64-bit RF64/BW64 containers cannot be processed safely with 32-bit RIFF sizes. Use `ffmpeg -i input.wav -c copy output.wav` on desktop.".to_string()],
                 recovered_percentage: None,
             },
             data: out,
