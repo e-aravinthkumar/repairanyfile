@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
 import { TECH_GUIDES } from "@/data/techGuides";
 import { pageMetadata } from "@/lib/seo";
-import { absoluteUrl, breadcrumbList, SITE_NAME } from "@/lib/structuredData";
+import { absoluteUrl, breadcrumbList, organization } from "@/lib/structuredData";
 import { renderInlineCode } from "@/lib/inlineCode";
 
 export function generateStaticParams() {
@@ -43,19 +43,32 @@ export default async function TechGuidePage({
   const nextGuide =
     currentIndex < TECH_GUIDES.length - 1 ? TECH_GUIDES[currentIndex + 1] : null;
 
+  const pageUrl = absoluteUrl(`/guides/${guide.slug}`);
+  const wordCount = [
+    guide.title,
+    guide.summary,
+    ...guide.sections.flatMap((s) => [s.heading, s.body]),
+  ]
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Article",
+        "@type": "TechArticle",
         headline: guide.title,
         description: guide.metaDescription,
-        mainEntityOfPage: absoluteUrl(`/guides/${guide.slug}`),
-        publisher: {
-          "@type": "Organization",
-          name: SITE_NAME,
-          url: absoluteUrl("/"),
-        },
+        url: pageUrl,
+        mainEntityOfPage: pageUrl,
+        inLanguage: "en",
+        proficiencyLevel: "Intermediate",
+        image: absoluteUrl("/og-image.png"),
+        articleSection: guide.sections.map((s) => s.heading),
+        wordCount,
+        author: organization(),
+        publisher: organization(),
       },
       breadcrumbList([
         { name: "Home", path: "/" },
