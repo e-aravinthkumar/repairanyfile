@@ -259,6 +259,23 @@ fn mpeg_frame_len(header: &[u8]) -> Option<usize> {
     }
 }
 
+/// Returns the byte offset where a `Xing`/`Info` VBR tag sits inside an MPEG Layer III frame.
+fn xing_tag_offset(header: &[u8]) -> Option<usize> {
+    if header.len() < 4 {
+        return None;
+    }
+    let version_bits = (header[1] >> 3) & 0x03;
+    let is_mono = ((header[3] >> 6) & 0x03) == 0x03;
+    let side_info_len = match (version_bits, is_mono) {
+        (3, true) => 17,
+        (3, false) => 32,
+        (2 | 0, true) => 9,
+        (2 | 0, false) => 17,
+        _ => return None,
+    };
+    Some(4 + side_info_len)
+}
+
 fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
@@ -282,7 +299,10 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
+    let audio_start = out.len();
     let mut valid_frames = 0usize;
+    let mut audio_frame_offsets: Vec<usize> = Vec::new();
+    let mut xing_frame_info: Option<(usize, usize)> = None; // (tag_offset_in_out, frame_len)
     let mut skipped_bytes = 0usize;
     let mut needs_consecutive_verify = true;
 
@@ -300,18 +320,31 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
 
                 if confirmed {
                     let frame_slice = &bytes[pos..next_pos];
+                    let tag_rel = xing_tag_offset(frame_slice);
+                    let has_xing_magic = tag_rel
+                        .and_then(|off| frame_slice.get(off..off + 4))
+                        .is_some_and(|m| m == b"Xing" || m == b"Info");
+
                     // Strip zeroed Xing/Info VBR header frame if another audio frame follows
                     let is_empty_xing = valid_frames == 0
                         && next_pos + 4 <= bytes.len()
-                        && (frame_slice.windows(4).any(|w| w == b"Xing" || w == b"Info"))
-                        && frame_slice
-                            .windows(8)
-                            .any(|w| (w.starts_with(b"Xing") || w.starts_with(b"Info")) && w[4..8] == [0, 0, 0, 0]);
+                        && has_xing_magic
+                        && tag_rel
+                            .and_then(|off| frame_slice.get(off + 4..off + 8))
+                            .is_some_and(|f| f == [0, 0, 0, 0]);
 
                     if is_empty_xing {
                         issues.push("Corrupted empty Xing/Info VBR header frame".to_string());
                         actions.push("Stripped empty Xing/Info VBR header frame".to_string());
                     } else {
+                        let rel_offset = out.len() - audio_start;
+                        if valid_frames == 0 && has_xing_magic {
+                            if let Some(off) = tag_rel {
+                                xing_frame_info = Some((out.len() + off, frame_len));
+                            }
+                        } else {
+                            audio_frame_offsets.push(rel_offset);
+                        }
                         out.extend_from_slice(frame_slice);
                         valid_frames += 1;
                     }
@@ -337,6 +370,70 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
         actions.push(format!(
             "Resynchronized {valid_frames} valid MPEG frames and stripped {skipped_bytes} corrupt bytes"
         ));
+    }
+
+    // Validate and rebuild stale Xing/Info VBR frame count, byte count, and seek TOC.
+    if let Some((tag_pos, _xing_len)) = xing_frame_info {
+        let actual_audio_frames = audio_frame_offsets.len();
+        let actual_total_bytes = out.len().saturating_sub(audio_start);
+        if actual_audio_frames > 0 && tag_pos + 8 <= out.len() {
+            let flags = u32::from_be_bytes([
+                out[tag_pos + 4],
+                out[tag_pos + 5],
+                out[tag_pos + 6],
+                out[tag_pos + 7],
+            ]);
+            let mut cursor = tag_pos + 8;
+            let mut patched_xing = false;
+
+            if (flags & 0x01) != 0 && cursor + 4 <= out.len() {
+                let stored_frames = u32::from_be_bytes([
+                    out[cursor],
+                    out[cursor + 1],
+                    out[cursor + 2],
+                    out[cursor + 3],
+                ]);
+                let expected = actual_audio_frames as u32;
+                if stored_frames != expected {
+                    out[cursor..cursor + 4].copy_from_slice(&expected.to_be_bytes());
+                    issues.push(format!(
+                        "Xing/Info VBR frame count mismatch (header={stored_frames}, actual={expected})"
+                    ));
+                    actions.push("Rebuilt Xing/Info VBR frame count".to_string());
+                    patched_xing = true;
+                }
+                cursor += 4;
+            }
+
+            if (flags & 0x02) != 0 && cursor + 4 <= out.len() {
+                let stored_bytes = u32::from_be_bytes([
+                    out[cursor],
+                    out[cursor + 1],
+                    out[cursor + 2],
+                    out[cursor + 3],
+                ]);
+                let expected = actual_total_bytes as u32;
+                if stored_bytes != expected {
+                    out[cursor..cursor + 4].copy_from_slice(&expected.to_be_bytes());
+                    issues.push(format!(
+                        "Xing/Info VBR byte count mismatch (header={stored_bytes}, actual={expected})"
+                    ));
+                    actions.push("Rebuilt Xing/Info VBR byte count".to_string());
+                    patched_xing = true;
+                }
+                cursor += 4;
+            }
+
+            if (flags & 0x04) != 0 && patched_xing && cursor + 100 <= out.len() && actual_total_bytes > 0 {
+                for i in 0..100usize {
+                    let frame_idx = (i * actual_audio_frames) / 100;
+                    let byte_off = audio_frame_offsets[frame_idx];
+                    let entry = ((byte_off as u64 * 256) / actual_total_bytes as u64).min(255) as u8;
+                    out[cursor + i] = entry;
+                }
+                actions.push("Rebuilt 100-entry Xing/Info VBR seek TOC".to_string());
+            }
+        }
     }
 
     let mut notes = Vec::new();
@@ -507,5 +604,36 @@ mod tests {
         let outcome = repair_audio(FileFormat::Wav, &wav);
         assert_eq!(outcome.report.status, RepairStatus::Healthy);
         assert_eq!(outcome.data, wav);
+    }
+
+    #[test]
+    fn rebuilds_stale_xing_frames_bytes_and_toc() {
+        // MPEG-1 Layer III 128kbps 44100Hz stereo (0xFF 0xFB 0x90 0x00) -> 417 bytes, Xing offset = 36
+        let mut xing_frame = vec![0u8; 417];
+        xing_frame[0..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
+        xing_frame[36..40].copy_from_slice(b"Xing");
+        xing_frame[40..44].copy_from_slice(&0x07u32.to_be_bytes()); // frames + bytes + TOC flags
+        xing_frame[44..48].copy_from_slice(&999u32.to_be_bytes()); // stale frame count
+        xing_frame[48..52].copy_from_slice(&999_999u32.to_be_bytes()); // stale byte count
+        // 2 valid audio frames follow
+        let mut audio_frame = vec![0u8; 417];
+        audio_frame[0..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
+
+        let mut mp3 = Vec::new();
+        mp3.extend_from_slice(&xing_frame);
+        mp3.extend_from_slice(&audio_frame);
+        mp3.extend_from_slice(&audio_frame);
+
+        let outcome = repair_audio(FileFormat::Mp3, &mp3);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(u32::from_be_bytes(outcome.data[44..48].try_into().unwrap()), 2);
+        assert_eq!(
+            u32::from_be_bytes(outcome.data[48..52].try_into().unwrap()),
+            (417 * 3) as u32
+        );
+        // First TOC entry points to the first audio frame (417 / 1251 * 256 = 85)
+        assert_eq!(outcome.data[52], 85);
+        // Last TOC entry points to the second audio frame (834 / 1251 * 256 = 170)
+        assert_eq!(outcome.data[52 + 99], 170);
     }
 }
