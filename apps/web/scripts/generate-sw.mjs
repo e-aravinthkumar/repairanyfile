@@ -118,14 +118,14 @@ async function cacheFirst(request) {
     (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
   if (cached) return worker ? freshResponse(cached) : cached;
   const response = await fetch(request);
-  if (response.ok) {
+  if (response.ok && response.type === "basic" && !response.redirected) {
     const cache = await caches.open(CACHE);
     cache.put(request, response.clone());
   }
   return worker ? freshResponse(response) : response;
 }
 
-async function cacheOnlyFallback(request) {
+async function cacheFirstNoPut(request) {
   const cached = await caches.match(request, { ignoreSearch: true });
   if (cached) return cached;
   return fetch(request);
@@ -163,7 +163,7 @@ self.addEventListener("fetch", (event) => {
   // App icons are precached, so serve them from the cache before the media
   // bypass below (they would otherwise fail offline).
   if (url.pathname === "/icon.svg" || url.pathname.startsWith("/icons/")) {
-    event.respondWith(cacheOnlyFallback(request));
+    event.respondWith(cacheFirstNoPut(request));
     return;
   }
   const isNavigation = request.mode === "navigate";
