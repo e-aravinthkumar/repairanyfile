@@ -51,6 +51,9 @@ const STREAMABLE_FORMATS = new Set<FileFormat>([
   "bmp",
   "gif",
   "pdf",
+  "mp4",
+  "mov",
+  "m4a",
 ]);
 
 let wasmModulePromise: Promise<RepairWasmModule> | null = null;

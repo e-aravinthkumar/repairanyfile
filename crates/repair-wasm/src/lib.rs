@@ -514,6 +514,159 @@ fn compute_stream_patch(
                 tail_append,
             })
         }
+        FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a => {
+            let mut patched = head.to_vec();
+            let mut pos = 0usize;
+            let mut has_moov_in_head = false;
+            let mut mdat_pos: Option<usize> = None;
+            let mut mdat_is_64 = false;
+            let mut mdat_header_size: u64 = 0;
+
+            while pos + 8 <= patched.len() {
+                let raw_size = u32::from_be_bytes([
+                    patched[pos],
+                    patched[pos + 1],
+                    patched[pos + 2],
+                    patched[pos + 3],
+                ]);
+                let box_type = [
+                    patched[pos + 4],
+                    patched[pos + 5],
+                    patched[pos + 6],
+                    patched[pos + 7],
+                ];
+                let (box_size, is_64) = if raw_size == 1 {
+                    if pos + 16 > patched.len() {
+                        break;
+                    }
+                    let largesize = u64::from_be_bytes([
+                        patched[pos + 8],
+                        patched[pos + 9],
+                        patched[pos + 10],
+                        patched[pos + 11],
+                        patched[pos + 12],
+                        patched[pos + 13],
+                        patched[pos + 14],
+                        patched[pos + 15],
+                    ]);
+                    (largesize, true)
+                } else {
+                    (raw_size as u64, false)
+                };
+
+                if &box_type == b"moov" {
+                    has_moov_in_head = true;
+                }
+                if &box_type == b"mdat" {
+                    mdat_pos = Some(pos);
+                    mdat_is_64 = is_64;
+                    mdat_header_size = box_size;
+                    break;
+                }
+                if box_size < if is_64 { 16 } else { 8 } {
+                    break;
+                }
+                let next = pos.saturating_add(box_size.min(usize::MAX as u64) as usize);
+                if next <= pos || next >= patched.len() {
+                    break;
+                }
+                pos = next;
+            }
+
+            // Locate trailing moov atom inside tail slice when moov wasn't in head.
+            let moov_in_tail_offset = tail
+                .windows(4)
+                .position(|w| w == b"moov")
+                .and_then(|t| t.checked_sub(4));
+            let has_moov = has_moov_in_head || moov_in_tail_offset.is_some();
+
+            if let Some(mpos) = mdat_pos {
+                let expected_end = if has_moov_in_head {
+                    Some(total_size)
+                } else if let Some(moff) = moov_in_tail_offset {
+                    let tail_start = total_size.saturating_sub(tail.len());
+                    Some(tail_start.saturating_add(moff))
+                } else {
+                    None
+                };
+
+                if let Some(end_abs) = expected_end {
+                    let expected_size = end_abs.saturating_sub(mpos) as u64;
+                    if expected_size >= if mdat_is_64 { 16 } else { 8 }
+                        && mdat_header_size != expected_size
+                    {
+                        if mdat_is_64 {
+                            if mpos + 16 <= patched.len() {
+                                patched[mpos + 8..mpos + 16]
+                                    .copy_from_slice(&expected_size.to_be_bytes());
+                                issues.push(format!(
+                                    "64-bit mdat box size mismatch (header={mdat_header_size}, actual={expected_size})"
+                                ));
+                                actions.push("Patched 64-bit mdat largesize field via streaming mode".to_string());
+                            }
+                        } else if let Ok(sz32) = u32::try_from(expected_size) {
+                            patched[mpos..mpos + 4].copy_from_slice(&sz32.to_be_bytes());
+                            issues.push(format!(
+                                "mdat box size mismatch (header={mdat_header_size}, actual={expected_size})"
+                            ));
+                            actions.push("Patched 32-bit mdat box size via streaming mode".to_string());
+                        } else {
+                            issues.push("32-bit mdat box exceeds 4 GiB limit".to_string());
+                            notes.push("Expanding a 32-bit mdat header to 64-bit would shift all chunk offsets (`stco`/`co64`). Use `ffmpeg -i input.mp4 -c copy output.mp4` on desktop.".to_string());
+                        }
+                    }
+                }
+            }
+
+            if !has_moov {
+                issues.push("No `moov` atom found in the leading or trailing 64 KB".to_string());
+                notes.push("Attach a healthy reference video recorded on the same device/profile to rebuild the missing `moov` atom.".to_string());
+            }
+
+            let status = if !has_moov && mdat_pos.is_some() {
+                RepairStatus::Unrecoverable
+            } else if issues.is_empty() {
+                actions.push("Verified top-level atoms and `moov` presence (streamed)".to_string());
+                notes.push("Large video checked in constant-memory streaming mode.".to_string());
+                RepairStatus::Healthy
+            } else if notes.is_empty() {
+                RepairStatus::Repaired
+            } else {
+                RepairStatus::PartiallyRepaired
+            };
+
+            Ok(StreamPatchData {
+                report: RepairReport {
+                    detected_format: format,
+                    status,
+                    verification_status: if status == RepairStatus::Unrecoverable {
+                        VerificationStatus::Unreadable
+                    } else {
+                        VerificationStatus::ContainerOnly
+                    },
+                    plain_summary: if status == RepairStatus::Healthy {
+                        "Video container header and `moov` atom look valid (streamed).".to_string()
+                    } else if status == RepairStatus::Unrecoverable {
+                        "Missing `moov` atom in large video. Provide a healthy reference clip to rebuild it.".to_string()
+                    } else {
+                        "Patched `mdat` box size in constant-memory streaming mode.".to_string()
+                    },
+                    original_size: total_size,
+                    repaired_size: total_size,
+                    issues_found: issues,
+                    actions_taken: actions,
+                    notes,
+                    recovered_percentage: if status == RepairStatus::Unrecoverable {
+                        None
+                    } else {
+                        Some(100.0)
+                    },
+                },
+                head_consumed: head.len(),
+                head: patched,
+                tail_append: Vec::new(),
+            })
+        }
         _ => Err(RepairError::UnsupportedFormat),
     }
 }
@@ -1396,5 +1549,45 @@ mod tests {
         assert_eq!(count, 1);
         assert_eq!(items[0]["tag"], "Author");
         assert_eq!(items[0]["value"], "TestUser");
+    }
+
+    #[test]
+    fn stream_patch_repairs_mp4_zeroed_mdat_with_trailing_moov() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        // mdat at offset 20 with zeroed size
+        head.extend_from_slice(&0u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 32]);
+
+        let mut tail = vec![0xBBu8; 16];
+        // moov atom starts at offset 16 within tail
+        tail.extend_from_slice(&16u32.to_be_bytes());
+        tail.extend_from_slice(b"moov");
+        tail.extend_from_slice(&[0u8; 8]);
+
+        let total_size = 1000usize;
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &tail, total_size).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Repaired);
+        // tail_start = 1000 - 32 = 968; moov at 968 + 16 = 984; mdat starts at 20 -> expected = 964
+        let patched_mdat = u32::from_be_bytes(patch.head[20..24].try_into().unwrap());
+        assert_eq!(patched_mdat, 964);
+    }
+
+    #[test]
+    fn stream_patch_flags_mp4_missing_moov() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        head.extend_from_slice(&0u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 32]);
+        let tail = vec![0xBBu8; 32];
+
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &tail, 1000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Unrecoverable);
     }
 }
