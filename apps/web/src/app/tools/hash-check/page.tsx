@@ -28,12 +28,24 @@ const FAQS = [
   },
 ];
 
+const HOW_IT_WORKS = [
+  {
+    heading: "Local WebCrypto Hashing",
+    body: "SHA-256, SHA-1, and SHA-512 are computed directly inside your browser via SubtleCrypto alongside an IEEE CRC32 checksum, so sensitive downloads and backups never touch a server.",
+  },
+  {
+    heading: "Compare Against Official Sums",
+    body: "Paste a publisher's expected checksum (whitespace and uppercase letters are ignored) to verify an exact byte-for-byte match before installing software or archiving important files.",
+  },
+];
+
 export default function HashCheckPage() {
   return (
     <ToolPageLayout
       title="SHA-256 & CRC32 Checksum Verifier"
       subtitle="Calculate SHA-256, SHA-1, SHA-512, and IEEE CRC32 checksums locally in your browser and verify file integrity against an expected hash."
       path="/tools/hash-check"
+      howItWorks={HOW_IT_WORKS}
       faqs={FAQS}
     >
       <HashCheckerTool />

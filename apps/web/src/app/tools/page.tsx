@@ -156,6 +156,57 @@ export default function ToolsHubPage() {
               );
             })}
           </section>
+
+          <section
+            aria-labelledby="tools-how-it-works"
+            className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]"
+          >
+            <h2
+              id="tools-how-it-works"
+              className="text-xl font-bold tracking-tight text-slate-900 dark:text-white"
+            >
+              How These Browser Tools Work
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Every diagnostic, privacy, and salvage utility above executes
+              entirely inside your browser tab using Rust compiled to
+              WebAssembly and the native WebCrypto API. Your files stay in local
+              memory—there are no upload queues, no accounts, and no server-side
+              retention.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Diagnose First
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  Start with the File Identifier or Structure Inspector to
+                  confirm the real container format, check magic bytes, and spot
+                  truncated trailers or bad checksums before modifying anything.
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Verify &amp; Protect
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  Use SHA-256 and CRC32 checks to confirm downloads arrived
+                  intact, inspect exact byte changes with Hex Diff, and strip
+                  GPS or camera tags losslessly before sharing photos.
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Salvage Offline
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  Extract surviving entries from damaged ZIP, DOCX, XLSX, or
+                  PPTX archives and fix broken JSON, XML, or CSV syntax—even in
+                  Airplane Mode after your first visit.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
 
