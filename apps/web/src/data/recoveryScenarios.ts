@@ -387,7 +387,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
   {
     slug: "chkdsk-chk-file-recovery",
     headline: "Identify & Repair CHKDSK .chk Files (FOUND.000) in Browser",
-    metaTitle: "Identify & Repair CHKDSK .chk Files - RepairAnyFile",
+    metaTitle: "Recover CHKDSK .chk & FOUND.000 Files - RepairAnyFile",
     metaDescription:
       "Identify unknown FILE0000.CHK files from Windows CHKDSK FOUND.000 folders using magic bytes, restore real extensions, and repair truncated headers locally.",
     situation:

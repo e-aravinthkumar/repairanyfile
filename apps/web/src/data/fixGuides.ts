@@ -340,7 +340,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "xlsx",
     alsoAppliesTo: ["zip"],
     headline: "Fix 'Excel Cannot Open the File Because the File Format Is Not Valid'",
-    metaTitle: "Fix Excel Format or Extension Invalid - RepairAnyFile",
+    metaTitle: "Fix Excel Format or Extension Not Valid - RepairAnyFile",
     metaDescription:
       "Recover .xlsx workbooks when Excel says the file format or extension is not valid. 100% client-side WebAssembly. Causes, fix steps, and limits.",
     symptom:
@@ -417,7 +417,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "pdf-xref-missing-damaged",
     formatSlug: "pdf",
     headline: "Fix 'Damaged PDF' or Missing xref Table Online Free",
-    metaTitle: "Fix Damaged PDF (Missing xref Table) - RepairAnyFile",
+    metaTitle: "Fix PDF Damaged, Could Not Be Repaired - RepairAnyFile",
     metaDescription:
       "Rebuild missing PDF xref cross-reference tables and %%EOF trailers 100% locally in your browser. Causes, step-by-step fix, and honest limits.",
     symptom:
@@ -1083,7 +1083,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "webp",
     alsoAppliesTo: ["jpeg", "png"],
     headline: "Fix Windows Photos 'It Looks Like We Don't Support This File Format'",
-    metaTitle: "Fix Windows Photos Unsupported Format - RepairAnyFile",
+    metaTitle: "Fix Photos Don't Support This Format - RepairAnyFile",
     metaDescription:
       "Fix WebP, JPEG, and PNG images with Windows Photos unsupported file format errors by repairing RIFF, SOI, and chunk headers locally in your browser.",
     symptom:
@@ -1453,7 +1453,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "pptx",
     alsoAppliesTo: ["xlsx", "docx", "zip"],
     headline: "Fix 'PowerPoint Found a Problem with Content' in PPTX Files",
-    metaTitle: "Fix PowerPoint Content Problem (PPTX) - RepairAnyFile",
+    metaTitle: "Fix PowerPoint Problem With Content - RepairAnyFile",
     metaDescription:
       "Fix corrupted PPTX presentations locally in your browser by rebuilding missing ZIP Central Directories and salvaging intact slides and media.",
     symptom:
@@ -1678,7 +1678,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 7-Zip & WinRAR 'Unexpected End of Archive' on ZIP Files",
-    metaTitle: "Fix Unexpected End of Archive Error - RepairAnyFile",
+    metaTitle: "Fix Unexpected End of Archive (ZIP) - RepairAnyFile",
     metaDescription:
       "Fix WinRAR & 7-Zip \"Unexpected end of archive\" errors on truncated ZIP files free in your browser. Rebuilds directory locally—zero uploads.",
     symptom:
@@ -2236,7 +2236,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "word-found-unreadable-content-docx",
     formatSlug: "docx",
     headline: "Fix 'Word Found Unreadable Content' Error in DOCX Files",
-    metaTitle: "Fix Word Unreadable Content (DOCX) - RepairAnyFile",
+    metaTitle: "Fix Word Found Unreadable Content DOCX - RepairAnyFile",
     metaDescription:
       "Fix 'Word found unreadable content in .docx. Do you want to recover the contents?' locally by rebuilding ZIP EOCD directories—no uploads.",
     symptom:
@@ -2796,7 +2796,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "jpeg-not-a-jpeg-file-starts-with",
     formatSlug: "jpeg",
     headline: "Fix 'Not a JPEG file: starts with 0x...' (libjpeg / Pillow / OpenCV)",
-    metaTitle: "Fix 'Not a JPEG File' Header Error - RepairAnyFile",
+    metaTitle: "Fix 'Not a JPEG File: Starts With' - RepairAnyFile",
     metaDescription:
       "Fix libjpeg, Pillow, and OpenCV 'Not a JPEG file: starts with 0x...' errors by repairing missing SOI headers or identifying the real file format locally.",
     symptom:
@@ -2866,7 +2866,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "wav-file-riff-header-corrupted-audacity",
     formatSlug: "wav",
     headline: "Fix Audacity & Python wave.Error: 'file does not start with RIFF id'",
-    metaTitle: "Fix WAV Missing RIFF ID Error - RepairAnyFile",
+    metaTitle: "Fix WAV 'Does Not Start With RIFF ID' - RepairAnyFile",
     metaDescription:
       "Fix Python wave.Error and Audacity 'file does not start with RIFF id' errors on WAV recordings by restoring RIFF/WAVE headers locally.",
     symptom:
