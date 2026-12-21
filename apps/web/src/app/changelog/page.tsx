@@ -41,11 +41,42 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Workbench UI Redesign, ⌘K Search, Offline PWA &amp; Wave 3 SEO (Dec 19, 2026)
+                MP3 VBR Rebuild, Large Video Streaming, Format Parity, A11y &amp; SEO Audit (Dec 21, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>MP3 Xing/Info VBR Header Rebuild:</strong> Validates and rebuilds stale <code className="font-mono text-xs">Xing</code>/<code className="font-mono text-xs">Info</code> frame counts, byte counts, and 100-entry seek TOCs after frame resync or truncation while keeping healthy CBR/VBR files byte-identical.
+              </li>
+              <li>
+                <strong>Constant-Memory MP4, MOV &amp; M4A Streaming Patch:</strong> Added <code className="font-mono text-xs">mp4</code>, <code className="font-mono text-xs">mov</code>, and <code className="font-mono text-xs">m4a</code> to the streaming edge-patch path for files over 25 MB, patching mismatched 32-bit <code className="font-mono text-xs">mdat</code> sizes and 64-bit <code className="font-mono text-xs">largesize</code> boxes from head/tail slices and reporting missing <code className="font-mono text-xs">moov</code> atoms clearly.
+              </li>
+              <li>
+                <strong>Cross-Layer Format Parity Fixes:</strong> Enabled the reference-file rebuild prompt and native browser <code className="font-mono text-xs">&lt;audio&gt;</code> decodability probe for <code className="font-mono text-xs">m4a</code>, and added <code className="font-mono text-xs">avi</code> (RIFF), <code className="font-mono text-xs">m4a</code>/<code className="font-mono text-xs">heic</code> (ISOBMFF boxes), and <code className="font-mono text-xs">epub</code> (ZIP headers) to the File Structure Inspector.
+              </li>
+              <li>
+                <strong>ZIP64, BW64, PDF 1.5+, SQLite &amp; DNG Hardening:</strong> Added safe refusal for ZIP64 archives and Broadcast Wave 64-bit (<code className="font-mono text-xs">BW64</code>) files, preserved intact PDF 1.5+ <code className="font-mono text-xs">/XRef</code> and <code className="font-mono text-xs">/ObjStm</code> streams when fixing leading garbage, added SQLite WAL-mode warnings and B-tree page-type sampling, and checked TIFF/EP <code className="font-mono text-xs">DNGVersion</code> (<code className="font-mono text-xs">0xC612</code>) tags in IFD0.
+              </li>
+              <li>
+                <strong>Accessibility &amp; Contrast Fixes:</strong> Darkened primary emerald CTA buttons from <code className="font-mono text-xs">emerald-600</code> to <code className="font-mono text-xs">emerald-700</code> to meet WCAG AA contrast, added an accessible <code className="font-mono text-xs">aria-label</code> to the <code className="font-mono text-xs">⌘K</code> search combobox input, and added <code className="font-mono text-xs">motion-reduce:animate-none</code> to loading spinners.
+              </li>
+              <li>
+                <strong>SEO Audit, Guides &amp; Structured Data:</strong> Tightened 51 page titles to &le; 60 characters using live SERP phrasing, expanded the <code className="font-mono text-xs">/terms</code> description, expanded all 8 technical guides plus <code className="font-mono text-xs">/inspect</code>, <code className="font-mono text-xs">/about</code>, <code className="font-mono text-xs">/verify</code>, and all 7 <code className="font-mono text-xs">/tools*</code> pages with concise explainers, upgraded <code className="font-mono text-xs">/guides/[slug]</code> JSON-LD to <code className="font-mono text-xs">TechArticle</code>, and strengthened <code className="font-mono text-xs">check-seo-html.mjs</code> and <code className="font-mono text-xs">seoData.test.ts</code>.
+              </li>
+              <li>
+                <strong>Core Safety &amp; DX Cleanups:</strong> Used <code className="font-mono text-xs">checked_add</code> and <code className="font-mono text-xs">u32::try_from</code> in <code className="font-mono text-xs">repair-core</code> RIFF helpers, tightened the service worker <code className="font-mono text-xs">cacheFirst</code> response guard, and added <code className="font-mono text-xs">&quot;type&quot;: &quot;module&quot;</code> to <code className="font-mono text-xs">apps/web/package.json</code>.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Workbench UI Redesign, ⌘K Search, Offline PWA &amp; Wave 3 SEO (Dec 19, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
