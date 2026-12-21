@@ -36,7 +36,7 @@ import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
 import { renderInlineCode } from "@/lib/inlineCode";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Repair Corrupted Files Free & Local - RepairAnyFile",
+  title: "Repair Corrupted Files Online Free - RepairAnyFile",
   description: HOME_META_DESCRIPTION,
   path: "/",
 });

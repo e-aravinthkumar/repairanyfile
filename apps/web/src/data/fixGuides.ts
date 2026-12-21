@@ -493,7 +493,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "docx",
     alsoAppliesTo: ["zip", "pptx"],
     headline: "Fix 'Word Experienced an Error Trying to Open the File'",
-    metaTitle: "Fix Word Error Opening DOCX File - RepairAnyFile",
+    metaTitle: "Fix Word Experienced an Error Opening File - RepairAnyFile",
     metaDescription:
       "Recover .docx Word documents when Microsoft Word reports an error opening the file or corrupted contents. Causes, step-by-step fix, and limits.",
     symptom:
@@ -569,7 +569,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     formatSlug: "zip",
     alsoAppliesTo: ["xlsx", "docx", "pptx"],
     headline: "Fix 'End-of-Central-Directory Signature Not Found' ZIP Error",
-    metaTitle: "Fix ZIP End of Central Directory Error - RepairAnyFile",
+    metaTitle: "Fix End of Central Directory Not Found - RepairAnyFile",
     metaDescription:
       "Fix \"End of central directory signature not found\" and \"Could not find EOCD\" on ZIP, DOCX & XLSX free in your browser—no upload, instant rebuild.",
     symptom:
@@ -797,7 +797,7 @@ export const FIX_ISSUE_PAGES: FixIssueSeoEntry[] = [
     slug: "sqlite-database-disk-image-is-malformed",
     formatSlug: "sqlite",
     headline: "Fix 'database disk image is malformed' in SQLite (.db / .sqlite)",
-    metaTitle: "Fix SQLite Malformed Disk Image Error - RepairAnyFile",
+    metaTitle: "Fix SQLite database disk image is malformed - RepairAnyFile",
     metaDescription:
       "Repair corrupted SQLite 3 headers, invalid page sizes, mismatched page counts, and broken freelist pointers locally in your browser with zero uploads.",
     symptom:
