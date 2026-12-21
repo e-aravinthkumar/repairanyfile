@@ -9,7 +9,7 @@ const IMAGE_FORMATS = new Set<FileFormat>([
   "ico",
 ]);
 
-const AUDIO_FORMATS = new Set<FileFormat>(["wav", "mp3"]);
+const AUDIO_FORMATS = new Set<FileFormat>(["wav", "mp3", "m4a"]);
 const VIDEO_FORMATS = new Set<FileFormat>(["mp4", "mov"]);
 
 function loadImageElement(blob: Blob): Promise<HTMLImageElement> {

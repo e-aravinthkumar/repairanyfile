@@ -665,7 +665,8 @@ export function RepairDropzone({
 
             const showReferencePrompt =
               (report.detectedFormat === "mp4" ||
-                report.detectedFormat === "mov") &&
+                report.detectedFormat === "mov" ||
+                report.detectedFormat === "m4a") &&
               report.issuesFound.some((i) => i.includes("moov")) &&
               report.status !== "repaired" &&
               !rebuiltMoovIds[item.id];
@@ -838,7 +839,7 @@ export function RepairDropzone({
                           Have a working video from the same camera or OBS profile?
                         </p>
                         <p className="mt-0.5 text-emerald-800 dark:text-emerald-300">
-                          Select a healthy reference MP4/MOV to rebuild the missing{" "}
+                          Select a healthy reference MP4/MOV/M4A to rebuild the missing{" "}
                           <code className="font-mono">moov</code> index locally.
                         </p>
                       </div>
@@ -847,7 +848,7 @@ export function RepairDropzone({
                           id={refInputId}
                           type="file"
                           disabled={isAttachingRef}
-                          accept="video/mp4,video/quicktime,.mp4,.mov"
+                          accept="video/mp4,video/quicktime,audio/mp4,.mp4,.mov,.m4a"
                           className="peer sr-only"
                           onChange={(e) => {
                             const refFile = e.target.files?.[0];

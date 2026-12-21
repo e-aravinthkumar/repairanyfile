@@ -762,7 +762,7 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }
             }
         }
-        FileFormat::Webp | FileFormat::Wav => {
+        FileFormat::Webp | FileFormat::Wav | FileFormat::Avi => {
             if bytes.len() >= 12 {
                 entries.push(serde_json::json!({
                     "offset": 0,
@@ -788,7 +788,7 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }
             }
         }
-        FileFormat::Mp4 | FileFormat::Mov => {
+        FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a | FileFormat::Heic => {
             let mut pos = 0usize;
             while pos + 8 <= bytes.len() && entries.len() < 128 {
                 let size = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
@@ -805,7 +805,7 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 pos += size;
             }
         }
-        FileFormat::Zip | FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx => {
+        FileFormat::Zip | FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx | FileFormat::Epub => {
             let mut pos = 0usize;
             while pos + 30 <= bytes.len() && entries.len() < 128 {
                 if bytes[pos..pos + 4] == [0x50, 0x4B, 0x03, 0x04] {
