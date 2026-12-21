@@ -244,6 +244,7 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Inside PNG & JPEG Corruption", href: "/guides/inside-png-jpeg-corruption", kind: "Deep Dive" },
     { label: "EXIF Metadata & JPEG Markers", href: "/guides/exif-metadata-and-jpeg-markers", kind: "Deep Dive" },
     { label: "EXIF Privacy Stripper Tool", href: "/tools/exif-privacy", kind: "Tool" },
+    { label: "Zero-Byte & Corruption Scanner", href: "/tools/corruption-scanner", kind: "Tool" },
   ],
   bmp: [
     { label: "Fix BMP & ICO Invalid Header", href: "/fix/bmp-ico-invalid-header", kind: "Fix Guide" },
@@ -252,6 +253,7 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Magic Bytes & File Signatures", href: "/guides/magic-bytes-and-file-signatures", kind: "Deep Dive" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
     { label: "Hex Diff Tool", href: "/tools/hex-diff", kind: "Tool" },
+    { label: "Two-File Byte & Hex Compare", href: "/tools/file-compare", kind: "Tool" },
   ],
   tiff: [
     { label: "Fix TIFF Bad Magic Number / IFD Error", href: "/fix/tiff-bad-magic-number-ifd-error", kind: "Fix Guide" },
@@ -260,6 +262,7 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Magic Bytes & File Signatures", href: "/guides/magic-bytes-and-file-signatures", kind: "Deep Dive" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
     { label: "SHA-256 Hash Check Tool", href: "/tools/hash-check", kind: "Tool" },
+    { label: "Two-File Byte & Hex Compare", href: "/tools/file-compare", kind: "Tool" },
   ],
   mp4: [
     { label: "Fix MP4 moov Atom Not Found", href: "/fix/mp4-moov-atom-not-found", kind: "Fix Guide" },
@@ -268,6 +271,7 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Recover Crashed OBS Recording", href: "/recover/obs-crashed-recording", kind: "Recovery" },
     { label: "Recover iPhone & Android Video", href: "/recover/iphone-android-corrupted-video", kind: "Recovery" },
     { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
   ],
   mov: [
@@ -276,6 +280,22 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Fix MP4 moov Atom Not Found", href: "/fix/mp4-moov-atom-not-found", kind: "Fix Guide" },
     { label: "Recover iPhone & Android Video", href: "/recover/iphone-android-corrupted-video", kind: "Recovery" },
     { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
+    { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
+  ],
+  m4a: [
+    { label: "Fix M4A Audio Won't Play", href: "/fix/m4a-audio-wont-play", kind: "Fix Guide" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
+    { label: "Why Truncated MP4s Won't Play", href: "/guides/why-truncated-mp4s-wont-play", kind: "Deep Dive" },
+  ],
+  wav: [
+    { label: "Fix WAV File No Sound / Header Corrupted", href: "/fix/wav-file-no-sound-header-corrupted", kind: "Fix Guide" },
+    { label: "WAV RIFF Chunks & Audio Headers", href: "/guides/wav-riff-chunks-and-audio-headers", kind: "Deep Dive" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
+  ],
+  avi: [
+    { label: "Fix VLC AVI Broken Index", href: "/fix/vlc-avi-broken-index", kind: "Fix Guide" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
   ],
   png: [
@@ -284,6 +304,7 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Recover Interrupted Browser Downloads", href: "/recover/interrupted-browser-download", kind: "Recovery" },
     { label: "Inside PNG & JPEG Corruption", href: "/guides/inside-png-jpeg-corruption", kind: "Deep Dive" },
     { label: "EXIF Privacy Stripper Tool", href: "/tools/exif-privacy", kind: "Tool" },
+    { label: "Zero-Byte & Corruption Scanner", href: "/tools/corruption-scanner", kind: "Tool" },
     { label: "Hex Diff Tool", href: "/tools/hex-diff", kind: "Tool" },
   ],
   mp3: [
@@ -291,8 +312,19 @@ const RELATED_FORMAT_RESOURCES: Record<string, RelatedLinkItem[]> = {
     { label: "Recover WhatsApp & Telegram Media", href: "/recover/whatsapp-telegram-corrupted-media", kind: "Recovery" },
     { label: "Recover Interrupted Browser Downloads", href: "/recover/interrupted-browser-download", kind: "Recovery" },
     { label: "WAV RIFF Chunks & Audio Headers", href: "/guides/wav-riff-chunks-and-audio-headers", kind: "Deep Dive" },
+    { label: "Media Container & Atom Info", href: "/tools/media-info", kind: "Tool" },
     { label: "Magic-Byte File Identifier Tool", href: "/tools/file-identifier", kind: "Tool" },
     { label: "SHA-256 Hash Check Tool", href: "/tools/hash-check", kind: "Tool" },
+  ],
+  pdf: [
+    { label: "How Broken PDFs Get Fixed", href: "/guides/how-broken-pdfs-get-fixed", kind: "Deep Dive" },
+    { label: "PDF Metadata Cleaner & Inspector", href: "/tools/pdf-privacy", kind: "Tool" },
+    { label: "Zero-Byte & Corruption Scanner", href: "/tools/corruption-scanner", kind: "Tool" },
+  ],
+  sqlite: [
+    { label: "Fix SQLite 'database disk image is malformed'", href: "/fix/sqlite-database-disk-image-is-malformed", kind: "Fix Guide" },
+    { label: "SQLite Header & B-Tree Recovery", href: "/guides/sqlite-header-and-btree-recovery", kind: "Deep Dive" },
+    { label: "SQLite Header & Page Health Checker", href: "/tools/sqlite-inspector", kind: "Tool" },
   ],
 };
 

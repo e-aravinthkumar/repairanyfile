@@ -69,6 +69,14 @@ export default function ChangelogPage() {
               <li>
                 <strong>Core Safety &amp; DX Cleanups:</strong> Used <code className="font-mono text-xs">checked_add</code> and <code className="font-mono text-xs">u32::try_from</code> in <code className="font-mono text-xs">repair-core</code> RIFF helpers, tightened the service worker <code className="font-mono text-xs">cacheFirst</code> response guard, and added <code className="font-mono text-xs">&quot;type&quot;: &quot;module&quot;</code> to <code className="font-mono text-xs">apps/web/package.json</code>.
               </li>
+              <li>
+                <strong>5 New Local Browser Tools (12 Total):</strong> Added{" "}
+                <Link href="/tools/corruption-scanner" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">Zero-Byte &amp; Corruption Scanner</Link>,{" "}
+                <Link href="/tools/pdf-privacy" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">PDF Metadata Cleaner</Link>,{" "}
+                <Link href="/tools/media-info" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">Media Container &amp; Atom Info</Link>,{" "}
+                <Link href="/tools/sqlite-inspector" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">SQLite Inspector</Link>, and{" "}
+                <Link href="/tools/file-compare" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">Two-File Byte &amp; Hex Compare</Link> — wired into <code className="font-mono text-xs">/tools</code>, <code className="font-mono text-xs">sitemap.xml</code>, <code className="font-mono text-xs">⌘K</code> search, <code className="font-mono text-xs">/llms.txt</code>, and related <code className="font-mono text-xs">/repair/*</code> pages.
+              </li>
             </ul>
           </section>
 

@@ -71,6 +71,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/tools/hex-diff",
     "/tools/zip-salvage",
     "/tools/data-validator",
+    "/tools/corruption-scanner",
+    "/tools/pdf-privacy",
+    "/tools/media-info",
+    "/tools/sqlite-inspector",
+    "/tools/file-compare",
   ];
   const toolRoutes = toolPaths.map((path) => ({
     url: absoluteUrl(path),
