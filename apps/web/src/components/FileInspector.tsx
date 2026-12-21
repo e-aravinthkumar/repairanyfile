@@ -132,7 +132,7 @@ export function FileInspector() {
       >
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
           {loading ? (
-            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+            <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
             <UploadCloud className="h-6 w-6" aria-hidden="true" />
           )}
@@ -233,7 +233,7 @@ export function FileInspector() {
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {repairing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                   )}

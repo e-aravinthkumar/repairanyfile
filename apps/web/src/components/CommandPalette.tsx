@@ -121,6 +121,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           ref={inputRef}
           type="text"
           role="combobox"
+          aria-label="Search formats, error codes, or tools"
           aria-expanded={open}
           aria-controls="cmd-listbox"
           aria-activedescendant={activeOptionId}
