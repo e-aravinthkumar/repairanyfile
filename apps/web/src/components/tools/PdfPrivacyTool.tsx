@@ -17,9 +17,10 @@ const INFO_KEYS = [
 
 interface PdfMetaItem {
   key: string;
+  kind: "literal" | "hex";
   value: string;
-  start: number; // byte offset inside parentheses
-  end: number;   // exclusive byte offset of ')'
+  start: number; // byte offset inside '(' or '<'
+  end: number;   // exclusive byte offset of ')' or '>'
 }
 
 interface PdfInspection {
@@ -30,6 +31,8 @@ interface PdfInspection {
   hasXrefTable: boolean;
   hasXrefStream: boolean;
   hasObjStm: boolean;
+  hasXmp: boolean;
+  hasIncrementalSaves: boolean;
   hasEof: boolean;
   pageCountEstimate: number;
   infoItems: PdfMetaItem[];
@@ -44,28 +47,50 @@ function inspectPdfBytes(filename: string, bytes: Uint8Array): PdfInspection {
   const hasXrefTable = /\bxref\b/.test(text);
   const hasXrefStream = /\/XRef\b/.test(text);
   const hasObjStm = /\/ObjStm\b/.test(text);
+  const hasXmp = /<x:xmpmeta|<\?xpacket|\/Subtype\s*\/XML\b/.test(text);
+  const hasIncrementalSaves = (text.match(/%%EOF/g) ?? []).length > 1;
   const hasEof = text.slice(-1024).includes("%%EOF");
   const pageMatches = text.match(/\/Type\s*\/Page\b(?!s)/g);
   const pageCountEstimate = pageMatches ? pageMatches.length : 0;
 
   const infoItems: PdfMetaItem[] = [];
   for (const key of INFO_KEYS) {
-    const re = new RegExp(`/${key}\\s*\\(([^\\\\)]*(?:\\\\.[^\\\\)]*)*)\\)`);
-    const m = re.exec(text);
-    if (m && m.index !== undefined) {
+    // Match every literal string occurrence across all revisions
+    const literalRe = new RegExp(`/${key}\\s*\\(([^\\\\)]*(?:\\\\.[^\\\\)]*)*)\\)`, "g");
+    for (const m of text.matchAll(literalRe)) {
+      if (m.index === undefined) continue;
       const openIdx = text.indexOf("(", m.index);
-      if (openIdx !== -1) {
-        const start = openIdx + 1;
-        const end = start + m[1].length;
-        infoItems.push({
-          key,
-          value: m[1].replace(/\\([()\\])/g, "$1"),
-          start,
-          end,
-        });
-      }
+      if (openIdx === -1) continue;
+      const start = openIdx + 1;
+      const end = start + m[1].length;
+      infoItems.push({
+        key,
+        kind: "literal",
+        value: m[1].replace(/\\([()\\])/g, "$1"),
+        start,
+        end,
+      });
+    }
+
+    // Match every hex string occurrence (e.g. UTF-16BE /Author <FEFF...>)
+    const hexRe = new RegExp(`/${key}\\s*<([0-9A-Fa-f\\s]*)>`, "g");
+    for (const m of text.matchAll(hexRe)) {
+      if (m.index === undefined) continue;
+      const openIdx = text.indexOf("<", m.index);
+      if (openIdx === -1) continue;
+      const start = openIdx + 1;
+      const end = start + m[1].length;
+      infoItems.push({
+        key,
+        kind: "hex",
+        value: m[1].trim(),
+        start,
+        end,
+      });
     }
   }
+
+  infoItems.sort((a, b) => a.start - b.start);
 
   return {
     filename,
@@ -75,6 +100,8 @@ function inspectPdfBytes(filename: string, bytes: Uint8Array): PdfInspection {
     hasXrefTable,
     hasXrefStream,
     hasObjStm,
+    hasXmp,
+    hasIncrementalSaves,
     hasEof,
     pageCountEstimate,
     infoItems,
@@ -111,11 +138,14 @@ export function PdfPrivacyTool() {
 
   const handleDownloadCleaned = () => {
     if (!result) return;
-    // In-place space blanking preserves exact byte length so every xref offset stays 100% valid.
+    // In-place blanking preserves exact byte length so every xref offset stays valid.
+    // Literal strings are filled with spaces (0x20); hex strings with '0' (0x30) to stay valid hex.
     const cleaned = new Uint8Array(result.rawBytes);
     for (const item of result.infoItems) {
+      const fill = item.kind === "hex" ? 0x30 : 0x20;
       for (let i = item.start; i < item.end; i++) {
-        cleaned[i] = 0x20;
+        if (item.kind === "hex" && cleaned[i] === 0x20) continue;
+        cleaned[i] = fill;
       }
     }
     const blob = new Blob([cleaned], { type: "application/pdf" });
@@ -190,21 +220,55 @@ export function PdfPrivacyTool() {
             </div>
           </div>
 
+          {(result.hasXmp || result.hasObjStm || result.hasIncrementalSaves) && (
+            <div
+              role="alert"
+              className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <p className="font-semibold">
+                In-place cleaning may be incomplete for this PDF
+              </p>
+              <ul className="list-disc space-y-0.5 pl-4">
+                {result.hasXmp && (
+                  <li>
+                    <strong>XMP metadata stream detected</strong> — author/creator data inside XMP XML is not stripped by in-place <code className="font-mono">/Info</code> blanking.
+                  </li>
+                )}
+                {result.hasObjStm && (
+                  <li>
+                    <strong>Compressed object stream (<code className="font-mono">/ObjStm</code>) detected</strong> — metadata stored inside compressed streams cannot be blanked in place.
+                  </li>
+                )}
+                {result.hasIncrementalSaves && (
+                  <li>
+                    <strong>Multiple revisions detected</strong> — every matching plaintext/hex <code className="font-mono">/Info</code> entry across all revisions will be blanked, though earlier compressed objects may remain.
+                  </li>
+                )}
+              </ul>
+              <p className="pt-1 text-[11px] opacity-90">
+                For guaranteed full sanitization of XMP or compressed streams, rewrite the PDF with <code className="font-mono">qpdf</code> or <code className="font-mono">exiftool</code> on desktop.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
               <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-              Detected /Info Metadata ({result.infoItems.length})
+              Detected /Info Metadata ({result.infoItems.length} occurrence{result.infoItems.length === 1 ? "" : "s"})
             </h3>
             {result.infoItems.length === 0 ? (
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                No plaintext /Info string fields (Author, Creator, Producer, Title, Dates) were detected.
+                No plaintext or hex-encoded /Info fields (Author, Creator, Producer, Title, Dates) were detected.
               </p>
             ) : (
               <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-xs dark:divide-slate-800 dark:border-slate-800">
                 {result.infoItems.map((item) => (
                   <div key={`${item.key}-${item.start}`} className="grid grid-cols-3 gap-2 px-3 py-2">
                     <dt className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                      /{item.key}
+                      /{item.key}{" "}
+                      <span className="font-sans text-[10px] font-normal text-slate-400">
+                        ({item.kind})
+                      </span>
                     </dt>
                     <dd className="col-span-2 break-all text-slate-600 dark:text-slate-400">
                       {item.value || "(empty)"}

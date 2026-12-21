@@ -198,6 +198,77 @@ struct StreamPatchData {
     tail_append: Vec<u8>,
 }
 
+/// Finds a structurally valid trailing `moov` box inside `tail` by walking candidate boxes
+/// forward to verify the top-level box chain lands cleanly at `tail.len()`.
+fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
+    let mut search = 0usize;
+    while search + 8 <= tail.len() {
+        let Some(rel) = tail[search + 4..].windows(4).position(|w| w == b"moov") else {
+            break;
+        };
+        let moff = search + rel;
+        search = moff + 4;
+
+        // Walk from `moff` forward; every box must have printable ASCII FourCC and valid size,
+        // and the chain must end exactly at `tail.len()`.
+        let mut cursor = moff;
+        let mut valid_chain = false;
+        while cursor + 8 <= tail.len() {
+            let raw_size = u32::from_be_bytes([
+                tail[cursor],
+                tail[cursor + 1],
+                tail[cursor + 2],
+                tail[cursor + 3],
+            ]);
+            let box_type = &tail[cursor + 4..cursor + 8];
+            if !box_type.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
+                break;
+            }
+            let (box_size, min_hdr) = if raw_size == 1 {
+                if cursor + 16 > tail.len() {
+                    break;
+                }
+                let large = u64::from_be_bytes([
+                    tail[cursor + 8],
+                    tail[cursor + 9],
+                    tail[cursor + 10],
+                    tail[cursor + 11],
+                    tail[cursor + 12],
+                    tail[cursor + 13],
+                    tail[cursor + 14],
+                    tail[cursor + 15],
+                ]);
+                (large, 16u64)
+            } else if raw_size == 0 {
+                // Legal ISOBMFF: extends to EOF
+                valid_chain = true;
+                break;
+            } else {
+                (raw_size as u64, 8u64)
+            };
+            if box_size < min_hdr {
+                break;
+            }
+            let Some(next) = cursor.checked_add(box_size.min(usize::MAX as u64) as usize) else {
+                break;
+            };
+            if next == tail.len() {
+                valid_chain = true;
+                break;
+            }
+            if next > tail.len() {
+                break;
+            }
+            cursor = next;
+        }
+
+        if valid_chain {
+            return Some(moff);
+        }
+    }
+    None
+}
+
 fn compute_stream_patch(
     format: FileFormat,
     head: &[u8],
@@ -573,25 +644,40 @@ fn compute_stream_patch(
                 pos = next;
             }
 
-            // Locate trailing moov atom inside tail slice when moov wasn't in head.
-            let moov_in_tail_offset = tail
-                .windows(4)
-                .position(|w| w == b"moov")
-                .and_then(|t| t.checked_sub(4));
+            // Structurally validate any candidate `moov` box in `tail` instead of trusting raw bytes
+            // inside `mdat` media payloads. A real trailing box chain must walk cleanly to `tail.len()`.
+            let moov_in_tail_offset = find_trailing_moov_box(tail);
             let has_moov = has_moov_in_head || moov_in_tail_offset.is_some();
 
             if let Some(mpos) = mdat_pos {
-                let expected_end = if has_moov_in_head {
-                    Some(total_size)
+                if has_moov_in_head {
+                    // Legal ISOBMFF: size 0 means "extends to EOF". Only flag a mismatch when an
+                    // explicit non-zero box size claims to extend past EOF (truncated file).
+                    if mdat_header_size > 0 && (mpos as u64).saturating_add(mdat_header_size) > total_size as u64 {
+                        let clamped = total_size.saturating_sub(mpos) as u64;
+                        if clamped >= if mdat_is_64 { 16 } else { 8 } {
+                            if mdat_is_64 {
+                                if mpos + 16 <= patched.len() {
+                                    patched[mpos + 8..mpos + 16]
+                                        .copy_from_slice(&clamped.to_be_bytes());
+                                    issues.push(format!(
+                                        "64-bit mdat box extends past EOF (header={mdat_header_size}, remaining={clamped})"
+                                    ));
+                                    actions.push("Clamped 64-bit mdat largesize field to EOF via streaming mode".to_string());
+                                }
+                            } else if let Ok(sz32) = u32::try_from(clamped) {
+                                patched[mpos..mpos + 4].copy_from_slice(&sz32.to_be_bytes());
+                                issues.push(format!(
+                                    "mdat box extends past EOF (header={mdat_header_size}, remaining={clamped})"
+                                ));
+                                actions.push("Clamped 32-bit mdat box size to EOF via streaming mode".to_string());
+                            }
+                        }
+                    }
                 } else if let Some(moff) = moov_in_tail_offset {
                     let tail_start = total_size.saturating_sub(tail.len());
-                    Some(tail_start.saturating_add(moff))
-                } else {
-                    None
-                };
-
-                if let Some(end_abs) = expected_end {
-                    let expected_size = end_abs.saturating_sub(mpos) as u64;
+                    let expected_end = tail_start.saturating_add(moff);
+                    let expected_size = expected_end.saturating_sub(mpos) as u64;
                     if expected_size >= if mdat_is_64 { 16 } else { 8 }
                         && mdat_header_size != expected_size
                     {
@@ -1589,5 +1675,70 @@ mod tests {
 
         let patch = compute_stream_patch(FileFormat::Mp4, &head, &tail, 1000).unwrap();
         assert_eq!(patch.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn stream_patch_ignores_false_positive_moov_bytes_in_tail() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        head.extend_from_slice(&0u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 32]);
+
+        // Raw "moov" bytes inside media payload with an invalid box size (9999 > remaining tail)
+        let mut tail = vec![0xBBu8; 16];
+        tail.extend_from_slice(&9999u32.to_be_bytes());
+        tail.extend_from_slice(b"moov");
+        tail.extend_from_slice(&[0xCCu8; 12]);
+
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &tail, 1000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Unrecoverable);
+        // mdat header must remain untouched (0)
+        assert_eq!(u32::from_be_bytes(patch.head[20..24].try_into().unwrap()), 0);
+    }
+
+    #[test]
+    fn stream_patch_treats_size_zero_mdat_with_head_moov_as_healthy() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        // leading moov (faststart)
+        head.extend_from_slice(&16u32.to_be_bytes());
+        head.extend_from_slice(b"moov");
+        head.extend_from_slice(&[0u8; 8]);
+        // legal size-0 mdat meaning "extends to EOF"
+        head.extend_from_slice(&0u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 16]);
+
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &[], 5000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Healthy);
+        assert_eq!(u32::from_be_bytes(patch.head[36..40].try_into().unwrap()), 0);
+    }
+
+    #[test]
+    fn stream_patch_preserves_valid_mdat_followed_by_other_boxes() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        // leading moov (faststart)
+        head.extend_from_slice(&16u32.to_be_bytes());
+        head.extend_from_slice(b"moov");
+        head.extend_from_slice(&[0u8; 8]);
+        // valid mdat ending before trailing udta/free box (4000 < 5000 - 36)
+        head.extend_from_slice(&4000u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 16]);
+
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &[], 5000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Healthy);
+        assert_eq!(
+            u32::from_be_bytes(patch.head[36..40].try_into().unwrap()),
+            4000
+        );
     }
 }
