@@ -294,8 +294,9 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
             idx_entries.len()
         )
     } else {
+        let fix_word = if actions.len() == 1 { "fix" } else { "fixes" };
         format!(
-            "Repaired AVI container ({} fix(es); {} indexed chunks).",
+            "Repaired AVI container ({} {fix_word}; {} indexed chunks).",
             actions.len(),
             idx_entries.len()
         )
@@ -321,6 +322,73 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
         },
         data: out,
     }
+}
+
+/// Finds a structurally valid trailing `moov` box inside `tail` by walking candidate boxes
+/// forward to verify the top-level box chain lands cleanly at `tail.len()`.
+fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
+    let mut search = 0usize;
+    while search + 8 <= tail.len() {
+        let Some(rel) = tail[search + 4..].windows(4).position(|w| w == b"moov") else {
+            break;
+        };
+        let moff = search + rel;
+        search = moff + 4;
+
+        let mut cursor = moff;
+        let mut valid_chain = false;
+        while cursor + 8 <= tail.len() {
+            let raw_size = u32::from_be_bytes([
+                tail[cursor],
+                tail[cursor + 1],
+                tail[cursor + 2],
+                tail[cursor + 3],
+            ]);
+            let box_type = &tail[cursor + 4..cursor + 8];
+            if !box_type.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
+                break;
+            }
+            let (box_size, min_hdr) = if raw_size == 1 {
+                if cursor + 16 > tail.len() {
+                    break;
+                }
+                let large = u64::from_be_bytes([
+                    tail[cursor + 8],
+                    tail[cursor + 9],
+                    tail[cursor + 10],
+                    tail[cursor + 11],
+                    tail[cursor + 12],
+                    tail[cursor + 13],
+                    tail[cursor + 14],
+                    tail[cursor + 15],
+                ]);
+                (large, 16u64)
+            } else if raw_size == 0 {
+                valid_chain = true;
+                break;
+            } else {
+                (raw_size as u64, 8u64)
+            };
+            if box_size < min_hdr {
+                break;
+            }
+            let Some(next) = cursor.checked_add(box_size.min(usize::MAX as u64) as usize) else {
+                break;
+            };
+            if next == tail.len() {
+                valid_chain = true;
+                break;
+            }
+            if next > tail.len() {
+                break;
+            }
+            cursor = next;
+        }
+        if valid_chain {
+            return Some(moff);
+        }
+    }
+    None
 }
 
 /// Repair an MP4, MOV, M4A (ISO Base Media File Format), or AVI (RIFF) container.
@@ -386,6 +454,19 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             has_mdat = true;
             let remaining = out.len() - pos;
             if size32 == 0 || pos + size32 > out.len() {
+                if let Some(rel_moov) = find_trailing_moov_box(&out[pos + 8..]) {
+                    let moff = pos + 8 + rel_moov;
+                    let fixed_size = (moff - pos) as u32;
+                    out[pos..pos + 4].copy_from_slice(&fixed_size.to_be_bytes());
+                    issues.push(format!(
+                        "Truncated or zeroed `mdat` media atom size (header={size32}, actual={fixed_size} before `moov` at byte {moff})"
+                    ));
+                    actions.push(format!(
+                        "Updated `mdat` atom size to {fixed_size} bytes so it ends before `moov`"
+                    ));
+                    pos = moff;
+                    continue;
+                }
                 let fixed_size = remaining as u32;
                 out[pos..pos + 4].copy_from_slice(&fixed_size.to_be_bytes());
                 issues.push(format!(
@@ -419,6 +500,12 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         pos += step;
     }
 
+    let container_label = if format == FileFormat::M4a {
+        "M4A"
+    } else {
+        "MP4/MOV"
+    };
+
     if !has_ftyp {
         issues.push("Missing `ftyp` file-type atom".to_string());
         if has_mdat && !has_moov {
@@ -432,7 +519,11 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     }
     if !has_moov {
         issues.push("Missing `moov` index atom (common on interrupted recordings)".to_string());
-        notes.push("Without a `moov` atom, players do not know video dimensions, codec parameters, or frame timestamps. Upload a working reference video from the same camera/app below to rebuild `moov` locally.".to_string());
+        if format == FileFormat::M4a {
+            notes.push("Without a `moov` atom, players do not know audio codec parameters, sample rate, or timestamps. Upload a working reference M4A recording from the same device or app below to rebuild `moov` locally.".to_string());
+        } else {
+            notes.push("Without a `moov` atom, players do not know video dimensions, codec parameters, or frame timestamps. Upload a working reference video from the same camera/app below to rebuild `moov` locally.".to_string());
+        }
     }
 
     let status = if !has_ftyp && !has_mdat {
@@ -440,8 +531,12 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     } else if !has_moov {
         RepairStatus::PartiallyRepaired
     } else if issues.is_empty() {
-        actions.push("Verified MP4/MOV `ftyp`, `mdat`, and `moov` atoms".to_string());
-        notes.push("Video container atoms are intact.".to_string());
+        actions.push(format!("Verified {container_label} `ftyp`, `mdat`, and `moov` atoms"));
+        notes.push(if format == FileFormat::M4a {
+            "Audio container atoms are intact.".to_string()
+        } else {
+            "Video container atoms are intact.".to_string()
+        });
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
@@ -450,7 +545,7 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     let (verification_status, plain_summary, recovered_percentage) = match status {
         RepairStatus::Unrecoverable => (
             VerificationStatus::Unreadable,
-            "No valid MP4/MOV container atoms were found.".to_string(),
+            format!("No valid {container_label} container atoms were found."),
             None,
         ),
         RepairStatus::PartiallyRepaired => (
@@ -460,12 +555,12 @@ pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         ),
         RepairStatus::Healthy => (
             VerificationStatus::ContainerOnly,
-            "MP4/MOV container atoms are already valid.".to_string(),
+            format!("{container_label} container atoms are already valid."),
             Some(100.0),
         ),
         RepairStatus::Repaired => (
             VerificationStatus::ContainerOnly,
-            "Repaired MP4/MOV container atom sizes.".to_string(),
+            format!("Repaired {container_label} container atom sizes."),
             Some(100.0),
         ),
     };
@@ -1154,5 +1249,38 @@ mod tests {
         let fixed2 = repair_video(FileFormat::M4a, &missing_moov);
         assert_eq!(fixed2.report.detected_format, FileFormat::M4a);
         assert_eq!(fixed2.report.status, RepairStatus::PartiallyRepaired);
+        assert!(fixed2.report.notes.iter().any(|n| n.contains("reference M4A")));
+        assert!(!fixed2.report.notes.iter().any(|n| n.contains("video dimensions")));
+    }
+
+    #[test]
+    fn zeroed_mdat_before_trailing_moov_does_not_swallow_moov() {
+        for format in [FileFormat::Mp4, FileFormat::M4a] {
+            let ftyp = default_ftyp(format);
+            let mut payload = vec![0xAAu8; 32];
+            // Embed fake "moov" bytes inside mdat payload to make sure we don't get fooled.
+            payload[10..14].copy_from_slice(b"moov");
+            let mut data = Vec::new();
+            data.extend_from_slice(&ftyp);
+            let mdat_offset = data.len();
+            data.extend_from_slice(&0u32.to_be_bytes()); // zeroed mdat size
+            data.extend_from_slice(b"mdat");
+            data.extend_from_slice(&payload);
+            let moov_offset = data.len();
+            let moov = build_box(b"moov", &build_mvhd(1000, 1000));
+            data.extend_from_slice(&moov);
+
+            let outcome = repair_video(format, &data);
+            assert_eq!(outcome.report.status, RepairStatus::Repaired);
+            assert!(!outcome.report.issues_found.iter().any(|i| i.contains("Missing `moov`")));
+            let patched_mdat_size = u32::from_be_bytes([
+                outcome.data[mdat_offset],
+                outcome.data[mdat_offset + 1],
+                outcome.data[mdat_offset + 2],
+                outcome.data[mdat_offset + 3],
+            ]) as usize;
+            assert_eq!(patched_mdat_size, moov_offset - mdat_offset);
+            assert_eq!(&outcome.data[moov_offset + 4..moov_offset + 8], b"moov");
+        }
     }
 }

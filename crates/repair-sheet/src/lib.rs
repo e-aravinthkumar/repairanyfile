@@ -352,16 +352,22 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         pos = next_pos;
     }
 
+    let archive_label = match format {
+        FileFormat::Epub => "EPUB/ZIP",
+        FileFormat::Zip => "ZIP",
+        _ => "ZIP/OOXML",
+    };
+
     if entries.is_empty() {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: format,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "No valid ZIP or Office file entries were found to rebuild the archive.".to_string(),
+                plain_summary: format!("No valid {archive_label} file entries were found to rebuild the archive."),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["No valid ZIP/OOXML local file headers found".to_string()],
+                issues_found: vec![format!("No valid {archive_label} local file headers found")],
                 actions_taken: Vec::new(),
                 notes: vec!["Could not find any `PK\\x03\\x04` local file entries to rebuild the archive.".to_string()],
                 recovered_percentage: None,
@@ -370,9 +376,9 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         };
     }
 
-    issues.push("Missing or corrupted ZIP/OOXML End-of-Central-Directory".to_string());
+    issues.push(format!("Missing or corrupted {archive_label} End-of-Central-Directory"));
     actions.push(format!(
-        "Carved {} ZIP/OOXML entries and rebuilt Central Directory",
+        "Carved {} {archive_label} entries and rebuilt Central Directory",
         entries.len()
     ));
 
@@ -489,6 +495,19 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
         text.into_bytes()
     };
     let mut notes = Vec::new();
+    let has_bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
+    if has_bom {
+        notes.push("Detected a UTF-8 BOM (EF BB BF) at the start of the file; it was left intact to preserve byte compatibility.".to_string());
+    }
+    let has_crlf = out_bytes.windows(2).any(|w| w == b"\r\n");
+    let has_bare_lf = out_bytes
+        .iter()
+        .enumerate()
+        .any(|(i, &b)| b == b'\n' && (i == 0 || out_bytes[i - 1] != b'\r'));
+    if has_crlf && has_bare_lf {
+        notes.push("Detected mixed CRLF and LF line endings; line endings were left intact.".to_string());
+    }
+
     let status = if issues.is_empty() {
         actions.push("Verified CSV UTF-8 encoding and quote balance".to_string());
         notes.push("CSV encoding and quote pairing are already valid.".to_string());
@@ -499,8 +518,10 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
 
     let plain_summary = if status == RepairStatus::Healthy {
         "CSV text encoding and quote pairing are already valid.".to_string()
+    } else if actions.is_empty() {
+        "Cleaned CSV encoding or quote balance.".to_string()
     } else {
-        "Cleaned invalid CSV characters or closed unbalanced quotes.".to_string()
+        format!("{}.", actions.join("; "))
     };
 
     RepairOutcome {

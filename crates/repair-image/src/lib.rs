@@ -288,8 +288,9 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
     let plain_summary = if status == RepairStatus::Healthy {
         "HEIC container structure verified (`ftyp`, `meta`, and image data boxes are intact). Download to open in Apple Photos or the Windows HEIF extension.".to_string()
     } else if status == RepairStatus::Repaired {
+        let fix_word = if actions.len() == 1 { "fix" } else { "fixes" };
         format!(
-            "Repaired HEIC container ({} fix(es)). Container verified—download to open in Apple Photos or the Windows HEIF extension.",
+            "Repaired HEIC container ({} {fix_word}). Container verified—download to open in Apple Photos or the Windows HEIF extension.",
             actions.len()
         )
     } else {
@@ -535,8 +536,9 @@ fn repair_psd(bytes: &[u8]) -> RepairOutcome {
             "PSD container verified ({width}×{height}, {channels} channels, {depth}-bit). Download to open in Photoshop, Photopea, or GIMP."
         )
     } else {
+        let fix_word = if actions.len() == 1 { "fix" } else { "fixes" };
         format!(
-            "Repaired PSD container ({} fix(es); {width}×{height}). Download to open in Photoshop, Photopea, or GIMP.",
+            "Repaired PSD container ({} {fix_word}; {width}×{height}). Download to open in Photoshop, Photopea, or GIMP.",
             actions.len()
         )
     };
@@ -795,6 +797,9 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         actions.push("Verified JPEG SOI, DQT, SOF, DHT, SOS, scan stuffing, and EOI".to_string());
         notes.push("All JPEG container headers and markers are already intact, so no structural repair was needed. If the image still shows gray blocks, color shifts, or distortion, the corruption is inside the compressed pixel bitstream itself and cannot be reconstructed without the original data.".to_string());
         RepairStatus::Healthy
+    } else if !has_eoi {
+        notes.push("The image data ended before the EOI marker, so the bottom portion of the image may be missing or grey.".to_string());
+        RepairStatus::PartiallyRepaired
     } else {
         RepairStatus::Repaired
     };
@@ -807,6 +812,10 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         RepairStatus::Healthy => (
             VerificationStatus::ContainerOnly,
             "No JPEG header or marker issues were found, so no structural changes were needed.".to_string(),
+        ),
+        RepairStatus::PartiallyRepaired => (
+            VerificationStatus::ContainerOnly,
+            "Appended missing JPEG end marker (EOI), but the scan data was cut off early so part of the image may appear grey or missing.".to_string(),
         ),
         _ => (
             VerificationStatus::ContainerOnly,
@@ -1019,7 +1028,11 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         ),
         _ => (
             VerificationStatus::ContainerOnly,
-            "Repaired PNG signature, chunk checksums, or end marker.".to_string(),
+            if actions.is_empty() {
+                "Repaired PNG container metadata.".to_string()
+            } else {
+                format!("{}.", actions.join("; "))
+            },
         ),
     };
 
@@ -1491,17 +1504,112 @@ fn repair_tiff(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    let status = if issues.is_empty() {
+    let mut notes = Vec::new();
+    let mut has_truncated_data = false;
+
+    let read_tiff_tag_values = |buf: &[u8], tag_type: u16, count: usize, val_field: &[u8]| -> Option<Vec<usize>> {
+        let elem_size = match tag_type {
+            3 => 2usize, // SHORT
+            4 => 4usize, // LONG
+            _ => return None,
+        };
+        let total_bytes = count.checked_mul(elem_size)?;
+        let data_slice = if total_bytes <= 4 {
+            &val_field[..total_bytes]
+        } else {
+            let offset = read_u32(val_field) as usize;
+            let end = offset.checked_add(total_bytes)?;
+            if end > buf.len() {
+                return None;
+            }
+            &buf[offset..end]
+        };
+        let mut vals = Vec::with_capacity(count);
+        for i in 0..count {
+            let start = i * elem_size;
+            let v = if elem_size == 2 {
+                read_u16(&data_slice[start..start + 2]) as usize
+            } else {
+                read_u32(&data_slice[start..start + 4]) as usize
+            };
+            vals.push(v);
+        }
+        Some(vals)
+    };
+
+    let mut strip_offsets: Option<Vec<usize>> = None;
+    let mut strip_counts: Option<Vec<usize>> = None;
+    let mut tile_offsets: Option<Vec<usize>> = None;
+    let mut tile_counts: Option<Vec<usize>> = None;
+
+    for i in 0..entry_count {
+        let entry_pos = ifd_offset + 2 + i * 12;
+        if entry_pos + 12 > out.len() {
+            break;
+        }
+        let tag = read_u16(&out[entry_pos..entry_pos + 2]);
+        let tag_type = read_u16(&out[entry_pos + 2..entry_pos + 4]);
+        let count = read_u32(&out[entry_pos + 4..entry_pos + 8]) as usize;
+        let val_field = &out[entry_pos + 8..entry_pos + 12];
+
+        match tag {
+            0x0111 => strip_offsets = read_tiff_tag_values(&out, tag_type, count, val_field),
+            0x0117 => strip_counts = read_tiff_tag_values(&out, tag_type, count, val_field),
+            0x0144 => tile_offsets = read_tiff_tag_values(&out, tag_type, count, val_field),
+            0x0145 => tile_counts = read_tiff_tag_values(&out, tag_type, count, val_field),
+            _ => {}
+        }
+    }
+
+    let mut check_extents = |label: &str, offsets: &[usize], counts: Option<&[usize]>| {
+        let mut oob = 0usize;
+        let mut max_end = 0usize;
+        for (idx, &off) in offsets.iter().enumerate() {
+            let len = counts.and_then(|c| c.get(idx).copied()).unwrap_or(0);
+            let end = off.saturating_add(len);
+            if off >= out.len() || end > out.len() {
+                oob += 1;
+                if end > max_end {
+                    max_end = end;
+                }
+            }
+        }
+        if oob > 0 {
+            has_truncated_data = true;
+            issues.push(format!(
+                "{oob} TIFF/DNG {label}(s) extend past end of file (expected at least {max_end} bytes, file is {} bytes)",
+                out.len()
+            ));
+            notes.push(format!(
+                "Image {label} data is truncated past EOF. The file header is intact, but missing pixel data cannot be reconstructed."
+            ));
+        }
+    };
+
+    if let Some(ref offs) = strip_offsets {
+        check_extents("strip", offs, strip_counts.as_deref());
+    }
+    if let Some(ref offs) = tile_offsets {
+        check_extents("tile", offs, tile_counts.as_deref());
+    }
+
+    let status = if has_truncated_data {
+        RepairStatus::PartiallyRepaired
+    } else if issues.is_empty() {
         actions.push("Verified TIFF header, magic 42, and IFD0 table".to_string());
         RepairStatus::Healthy
     } else {
         RepairStatus::Repaired
     };
 
-    let plain_summary = if status == RepairStatus::Healthy {
-        "TIFF header and IFD0 directory are valid; no structural changes were needed.".to_string()
-    } else {
-        "Repaired TIFF header or Image File Directory (IFD0) pointers.".to_string()
+    let plain_summary = match status {
+        RepairStatus::Healthy => {
+            "TIFF header and IFD0 directory are valid; no structural changes were needed.".to_string()
+        }
+        RepairStatus::PartiallyRepaired => {
+            "TIFF/DNG header and IFD0 are intact, but image strip/tile data extends past the end of the file (truncated).".to_string()
+        }
+        _ => "Repaired TIFF header or Image File Directory (IFD0) pointers.".to_string(),
     };
 
     RepairOutcome {
@@ -1514,7 +1622,7 @@ fn repair_tiff(bytes: &[u8]) -> RepairOutcome {
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            notes: Vec::new(),
+            notes,
             recovered_percentage: None,
         },
         data: out,
@@ -1594,6 +1702,75 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
             actions.push(format!(
                 "Clamped ICO entry #{idx} resource size to {available} bytes"
             ));
+        } else {
+            let payload = &out[img_offset..];
+            // Check embedded PNG payload length by walking chunks to IEND.
+            if payload.len() >= 8 && payload[..8] == [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A] {
+                let mut pos = 8usize;
+                let mut png_end = None;
+                while pos + 12 <= payload.len() {
+                    let chunk_len = u32::from_be_bytes([
+                        payload[pos],
+                        payload[pos + 1],
+                        payload[pos + 2],
+                        payload[pos + 3],
+                    ]) as usize;
+                    let chunk_type = &payload[pos + 4..pos + 8];
+                    let Some(next) = pos.checked_add(12).and_then(|v| v.checked_add(chunk_len)) else {
+                        break;
+                    };
+                    if next > payload.len() {
+                        break;
+                    }
+                    if chunk_type == b"IEND" {
+                        png_end = Some(next);
+                        break;
+                    }
+                    pos = next;
+                }
+                if let Some(actual_len) = png_end {
+                    if bytes_in_res != actual_len {
+                        out[entry_off + 8..entry_off + 12]
+                            .copy_from_slice(&(actual_len as u32).to_le_bytes());
+                        issues.push(format!(
+                            "ICO entry #{idx} declared size ({bytes_in_res} B) does not match embedded PNG size ({actual_len} B)"
+                        ));
+                        actions.push(format!(
+                            "Updated ICO entry #{idx} resource size to {actual_len} bytes"
+                        ));
+                    }
+                }
+            } else if payload.len() >= 40 {
+                // Embedded BMP/DIB entry: verify against DIB header size (biSize) and biSizeImage when set.
+                let bi_size = u32::from_le_bytes([
+                    payload[0], payload[1], payload[2], payload[3],
+                ]) as usize;
+                let bi_size_image = u32::from_le_bytes([
+                    payload[20], payload[21], payload[22], payload[23],
+                ]) as usize;
+                if bi_size >= 40 && bi_size <= available {
+                    let min_expected = if bi_size_image > 0 && bi_size.saturating_add(bi_size_image) <= available {
+                        bi_size + bi_size_image
+                    } else {
+                        bi_size
+                    };
+                    if bytes_in_res < min_expected {
+                        let fixed_len = if count == 1 {
+                            available
+                        } else {
+                            min_expected
+                        };
+                        out[entry_off + 8..entry_off + 12]
+                            .copy_from_slice(&(fixed_len as u32).to_le_bytes());
+                        issues.push(format!(
+                            "ICO entry #{idx} declared size ({bytes_in_res} B) is smaller than DIB payload ({fixed_len} B)"
+                        ));
+                        actions.push(format!(
+                            "Updated ICO entry #{idx} resource size to {fixed_len} bytes"
+                        ));
+                    }
+                }
+            }
         }
     }
 
@@ -1664,7 +1841,7 @@ mod tests {
             0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xAA, 0xBB,
         ]);
         let outcome = repair_image(FileFormat::Jpeg, &broken);
-        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
         assert!(outcome.data.starts_with(&[0xFF, 0xD8]));
         assert!(outcome.data.ends_with(&[0xFF, 0xD9]));
         assert!(outcome.data.windows(2).any(|w| w == [0xFF, 0xC4]));
@@ -1831,7 +2008,7 @@ mod tests {
         jpg.extend_from_slice(&[0x12, 0x34, 0xFF]);
 
         let outcome = repair_image(FileFormat::Jpeg, &jpg);
-        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
         assert!(!outcome.data.windows(4).any(|w| w == b"Exif"));
         assert!(outcome.data.ends_with(&[0x12, 0x34, 0xFF, 0xD9]));
     }
@@ -2056,5 +2233,78 @@ mod tests {
         assert_eq!(outcome.report.detected_format, FileFormat::Dng);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert_eq!(&outcome.data[0..4], b"II*\0");
+    }
+
+    #[test]
+    fn detects_truncated_tiff_and_dng_strip_extents() {
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&42u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes());
+        tiff.extend_from_slice(&2u16.to_le_bytes()); // 2 IFD entries
+        // StripOffsets (0x0111), LONG (4), count=1, value=100
+        tiff.extend_from_slice(&0x0111u16.to_le_bytes());
+        tiff.extend_from_slice(&4u16.to_le_bytes());
+        tiff.extend_from_slice(&1u32.to_le_bytes());
+        tiff.extend_from_slice(&100u32.to_le_bytes());
+        // StripByteCounts (0x0117), LONG (4), count=1, value=500 (past EOF!)
+        tiff.extend_from_slice(&0x0117u16.to_le_bytes());
+        tiff.extend_from_slice(&4u16.to_le_bytes());
+        tiff.extend_from_slice(&1u32.to_le_bytes());
+        tiff.extend_from_slice(&500u32.to_le_bytes());
+        tiff.extend_from_slice(&0u32.to_le_bytes()); // next IFD = 0
+
+        for fmt in [FileFormat::Tiff, FileFormat::Dng] {
+            let outcome = repair_image(fmt, &tiff);
+            assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+            assert!(outcome.report.issues_found.iter().any(|i| i.contains("strip")));
+        }
+    }
+
+    #[test]
+    fn repairs_ico_entry_with_wrong_small_size_field() {
+        // Minimal valid PNG payload
+        let mut png = Vec::new();
+        png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        // IEND chunk: len=0, type=IEND, crc
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IEND");
+        png.extend_from_slice(&[0xAE, 0x42, 0x60, 0x82]);
+
+        let mut ico = Vec::new();
+        ico.extend_from_slice(&0u16.to_le_bytes()); // reserved
+        ico.extend_from_slice(&1u16.to_le_bytes()); // type = icon
+        ico.extend_from_slice(&1u16.to_le_bytes()); // count = 1
+        // ICONDIRENTRY (16 bytes)
+        ico.extend_from_slice(&[16, 16, 0, 0]);
+        ico.extend_from_slice(&1u16.to_le_bytes());
+        ico.extend_from_slice(&32u16.to_le_bytes());
+        ico.extend_from_slice(&10u32.to_le_bytes()); // WRONG bytes_in_res = 10
+        ico.extend_from_slice(&22u32.to_le_bytes()); // offset = 22
+        ico.extend_from_slice(&png);
+
+        let outcome = repair_image(FileFormat::Ico, &ico);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let fixed_size = u32::from_le_bytes([
+            outcome.data[14],
+            outcome.data[15],
+            outcome.data[16],
+            outcome.data[17],
+        ]) as usize;
+        assert_eq!(fixed_size, png.len());
+    }
+
+    #[test]
+    fn truncated_jpeg_missing_eoi_is_partially_repaired() {
+        let mut jpg = Vec::new();
+        jpg.extend_from_slice(&[0xFF, 0xD8]); // SOI
+        jpg.extend_from_slice(&[0xFF, 0xDB, 0x00, 0x04, 0x00, 0x01]); // minimal DQT
+        jpg.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x08, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01]); // SOF0
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x05, 0x01, 0x01, 0x00]); // SOS
+        jpg.extend_from_slice(&[0x12, 0x34, 0x56]); // truncated scan data, no EOI
+
+        let outcome = repair_image(FileFormat::Jpeg, &jpg);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(outcome.data.ends_with(&[0xFF, 0xD9]));
     }
 }

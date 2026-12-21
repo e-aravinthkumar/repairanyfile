@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { CountUpNumber } from "@/components/CountUpNumber";
 import { ReportBrokenFileLink } from "@/components/ReportBrokenFileLink";
 import { FIX_ISSUE_PAGES } from "@/data/fixGuides";
+import { renderInlineCode, stripInlineCode } from "@/lib/inlineCode";
 import { SAMPLE_LABELS, type SampleKind } from "@/lib/sampleKinds";
 import type { ClientRepairResult, QueueItem } from "@/types/repair";
 
@@ -179,13 +180,17 @@ export function RepairDropzone({
                 : item,
             ),
           );
-          const statusText = result.report.status.replace("_", " ");
+          const statusText =
+            result.report.status === "healthy"
+              ? "no header issues found"
+              : result.report.status.replace("_", " ");
           setStatusAnnouncement(`${nextItem.file.name}: ${statusText}.`);
-          if (
-            result.report.status === "repaired" ||
-            result.report.status === "partially_repaired"
-          ) {
+          if (result.report.status === "repaired") {
             toast.success("Repaired locally — 0 bytes uploaded", {
+              description: `${nextItem.file.name} (${result.durationMs} ms)`,
+            });
+          } else if (result.report.status === "partially_repaired") {
+            toast.warning("Partially repaired locally — 0 bytes uploaded", {
               description: `${nextItem.file.name} (${result.durationMs} ms)`,
             });
           }
@@ -418,22 +423,25 @@ export function RepairDropzone({
         </p>
 
         <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
-          <input
-            ref={fileInputRef}
-            id={inputId}
-            type="file"
-            multiple
-            accept={accept}
-            onChange={onInputChange}
-            className="peer sr-only"
-          />
-          <label
-            htmlFor={inputId}
-            className="inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 active:bg-emerald-900 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
-          >
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-            {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
-          </label>
+          <div className="relative inline-flex w-full sm:w-auto">
+            <input
+              ref={fileInputRef}
+              id={inputId}
+              type="file"
+              multiple
+              accept={accept}
+              onChange={onInputChange}
+              aria-label={targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
+              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            />
+            <span
+              aria-hidden="true"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors peer-hover:bg-emerald-800 peer-active:bg-emerald-900 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
+            >
+              <Wrench className="h-4 w-4" aria-hidden="true" />
+              {targetFormatName ? `Choose ${targetFormatName} Files` : "Choose Files"}
+            </span>
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
@@ -724,7 +732,7 @@ export function RepairDropzone({
                           initial={{ scale: 0.92 }}
                           animate={{ scale: 1 }}
                           transition={{ type: "spring", stiffness: 400, damping: 24 }}
-                          className="inline-block font-semibold text-zinc-900 dark:text-zinc-100"
+                          className="ml-0.5 inline-block font-semibold text-zinc-900 dark:text-zinc-100"
                         >
                           {statusLabel}
                         </m.span>{" "}
@@ -801,7 +809,7 @@ export function RepairDropzone({
                   <p className="font-semibold">
                     {report.detectedFormat === "unknown"
                       ? `This file type isn't supported yet (${item.file.name.split(".").pop()?.toUpperCase() || "UNKNOWN"}).`
-                      : report.plainSummary}
+                      : renderInlineCode(report.plainSummary)}
                   </p>
                   {report.detectedFormat === "unknown" && (
                     <p className="mt-1">
@@ -820,7 +828,7 @@ export function RepairDropzone({
                   {report.notes && report.notes.length > 0 && (
                     <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
                       {report.notes.map((note) => (
-                        <li key={note}>{note}</li>
+                        <li key={note}>{renderInlineCode(note)}</li>
                       ))}
                     </ul>
                   )}
@@ -836,20 +844,33 @@ export function RepairDropzone({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                          Have a working video from the same camera or OBS profile?
+                          {report.detectedFormat === "m4a"
+                            ? "Have a working M4A recording from the same device or app?"
+                            : "Have a working video from the same camera or OBS profile?"}
                         </p>
                         <p className="mt-0.5 text-emerald-800 dark:text-emerald-300">
-                          Select a healthy reference MP4/MOV/M4A to rebuild the missing{" "}
+                          {report.detectedFormat === "m4a"
+                            ? "Select a healthy reference M4A/M4B recording to rebuild the missing "
+                            : "Select a healthy reference MP4/MOV to rebuild the missing "}
                           <code className="font-mono">moov</code> index locally.
                         </p>
                       </div>
-                      <div className="shrink-0">
+                      <div className="relative shrink-0">
                         <input
                           id={refInputId}
                           type="file"
                           disabled={isAttachingRef}
-                          accept="video/mp4,video/quicktime,audio/mp4,.mp4,.mov,.m4a"
-                          className="peer sr-only"
+                          accept={
+                            report.detectedFormat === "m4a"
+                              ? "audio/mp4,.m4a,.m4b"
+                              : "video/mp4,video/quicktime,.mp4,.mov"
+                          }
+                          aria-label={
+                            report.detectedFormat === "m4a"
+                              ? "Select Reference Audio"
+                              : "Select Reference Video"
+                          }
+                          className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-wait"
                           onChange={(e) => {
                             const refFile = e.target.files?.[0];
                             e.target.value = "";
@@ -862,10 +883,10 @@ export function RepairDropzone({
                             }
                           }}
                         />
-                        <label
-                          htmlFor={refInputId}
-                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
-                            isAttachingRef ? "cursor-wait opacity-60" : "cursor-pointer"
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white peer-hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
+                            isAttachingRef ? "opacity-60" : ""
                           }`}
                         >
                           {isAttachingRef ? (
@@ -873,8 +894,12 @@ export function RepairDropzone({
                           ) : (
                             <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                          {isAttachingRef ? "Rebuilding moov..." : "Select Reference Video"}
-                        </label>
+                          {isAttachingRef
+                            ? "Rebuilding moov..."
+                            : report.detectedFormat === "m4a"
+                              ? "Select Reference Audio"
+                              : "Select Reference Video"}
+                        </span>
                       </div>
                     </div>
                     {refError && (
@@ -927,8 +952,8 @@ export function RepairDropzone({
                           const logText = [
                             `File: ${item.file.name}`,
                             `Format: ${report.detectedFormat} | Status: ${report.status} | Time: ${result.durationMs} ms`,
-                            ...report.issuesFound.map((x) => `ISSUE: ${x}`),
-                            ...report.actionsTaken.map((x) => `ACTION: ${x}`),
+                            ...report.issuesFound.map((x) => `ISSUE: ${stripInlineCode(x)}`),
+                            ...report.actionsTaken.map((x) => `ACTION: ${stripInlineCode(x)}`),
                           ].join("\n");
                           try {
                             await navigator.clipboard.writeText(logText);
@@ -950,7 +975,7 @@ export function RepairDropzone({
                         </p>
                         <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
                           {report.issuesFound.map((issue) => (
-                            <li key={issue}>{issue}</li>
+                            <li key={issue}>{renderInlineCode(issue)}</li>
                           ))}
                         </ul>
                       </div>
@@ -962,7 +987,7 @@ export function RepairDropzone({
                         </p>
                         <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
                           {report.actionsTaken.map((action) => (
-                            <li key={action}>{action}</li>
+                            <li key={action}>{renderInlineCode(action)}</li>
                           ))}
                         </ul>
                       </div>
