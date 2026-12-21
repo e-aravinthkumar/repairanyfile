@@ -9,7 +9,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Use - RepairAnyFile",
   description:
-    "Terms of use and MIT open-source license notice for RepairAnyFile.",
+    "Terms of use for RepairAnyFile: backup guidance, MIT open-source license, no-warranty notice, and 100% client-side local file repair.",
   path: "/terms",
 });
 

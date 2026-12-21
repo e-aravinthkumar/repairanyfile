@@ -58,7 +58,7 @@ export function PageWorkspaceActions({
         <button
           type="button"
           onClick={handleJumpToRepair}
-          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-600 px-4 text-xs font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none sm:h-8 sm:w-auto"
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-700 px-4 text-xs font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none sm:h-8 sm:w-auto"
         >
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           {repairLabel}

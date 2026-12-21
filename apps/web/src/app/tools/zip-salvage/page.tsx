@@ -4,7 +4,7 @@ import { ZipSalvageTool } from "@/components/tools/ZipSalvageTool";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Extract Files from Corrupted ZIP, XLSX & DOCX (No Upload) - RepairAnyFile",
+  title: "Salvage Corrupted ZIP, XLSX & DOCX - RepairAnyFile",
   description:
     "Scan local PK headers inside damaged ZIP, XLSX, DOCX, or PPTX archives and extract healthy files individually or rebuild the Central Directory locally.",
   path: "/tools/zip-salvage",

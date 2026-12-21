@@ -4,7 +4,7 @@ import { ToolPageLayout } from "@/components/tools/ToolPageLayout";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Identify Unknown File Type by Magic Bytes (No Upload) - RepairAnyFile",
+  title: "File Identifier by Magic Bytes - RepairAnyFile",
   description:
     "Detect the real format of .bin, .tmp, .chk, or extensionless files locally using binary magic bytes. Fix wrong extensions or broken headers in-browser.",
   path: "/tools/file-identifier",

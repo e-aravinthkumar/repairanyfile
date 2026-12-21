@@ -46,7 +46,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "Adobe Photoshop", message: "Could not complete your request because a JPEG marker segment length is too short (the file may be truncated or incomplete)." },
     ],
     headline: "Repair Corrupted JPEG & JPG Photos Online Free",
-    metaTitle: "Repair Corrupted JPEG / JPG Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted JPEG Files Free (No Upload) - RepairAnyFile",
     metaDescription:
       "Online JPEG repair tool (0 uploads). Fix SOI not found in JPEG, recover corrupt JPG headers, Huffman tables & EXIF errors locally via WebAssembly.",
     summary:
@@ -670,7 +670,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "LibreOffice Calc", message: "General Error. General input/output error." },
     ],
     headline: "Repair Corrupted Excel (XLSX) Workbooks Online Free",
-    metaTitle: "Repair Corrupted Excel XLSX Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted XLSX Files Free (No Upload) - RepairAnyFile",
     metaDescription:
       "Fix 'Excel cannot open the file because the file format or file extension is not valid' locally in your browser via WebAssembly.",
     summary:
@@ -742,7 +742,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "Microsoft Word", message: "We're sorry. We can't open Report.docx because we found a problem with its contents." },
     ],
     headline: "Repair Corrupted Word (DOCX) Documents Online Free",
-    metaTitle: "Repair Corrupted Word DOCX Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted DOCX Files Free (No Upload) - RepairAnyFile",
     metaDescription:
       "Recover unreadable Word .docx documents by rebuilding the OOXML ZIP Central Directory and resolving data descriptors locally in WebAssembly.",
     summary:
@@ -812,7 +812,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "Windows Explorer (renamed to .zip)", message: "Windows cannot open the folder. The Compressed (zipped) Folder is invalid." },
     ],
     headline: "Repair Corrupted PowerPoint (PPTX) Decks Online Free",
-    metaTitle: "Repair Corrupted PowerPoint PPTX Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted PPTX Files Free (No Upload) - RepairAnyFile",
     metaDescription:
       "Recover unreadable PowerPoint .pptx presentations locally in your browser without uploading.",
     summary:
@@ -1357,7 +1357,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "FFmpeg", message: "moov atom not found" },
     ],
     headline: "Repair Corrupted QuickTime (MOV) Videos Online Free",
-    metaTitle: "Repair Corrupted MOV (QuickTime) Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted MOV Files Free (No Upload) - RepairAnyFile",
     metaDescription:
       "Fix QuickTime .mov recordings with truncated mdat atom sizes and inspect moov index atoms locally in your browser.",
     summary:
@@ -1421,7 +1421,7 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       { source: "DB Browser for SQLite", message: "Invalid file format" },
     ],
     headline: "Repair Corrupted SQLite (.db / .sqlite) Databases Free",
-    metaTitle: "Repair Corrupted SQLite Files Free (No Upload) - RepairAnyFile",
+    metaTitle: "Repair Corrupted SQLite Files Free - RepairAnyFile",
     metaDescription:
       "Fix corrupted SQLite 3 database headers, invalid page sizes, mismatched page counts, and broken freelist pointers 100% locally in your browser.",
     summary:

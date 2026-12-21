@@ -36,7 +36,7 @@ import { GITHUB_REPO_URL, organization } from "@/lib/structuredData";
 import { renderInlineCode } from "@/lib/inlineCode";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Repair Corrupted Files Free & Unlimited (No Upload) - RepairAnyFile",
+  title: "Repair Corrupted Files Online Free - RepairAnyFile",
   description: HOME_META_DESCRIPTION,
   path: "/",
 });
@@ -128,7 +128,7 @@ export default function HomePage() {
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Link
                   href="/#supported-formats"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   Browse {FORMAT_SEO_PAGES.length} formats
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

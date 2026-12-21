@@ -104,13 +104,17 @@ fn has_valid_mp3_frame_header(bytes: &[u8]) -> bool {
 pub mod riff {
     #[inline]
     pub fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
-        let slice = bytes.get(offset..offset + 4)?;
+        let end = offset.checked_add(4)?;
+        let slice = bytes.get(offset..end)?;
         Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
     }
 
     #[inline]
     pub fn write_u32_le(bytes: &mut [u8], offset: usize, value: u32) -> bool {
-        if let Some(slice) = bytes.get_mut(offset..offset + 4) {
+        let Some(end) = offset.checked_add(4) else {
+            return false;
+        };
+        if let Some(slice) = bytes.get_mut(offset..end) {
             slice.copy_from_slice(&value.to_le_bytes());
             true
         } else {
@@ -148,8 +152,9 @@ pub mod riff {
             issues.push(format!("Corrupted {name} form type in {label} header"));
             actions.push(format!("Restored {name} form type"));
         }
-        let expected_size = (out.len() - 8) as u32;
-        if let Some(current_size) = read_u32_le(out, 4) {
+        if let (Ok(expected_size), Some(current_size)) =
+            (u32::try_from(out.len() - 8), read_u32_le(out, 4))
+        {
             if current_size != expected_size {
                 write_u32_le(out, 4, expected_size);
                 issues.push(format!(
@@ -172,7 +177,7 @@ fn ftyp_has_brand(bytes: &[u8], brands: &[&[u8; 4]]) -> bool {
     }
     // Check compatible brands inside the ftyp box (bytes 16..ftyp_end).
     let box_size = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
-    let end = box_size.clamp(12, bytes.len()).min(bytes.len());
+    let end = box_size.clamp(12, bytes.len());
     let mut off = 16;
     while off + 4 <= end {
         let compat = &bytes[off..off + 4];

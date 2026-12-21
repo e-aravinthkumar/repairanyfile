@@ -84,6 +84,30 @@ export default function VerifyPage() {
             </ol>
           </section>
 
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Method 3: Inspect the Content Security Policy &amp; Service Worker
+            </h2>
+            <p>
+              Every static page ships with a strict{" "}
+              <code className="font-mono text-xs">Content-Security-Policy</code>{" "}
+              header and a per-page hashed{" "}
+              <code className="font-mono text-xs">&lt;meta&gt;</code> policy
+              that restricts inline scripts to build-time SHA-256 hashes.
+              Network connections in{" "}
+              <code className="font-mono text-xs">connect-src</code> are
+              restricted to <code className="font-mono text-xs">&apos;self&apos;</code>,
+              Cloudflare Web Analytics, and Razorpay (only loaded if you
+              explicitly open the optional donation dialog).
+            </p>
+            <p>
+              After your first visit, the generated service worker precaches the
+              app shell and WebAssembly bundle so subsequent repairs work even
+              with zero internet access. You can also audit the full build and
+              worker code directly on GitHub.
+            </p>
+          </section>
+
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
             <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
               Inspect a file&apos;s raw header bytes locally

@@ -12,6 +12,7 @@
  * - a FAQPage JSON-LD question is not also visible in the page HTML,
  * - sitemap.xml lists a URL that is not some page's canonical (or misses one).
  */
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,18 @@ import { fileURLToPath } from "node:url";
 const OUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "out");
 const ORIGIN = "https://repairanyfile.com";
 const NON_INDEXABLE = new Set(["404.html", "_not-found.html"]);
+
+function routeExists(href) {
+  const clean = href.split("#")[0].split("?")[0];
+  if (!clean || clean === "/") return true;
+  if (clean.startsWith("/_next/") || clean.startsWith("/wasm/")) return true;
+  const rel = clean.replace(/^\/+/, "");
+  return (
+    existsSync(path.join(OUT_DIR, rel)) ||
+    existsSync(path.join(OUT_DIR, `${rel}.html`)) ||
+    existsSync(path.join(OUT_DIR, rel, "index.html"))
+  );
+}
 
 function decode(text) {
   return text
@@ -81,9 +94,42 @@ async function main() {
     const title = attr(html, /<title>([^<]*)<\/title>/);
     const description = attr(html, /<meta name="description" content="([^"]*)"/);
     if (!title) fail("missing <title>");
-    else if (!title.endsWith(" - RepairAnyFile")) fail(`title does not end with " - RepairAnyFile": ${title}`);
+    else {
+      if (!title.endsWith(" - RepairAnyFile")) fail(`title does not end with " - RepairAnyFile": ${title}`);
+      if (title.length > 60) fail(`title > 60 chars (${title.length}): ${title}`);
+      if (title.length < 25) fail(`title < 25 chars (${title.length}): ${title}`);
+    }
     if (!description) fail("missing meta description");
-    if (!/<h1[\s>]/.test(html)) fail("missing <h1> in raw HTML");
+    else {
+      if (description.length < 70) fail(`description < 70 chars (${description.length}): ${description}`);
+      if (description.length > 160) fail(`description > 160 chars (${description.length}): ${description}`);
+    }
+
+    const headings = [...html.matchAll(/<(h[1-6])\b[^>]*>/gi)].map((m) => Number(m[1][1]));
+    const h1Count = headings.filter((n) => n === 1).length;
+    if (h1Count !== 1) fail(`expected 1 <h1> in raw HTML, found ${h1Count}`);
+    for (let i = 1; i < headings.length; i++) {
+      if (headings[i] > headings[i - 1] + 1) {
+        fail(`heading skip h${headings[i - 1]} -> h${headings[i]}`);
+        break;
+      }
+    }
+
+    for (const prop of ["og:title", "og:description", "og:image", "og:type"]) {
+      if (!new RegExp(`<meta property="${prop}" content="[^"]+"`, "i").test(html)) {
+        fail(`missing ${prop}`);
+      }
+    }
+    const ogImage = attr(html, /<meta property="og:image" content="([^"]+)"/i);
+    if (ogImage && !routeExists(ogImage.replace(ORIGIN, ""))) {
+      fail(`og:image not found in out/: ${ogImage}`);
+    }
+    for (const name of ["twitter:card", "twitter:title", "twitter:description", "twitter:image"]) {
+      if (!new RegExp(`<meta name="${name}" content="[^"]+"`, "i").test(html)) {
+        fail(`missing ${name}`);
+      }
+    }
+
     for (const [map, value, label] of [
       [titles, title, "title"],
       [descriptions, description, "description"],
@@ -104,6 +150,10 @@ async function main() {
         }
       }
     }
+
+    for (const m of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/gi)) {
+      if (!routeExists(m[1])) fail(`broken internal link: ${m[1]}`);
+    }
   }
 
   const sitemap = await readFile(path.join(OUT_DIR, "sitemap.xml"), "utf8");
@@ -120,7 +170,7 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    `check-seo-html: ${canonicals.size} indexable pages OK (canonical, og:url, title, description, h1, FAQ, sitemap)`,
+    `check-seo-html: ${canonicals.size} indexable pages OK (canonical, og, twitter, title/desc length, headings, FAQ, links, sitemap)`,
   );
 }
 

@@ -76,9 +76,10 @@ test("format pages use one title pattern and carry unique, format-specific copy"
   for (const f of FORMAT_SEO_PAGES) {
     assert.match(
       f.metaTitle,
-      /^Repair Corrupted .+ Files Free \(No Upload\) - RepairAnyFile$/,
+      /^Repair Corrupted .+ Files Free(?: \(No Upload\))? - RepairAnyFile$/,
       `${f.slug}: non-standard title`,
     );
+    assert.ok(f.metaTitle.length <= 60, `${f.slug}: title > 60 chars (${f.metaTitle.length})`);
     assert.ok(f.faqs.length >= 3 && f.faqs.length <= 5, `${f.slug}: needs 3-5 FAQs`);
     assert.ok(f.errorMessages.length >= 3, `${f.slug}: needs >= 3 exact error messages`);
     assert.ok(f.repairs.length >= 3, `${f.slug}: needs a can-repair list`);
