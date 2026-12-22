@@ -121,7 +121,7 @@ function SidebarContent({
   const { recent, favorites, hydrated } = useLocalWorkspace();
 
   const navItemClass = (active: boolean) =>
-    `flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+    `flex min-h-[44px] items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors lg:min-h-0 lg:py-1.5 ${
       active
         ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
         : "text-zinc-700 hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-50"
@@ -269,7 +269,7 @@ function SidebarContent({
                   onNavigate?.();
                   onSelectCategory(cat.tabId);
                 }}
-                className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-50"
+                className="flex min-h-[44px] w-full items-center justify-between rounded-md px-2 py-2 text-left text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 lg:min-h-0 lg:py-1.5 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-50"
               >
                 <span className="flex items-center gap-2">
                   <span
@@ -526,7 +526,7 @@ export function WorkbenchShell({ children, counts }: WorkbenchShellProps) {
                 type="button"
                 onClick={closeMobileNav}
                 aria-label="Close navigation sidebar"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

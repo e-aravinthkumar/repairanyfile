@@ -60,7 +60,7 @@ export default function VerifyPage() {
               <li>
                 Confirm <strong>0 bytes</strong> are uploaded—the only local
                 assets fetched on first run are the static{" "}
-                <code className="font-mono text-xs">/wasm/repair_wasm_bg.wasm</code>{" "}
+                <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">/wasm/repair_wasm_bg.wasm</code>{" "}
                 engine and worker script.
               </li>
             </ol>
@@ -90,13 +90,13 @@ export default function VerifyPage() {
             </h2>
             <p>
               Every static page ships with a strict{" "}
-              <code className="font-mono text-xs">Content-Security-Policy</code>{" "}
+              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">Content-Security-Policy</code>{" "}
               header and a per-page hashed{" "}
-              <code className="font-mono text-xs">&lt;meta&gt;</code> policy
+              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&lt;meta&gt;</code> policy
               that restricts inline scripts to build-time SHA-256 hashes.
               Network connections in{" "}
-              <code className="font-mono text-xs">connect-src</code> are
-              restricted to <code className="font-mono text-xs">&apos;self&apos;</code>,
+              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">connect-src</code> are
+              restricted to <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;self&apos;</code>,
               Cloudflare Web Analytics, and Razorpay (only loaded if you
               explicitly open the optional donation dialog).
             </p>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" width="880" height="260" role="img" aria-label="AVI broken RIFF and missing or corrupt idx1 index versus repaired RIFF AVI hdrl movi and rebuilt idx1 chunk layout">
+  <rect width="880" height="260" rx="16" fill="#09090B" stroke="#27272A"/>
+  <text x="32" y="38" fill="#FAFAFA" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">AVI Repair: RIFF / hdrl / movi &amp; idx1 Frame Index</text>
+  <text x="848" y="38" text-anchor="end" fill="#71717A" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12">repairanyfile.com/repair/avi</text>
+
+  <!-- Broken Row -->
+  <rect x="32" y="64" width="816" height="72" rx="12" fill="#111113" stroke="#7F1D1D"/>
+  <text x="52" y="92" fill="#FCA5A5" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" font-weight="700">BROKEN (UNSEEKABLE / MISSING INDEX)</text>
+  <text x="52" y="118" fill="#F87171" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="16" font-weight="700">RIFF [wrong size]</text>
+  <text x="242" y="118" fill="#E4E4E7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="16">hdrl</text>
+  <text x="304" y="118" fill="#F87171" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="16" font-weight="700">movi [bad size]</text>
+  <text x="480" y="118" fill="#F87171" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="16" font-weight="700">idx1 [missing/corrupt]</text>
+
+  <!-- Repaired Row -->
+  <rect x="32" y="156" width="816" height="72" rx="12" fill="#111113" stroke="#065F46"/>
+  <text x="52" y="184" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" font-weight="700">REPAIRED LOCALLY (SIZES SYNCED + idx1 REBUILT FROM movi)</text>
+  <rect x="48" y="194" width="150" height="28" rx="6" fill="#064E3B" stroke="#10B981"/>
+  <text x="123" y="214" text-anchor="middle" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" font-weight="700">RIFF / AVI</text>
+  <rect x="210" y="194" width="110" height="28" rx="6" fill="#18181B" stroke="#3F3F46"/>
+  <text x="265" y="214" text-anchor="middle" fill="#E4E4E7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15">LIST hdrl</text>
+  <rect x="332" y="194" width="170" height="28" rx="6" fill="#064E3B" stroke="#10B981"/>
+  <text x="417" y="214" text-anchor="middle" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" font-weight="700">LIST movi (00dc)</text>
+  <rect x="514" y="194" width="150" height="28" rx="6" fill="#064E3B" stroke="#10B981"/>
+  <text x="589" y="214" text-anchor="middle" fill="#6EE7B7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" font-weight="700">idx1 (rebuilt)</text>
+  <text x="682" y="214" fill="#6EE7B7" font-family="IBM Plex Sans, ui-sans-serif, sans-serif" font-size="12">Seekable in VLC</text>
+</svg>

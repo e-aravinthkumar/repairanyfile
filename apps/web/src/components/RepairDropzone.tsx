@@ -468,7 +468,7 @@ export function RepairDropzone({
                 type="button"
                 disabled={loadingSample}
                 onClick={() => void enqueueSample(kind)}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1 font-medium transition-all active:scale-[0.98] disabled:opacity-50 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[36px] sm:py-1 ${
                   defaultSample === kind
                     ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
                     : "border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"

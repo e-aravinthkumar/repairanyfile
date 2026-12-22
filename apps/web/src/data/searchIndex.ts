@@ -219,6 +219,7 @@ export const SIDEBAR_COUNTS = {
   ).length,
   fixes: FIX_ISSUE_PAGES.length,
   scenarios: RECOVERY_SCENARIOS.length,
-  tools: BROWSER_TOOLS.length,
+  // Matches the 12 cards on /tools (11 under /tools/* plus /inspect).
+  tools: BROWSER_TOOLS.length + 1,
   guides: TECH_GUIDES.length,
 };

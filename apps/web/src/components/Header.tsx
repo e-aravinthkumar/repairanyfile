@@ -22,7 +22,7 @@ export function Header() {
             type="button"
             onClick={openMobileNav}
             aria-label="Open navigation sidebar"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:hidden"
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -72,7 +72,7 @@ export function Header() {
             type="button"
             onClick={openSearch}
             aria-label="Search formats, error guides, and tools"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white text-xs font-medium text-zinc-600 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none sm:w-auto sm:px-2.5 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white text-xs font-medium text-zinc-600 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none sm:h-9 sm:w-auto sm:px-2.5 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Search</span>

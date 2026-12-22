@@ -228,6 +228,12 @@ const FORMAT_HEX_DIAGRAMS: Record<
     caption:
       "Byte-level example: restoring RIFF (52 49 46 46) and riff_size while preserving valid trailing LIST, bext, or id3 metadata chunks.",
   },
+  avi: {
+    src: "/diagrams/avi-riff-idx1-hex-diagram.svg",
+    alt: "Chunk layout comparison showing a broken AVI with mismatched RIFF/movi sizes and missing idx1 index versus a repaired RIFF AVI hdrl movi and rebuilt idx1 layout",
+    caption:
+      "Container layout: recalculating RIFF and movi LIST sizes while rebuilding the seekable idx1 index from intact 00dc/01wb media chunks.",
+  },
   pdf: {
     src: "/diagrams/pdf-xref-eof-hex-diagram.svg",
     alt: "Hex byte comparison showing a damaged PDF cross-reference table and missing EOF marker versus a rebuilt xref table and %%EOF trailer",
