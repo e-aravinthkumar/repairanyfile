@@ -41,11 +41,42 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                MP3 VBR Rebuild, Large Video Streaming, Format Parity, A11y &amp; SEO Audit (Dec 21, 2026)
+                Desktop-Decoder &amp; QA Engine Fixes, Copy Polish &amp; A11y (Dec 22, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>PDF &amp; AI <code className="font-mono text-xs">xref</code> / <code className="font-mono text-xs">startxref</code> Rebuild:</strong> Fixed token-boundary detection so <code className="font-mono text-xs">stream</code> no longer falsely matches inside <code className="font-mono text-xs">endstream</code>, trimmed incomplete trailing <code className="font-mono text-xs">xref</code>/<code className="font-mono text-xs">trailer</code>/<code className="font-mono text-xs">startxref</code> fragments after the last complete <code className="font-mono text-xs">endobj</code>, preserved <code className="font-mono text-xs">/Info</code> references when present, and rebuilt valid cross-reference tables and trailers pointing to <code className="font-mono text-xs">xref</code>.
+              </li>
+              <li>
+                <strong>XML &amp; SVG Mid-Tag Truncation Trimming:</strong> Incomplete trailing <code className="font-mono text-xs">&lt;...</code> fragments (such as cut-off closing tags like <code className="font-mono text-xs">&lt;/na</code> or partial attributes) are now cleanly trimmed before auto-closing open element tags.
+              </li>
+              <li>
+                <strong>ZIP / DOCX / XLSX / PPTX / EPUB Truncated Entry Exclusion:</strong> Entries whose declared payload extends past EOF or stored entries failing CRC-32 verification are skipped and logged instead of written into the rebuilt Central Directory, keeping intact entries readable in strict archive tools.
+              </li>
+              <li>
+                <strong>MP4 &amp; M4A <code className="font-mono text-xs">mdat</code> / <code className="font-mono text-xs">moov</code> Structural Fixes:</strong> Zeroed or oversized <code className="font-mono text-xs">mdat</code> boxes followed by a valid trailing <code className="font-mono text-xs">moov</code> atom now patch <code className="font-mono text-xs">mdat</code> to <code className="font-mono text-xs">moov_offset - mdat_offset</code> instead of swallowing <code className="font-mono text-xs">moov</code>. Hardened the streaming patch validator to walk box chains and treat legal size-<code className="font-mono text-xs">0</code> <code className="font-mono text-xs">mdat</code> with head <code className="font-mono text-xs">moov</code> as healthy.
+              </li>
+              <li>
+                <strong>ICO, TIFF/DNG &amp; JPEG Accuracy Fixes:</strong> Validated ICO <code className="font-mono text-xs">bytes_in_res</code> against actual embedded PNG (<code className="font-mono text-xs">IEND</code>) and DIB payloads, checked TIFF/DNG <code className="font-mono text-xs">StripOffsets</code>/<code className="font-mono text-xs">TileOffsets</code> extents against EOF, and marked JPEGs truncated before <code className="font-mono text-xs">EOI</code> as <em>Partially Repaired</em> instead of <em>Repaired</em>.
+              </li>
+              <li>
+                <strong>PDF Privacy Metadata Hardening:</strong> Updated <Link href="/tools/pdf-privacy" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">PDF Metadata Cleaner</Link> to blank all literal and hex <code className="font-mono text-xs">/Info</code> values globally and warn when XMP streams, <code className="font-mono text-xs">/ObjStm</code> compressed objects, or multiple <code className="font-mono text-xs">%%EOF</code> revisions are present.
+              </li>
+              <li>
+                <strong>Copy, UX &amp; Accessibility Polish:</strong> Tailored M4A missing-<code className="font-mono text-xs">moov</code> copy to audio recordings, rendered inline <code className="font-mono text-xs">&lt;code&gt;</code> instead of literal backticks in summaries, logs, and the video fallback notice, hid the false &ldquo;Partially decoded&rdquo; banner for SVGs, fixed singular/plural fix counts, switched partial repairs to a warning toast, labeled EPUB archives as <code className="font-mono text-xs">EPUB/ZIP</code>, noted CSV BOM and mixed line endings, and overlaid real accessible <code className="font-mono text-xs">&lt;input type=&quot;file&quot;&gt;</code> elements on the Choose Files and reference buttons.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                MP3 VBR Rebuild, Large Video Streaming, Format Parity, A11y &amp; SEO Audit (Dec 21, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
