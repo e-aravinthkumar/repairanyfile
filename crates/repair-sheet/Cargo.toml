@@ -6,4 +6,5 @@ license.workspace = true
 
 [dependencies]
 crc32fast.workspace = true
+miniz_oxide.workspace = true
 repair-core = { path = "../repair-core" }

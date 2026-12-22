@@ -38,6 +38,7 @@ pub fn repair_sheet(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 
 struct ZipEntryMeta {
     local_offset: u32,
+    local_end: u32,
     version_needed: [u8; 2],
     flags: [u8; 2],
     method: [u8; 2],
@@ -48,6 +49,254 @@ struct ZipEntryMeta {
     uncomp_size: [u8; 4],
     filename: Vec<u8>,
     extra: Vec<u8>,
+}
+
+fn is_ooxml_rels_entry(name: &str) -> bool {
+    name.ends_with(".rels")
+        && (name == "_rels/.rels"
+            || name.starts_with("word/_rels/")
+            || name.starts_with("xl/_rels/")
+            || name.starts_with("ppt/_rels/"))
+}
+
+fn ooxml_rels_base_dir(name: &str) -> &'static str {
+    if name.starts_with("word/_rels/") {
+        "word/"
+    } else if name.starts_with("xl/_rels/") {
+        "xl/"
+    } else if name.starts_with("ppt/_rels/") {
+        "ppt/"
+    } else {
+        ""
+    }
+}
+
+fn normalize_ooxml_path(base_dir: &str, target: &str) -> String {
+    let raw = if let Some(abs) = target.strip_prefix('/') {
+        abs.to_string()
+    } else {
+        format!("{base_dir}{target}")
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in raw.split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." {
+            parts.pop();
+        } else {
+            parts.push(seg);
+        }
+    }
+    parts.join("/")
+}
+
+fn extract_xml_attr(tag: &str, attr_name: &str) -> Option<String> {
+    let bytes = tag.as_bytes();
+    let alen = attr_name.len();
+    let mut i = 0usize;
+    while i + alen + 1 < bytes.len() {
+        if &bytes[i..i + alen] == attr_name.as_bytes() {
+            let valid_before = i == 0 || bytes[i - 1].is_ascii_whitespace();
+            if valid_before {
+                let mut k = i + alen;
+                while k < bytes.len() && bytes[k].is_ascii_whitespace() {
+                    k += 1;
+                }
+                if k < bytes.len() && bytes[k] == b'=' {
+                    k += 1;
+                    while k < bytes.len() && bytes[k].is_ascii_whitespace() {
+                        k += 1;
+                    }
+                    if k < bytes.len() && (bytes[k] == b'"' || bytes[k] == b'\'') {
+                        let quote = bytes[k];
+                        let val_start = k + 1;
+                        if let Some(rel_end) = bytes[val_start..].iter().position(|&b| b == quote) {
+                            return Some(tag[val_start..val_start + rel_end].to_string());
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn prune_xml_elements<F>(xml: &str, tag_name: &str, should_drop: F) -> (String, usize)
+where
+    F: Fn(&str) -> bool,
+{
+    let open_prefix = format!("<{tag_name}");
+    let close_tag = format!("</{tag_name}>");
+    let mut out = String::with_capacity(xml.len());
+    let mut pruned = 0usize;
+    let mut cursor = 0usize;
+
+    while let Some(rel_lt) = xml[cursor..].find(&open_prefix) {
+        let start = cursor + rel_lt;
+        let after_name = start + open_prefix.len();
+        let next_ch = xml[after_name..].chars().next();
+        if !matches!(next_ch, Some(c) if c.is_whitespace() || c == '/' || c == '>') {
+            out.push_str(&xml[cursor..after_name]);
+            cursor = after_name;
+            continue;
+        }
+        let Some(rel_gt) = xml[after_name..].find('>') else {
+            break;
+        };
+        let gt_pos = after_name + rel_gt;
+        let tag_str = &xml[start..=gt_pos];
+        let is_self_closing = xml[start..gt_pos].trim_end().ends_with('/');
+        let elem_end = if is_self_closing {
+            gt_pos + 1
+        } else if let Some(rel_close) = xml[gt_pos + 1..].find(&close_tag) {
+            gt_pos + 1 + rel_close + close_tag.len()
+        } else {
+            gt_pos + 1
+        };
+
+        if should_drop(tag_str) {
+            out.push_str(&xml[cursor..start]);
+            pruned += 1;
+            let mut next = elem_end;
+            if xml[next..].starts_with("\r\n") {
+                next += 2;
+            } else if xml[next..].starts_with('\n') {
+                next += 1;
+            }
+            cursor = next;
+        } else {
+            out.push_str(&xml[cursor..elem_end]);
+            cursor = elem_end;
+        }
+    }
+    out.push_str(&xml[cursor..]);
+    (out, pruned)
+}
+
+fn decode_zip_entry_xml(bytes: &[u8], method: u16) -> Option<String> {
+    let raw = match method {
+        0 => bytes.to_vec(),
+        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(bytes, 4 * 1024 * 1024).ok()?,
+        _ => return None,
+    };
+    String::from_utf8(raw).ok()
+}
+
+fn prune_dangling_ooxml_entries(
+    out: &mut Vec<u8>,
+    entries: &mut [ZipEntryMeta],
+    dropped_names: &[String],
+) -> (usize, usize) {
+    use std::collections::HashSet;
+    let dropped_set: HashSet<String> = dropped_names
+        .iter()
+        .map(|n| normalize_ooxml_path("", n))
+        .collect();
+    if dropped_set.is_empty() {
+        return (0, 0);
+    }
+
+    let mut replacements: Vec<Option<Vec<u8>>> = vec![None; entries.len()];
+    let mut pruned_rels = 0usize;
+    let mut pruned_overrides = 0usize;
+
+    for (idx, entry) in entries.iter().enumerate() {
+        let name = String::from_utf8_lossy(&entry.filename);
+        let is_rels = is_ooxml_rels_entry(&name);
+        let is_ct = name == "[Content_Types].xml";
+        if !is_rels && !is_ct {
+            continue;
+        }
+        let local_off = entry.local_offset as usize;
+        let header_end = local_off + 30 + entry.filename.len() + entry.extra.len();
+        let payload_end = header_end.saturating_add(entry.comp_size as usize);
+        if payload_end > out.len() {
+            continue;
+        }
+        let method = u16::from_le_bytes(entry.method);
+        let Some(xml) = decode_zip_entry_xml(&out[header_end..payload_end], method) else {
+            continue;
+        };
+
+        if is_rels {
+            let base_dir = ooxml_rels_base_dir(&name);
+            let (updated, removed) = prune_xml_elements(&xml, "Relationship", |tag| {
+                if let Some(mode) = extract_xml_attr(tag, "TargetMode") {
+                    if mode.eq_ignore_ascii_case("external") {
+                        return false;
+                    }
+                }
+                let Some(target) = extract_xml_attr(tag, "Target") else {
+                    return false;
+                };
+                let resolved = normalize_ooxml_path(base_dir, &target);
+                dropped_set.contains(&resolved)
+            });
+            if removed > 0 {
+                pruned_rels += removed;
+                replacements[idx] = Some(updated.into_bytes());
+            }
+        } else if is_ct {
+            let (updated, removed) = prune_xml_elements(&xml, "Override", |tag| {
+                let Some(part_name) = extract_xml_attr(tag, "PartName") else {
+                    return false;
+                };
+                let resolved = normalize_ooxml_path("", &part_name);
+                dropped_set.contains(&resolved)
+            });
+            if removed > 0 {
+                pruned_overrides += removed;
+                replacements[idx] = Some(updated.into_bytes());
+            }
+        }
+    }
+
+    if pruned_rels == 0 && pruned_overrides == 0 {
+        return (0, 0);
+    }
+
+    // Rewrite local file entries with updated offsets; modified XML entries are stored uncompressed
+    // with refreshed CRC-32, sizes, and cleared bit-3 data-descriptor flag.
+    let old_out = std::mem::take(out);
+    out.reserve(old_out.len() + 256);
+
+    for (idx, entry) in entries.iter_mut().enumerate() {
+        let new_local_offset = out.len() as u32;
+        if let Some(new_payload) = replacements[idx].take() {
+            let crc = crc32fast::hash(&new_payload);
+            let len_u32 = new_payload.len() as u32;
+            entry.flags[0] &= !0x08; // clear bit-3 data descriptor flag
+            entry.method = 0u16.to_le_bytes(); // stored
+            entry.crc32 = crc.to_le_bytes();
+            entry.comp_size = len_u32;
+            entry.uncomp_size = len_u32.to_le_bytes();
+
+            out.extend_from_slice(&LOCAL_FILE_SIG);
+            out.extend_from_slice(&entry.version_needed);
+            out.extend_from_slice(&entry.flags);
+            out.extend_from_slice(&entry.method);
+            out.extend_from_slice(&entry.mod_time);
+            out.extend_from_slice(&entry.mod_date);
+            out.extend_from_slice(&entry.crc32);
+            out.extend_from_slice(&entry.comp_size.to_le_bytes());
+            out.extend_from_slice(&entry.uncomp_size);
+            out.extend_from_slice(&(entry.filename.len() as u16).to_le_bytes());
+            out.extend_from_slice(&(entry.extra.len() as u16).to_le_bytes());
+            out.extend_from_slice(&entry.filename);
+            out.extend_from_slice(&entry.extra);
+            out.extend_from_slice(&new_payload);
+        } else {
+            let start = entry.local_offset as usize;
+            let end = entry.local_end as usize;
+            out.extend_from_slice(&old_out[start..end]);
+        }
+        entry.local_offset = new_local_offset;
+        entry.local_end = out.len() as u32;
+    }
+
+    (pruned_rels, pruned_overrides)
 }
 
 fn has_valid_eocd(bytes: &[u8]) -> bool {
@@ -249,6 +498,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     let mut pos = 0usize;
 
     let mut skipped_entries = 0usize;
+    let mut dropped_names: Vec<String> = Vec::new();
     let archive_label = match format {
         FileFormat::Epub => "EPUB/ZIP",
         FileFormat::Zip => "ZIP",
@@ -328,6 +578,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                 // Entry explicitly declares a compressed size that extends past EOF:
                 // skip it so the rebuilt Central Directory does not reference a corrupt entry.
                 skipped_entries += 1;
+                dropped_names.push(entry_name.clone());
                 issues.push(format!(
                     "Truncated {archive_label} entry `{entry_name}` (expected {comp_size} bytes, only {} available)",
                     bytes.len().saturating_sub(header_end)
@@ -345,6 +596,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                     .position(|w| w == LOCAL_FILE_SIG || w == CENTRAL_DIR_SIG);
                 if has_data_descriptor && next_pk.is_none() {
                     skipped_entries += 1;
+                    dropped_names.push(entry_name.clone());
                     issues.push(format!(
                         "Truncated streaming {archive_label} entry `{entry_name}` missing data descriptor"
                     ));
@@ -373,6 +625,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             let actual_crc = crc32fast::hash(&bytes[header_end..payload_end]);
             if actual_crc != expected_crc {
                 skipped_entries += 1;
+                dropped_names.push(entry_name.clone());
                 issues.push(format!(
                     "CRC-32 mismatch on stored {archive_label} entry `{entry_name}` (expected {expected_crc:08x}, got {actual_crc:08x})"
                 ));
@@ -386,9 +639,11 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 
         let local_offset = out.len() as u32;
         out.extend_from_slice(&bytes[pos..next_pos]);
+        let local_end = out.len() as u32;
 
         entries.push(ZipEntryMeta {
             local_offset,
+            local_end,
             version_needed: [bytes[pos + 4], bytes[pos + 5]],
             flags: [bytes[pos + 6], bytes[pos + 7]],
             method: [bytes[pos + 8], bytes[pos + 9]],
@@ -447,6 +702,26 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             },
             data: bytes.to_vec(),
         };
+    }
+
+    if !dropped_names.is_empty()
+        && matches!(
+            format,
+            FileFormat::Docx | FileFormat::Xlsx | FileFormat::Pptx
+        )
+    {
+        let (pruned_rels, pruned_overrides) =
+            prune_dangling_ooxml_entries(&mut out, &mut entries, &dropped_names);
+        if pruned_rels > 0 {
+            actions.push(format!(
+                "Pruned {pruned_rels} dangling OOXML relationship(s) referencing dropped part(s)"
+            ));
+        }
+        if pruned_overrides > 0 {
+            actions.push(format!(
+                "Removed {pruned_overrides} matching `<Override>` entry/entries from `[Content_Types].xml`"
+            ));
+        }
     }
 
     let cd_offset = out.len() as u32;
@@ -723,6 +998,29 @@ fn extract_trailer_info_ref(bytes: &[u8]) -> Option<String> {
     }
 }
 
+/// Returns true if `obj_body` contains `/Type /Catalog` (allowing flexible PDF whitespace).
+fn is_pdf_catalog_object(obj_body: &[u8]) -> bool {
+    let mut j = 0usize;
+    while j + 5 <= obj_body.len() {
+        if &obj_body[j..j + 5] == b"/Type" {
+            let mut k = j + 5;
+            while k < obj_body.len() && is_pdf_delim_or_ws(obj_body[k]) {
+                k += 1;
+            }
+            if obj_body[k..].starts_with(b"/Catalog")
+                && obj_body
+                    .get(k + 8)
+                    .map(|b| !b.is_ascii_alphanumeric())
+                    .unwrap_or(true)
+            {
+                return true;
+            }
+        }
+        j += 1;
+    }
+    false
+}
+
 fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) {
     let mut objs = Vec::new();
     let mut root_obj = None;
@@ -750,18 +1048,23 @@ fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) 
                 if let (Some(num), Some(gen)) = (obj_num, gen_num) {
                     if bytes[i..].starts_with(b" obj") {
                         objs.push((num, gen, start));
-                        let scan_end = (i + 512).min(bytes.len());
+                        let body_start = i + 4;
+                        let limit = (body_start + 4096).min(bytes.len());
+                        let search = &bytes[body_start..limit];
+                        let endobj_rel = search
+                            .windows(6)
+                            .position(|w| w == b"endobj");
+                        let stream_rel = search
+                            .windows(6)
+                            .position(|w| w == b"stream");
+                        let body_len = match (endobj_rel, stream_rel) {
+                            (Some(e), Some(s)) => e.min(s),
+                            (Some(e), None) => e,
+                            (None, Some(s)) => s,
+                            (None, None) => search.len(),
+                        };
                         if root_obj.is_none()
-                            && bytes[i..scan_end]
-                                .windows(8)
-                                .enumerate()
-                                .any(|(k, w)| {
-                                    w == b"/Catalog"
-                                        && bytes
-                                            .get(i + k + 8)
-                                            .map(|b| !b.is_ascii_alphanumeric())
-                                            .unwrap_or(true)
-                                })
+                            && is_pdf_catalog_object(&search[..body_len])
                         {
                             root_obj = Some(num);
                         }
@@ -1794,5 +2097,124 @@ mod tests {
             outcome.data[eocd_pos + 11],
         ]);
         assert_eq!(entry_count, 1);
+    }
+
+    #[test]
+    fn prunes_dangling_ooxml_relationships_and_content_types_when_entry_dropped() {
+        let make_stored = |name: &[u8], payload: &[u8]| -> Vec<u8> {
+            let crc = crc32fast::hash(payload);
+            let mut v = Vec::new();
+            v.extend_from_slice(&LOCAL_FILE_SIG);
+            v.extend_from_slice(&20u16.to_le_bytes());
+            v.extend_from_slice(&0u16.to_le_bytes());
+            v.extend_from_slice(&0u16.to_le_bytes()); // stored
+            v.extend_from_slice(&0u16.to_le_bytes());
+            v.extend_from_slice(&0u16.to_le_bytes());
+            v.extend_from_slice(&crc.to_le_bytes());
+            v.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            v.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            v.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            v.extend_from_slice(&0u16.to_le_bytes());
+            v.extend_from_slice(name);
+            v.extend_from_slice(payload);
+            v
+        };
+
+        let content_types = concat!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+            "\n<Types>\n",
+            r#"  <Override PartName="/word/document.xml" ContentType="application/xml"/>"#,
+            "\n",
+            r#"  <Override PartName="/docProps/thumbnail.jpeg" ContentType="image/jpeg"/>"#,
+            "\n</Types>\n",
+        );
+        let root_rels = concat!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+            "\n<Relationships>\n",
+            r#"  <Relationship Id="rId1" Type="officeDocument" Target="word/document.xml"/>"#,
+            "\n",
+            r#"  <Relationship Id="rId2" Type="thumbnail" Target="docProps/thumbnail.jpeg"/>"#,
+            "\n",
+            r#"  <Relationship Id="rId3" Type="hyperlink" Target="https://example.com" TargetMode="External"/>"#,
+            "\n</Relationships>\n",
+        );
+        let doc_rels = concat!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+            "\n<Relationships>\n",
+            r#"  <Relationship Id="rId1" Type="thumbnail" Target="../docProps/thumbnail.jpeg"/>"#,
+            "\n</Relationships>\n",
+        );
+
+        let mut broken = Vec::new();
+        broken.extend_from_slice(&make_stored(b"[Content_Types].xml", content_types.as_bytes()));
+        broken.extend_from_slice(&make_stored(b"_rels/.rels", root_rels.as_bytes()));
+        broken.extend_from_slice(&make_stored(b"word/_rels/document.xml.rels", doc_rels.as_bytes()));
+        broken.extend_from_slice(&make_stored(b"word/document.xml", b"<w:document><w:body/></w:document>"));
+
+        // Append truncated thumbnail entry (declares 200 bytes, only 10 bytes present).
+        broken.extend_from_slice(&LOCAL_FILE_SIG);
+        broken.extend_from_slice(&20u16.to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&8u16.to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&0x12345678u32.to_le_bytes());
+        broken.extend_from_slice(&200u32.to_le_bytes());
+        broken.extend_from_slice(&300u32.to_le_bytes());
+        let name = b"docProps/thumbnail.jpeg";
+        broken.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(name);
+        broken.extend_from_slice(&[0xAA; 10]);
+
+        let outcome = repair_sheet(FileFormat::Docx, &broken);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(has_valid_eocd(&outcome.data));
+        let out_str = String::from_utf8_lossy(&outcome.data);
+        // Dropped part must not remain referenced in XML payloads
+        assert!(!out_str.contains(r#"PartName="/docProps/thumbnail.jpeg""#));
+        assert!(!out_str.contains(r#"Target="docProps/thumbnail.jpeg""#));
+        assert!(!out_str.contains(r#"Target="../docProps/thumbnail.jpeg""#));
+        // Intact and external references must remain
+        assert!(out_str.contains(r#"PartName="/word/document.xml""#));
+        assert!(out_str.contains(r#"Target="word/document.xml""#));
+        assert!(out_str.contains(r#"Target="https://example.com""#));
+        assert!(outcome.report.actions_taken.iter().any(|a| a.contains("Pruned 2 dangling OOXML")));
+        assert!(outcome.report.actions_taken.iter().any(|a| a.contains("Removed 1 matching")));
+
+        // Verify stored CRC-32 of every rewritten entry matches its payload
+        let eocd_pos = outcome.data.windows(4).rposition(|w| w == EOCD_SIG).unwrap();
+        let count = u16::from_le_bytes([outcome.data[eocd_pos + 10], outcome.data[eocd_pos + 11]]) as usize;
+        assert_eq!(count, 4);
+        let cd_off = u32::from_le_bytes(outcome.data[eocd_pos + 16..eocd_pos + 20].try_into().unwrap()) as usize;
+        let mut cursor = cd_off;
+        for _ in 0..count {
+            assert_eq!(&outcome.data[cursor..cursor + 4], &CENTRAL_DIR_SIG);
+            let cd_crc = u32::from_le_bytes(outcome.data[cursor + 16..cursor + 20].try_into().unwrap());
+            let cd_comp = u32::from_le_bytes(outcome.data[cursor + 20..cursor + 24].try_into().unwrap()) as usize;
+            let cd_nlen = u16::from_le_bytes(outcome.data[cursor + 28..cursor + 30].try_into().unwrap()) as usize;
+            let cd_elen = u16::from_le_bytes(outcome.data[cursor + 30..cursor + 32].try_into().unwrap()) as usize;
+            let local_off = u32::from_le_bytes(outcome.data[cursor + 42..cursor + 46].try_into().unwrap()) as usize;
+            let l_nlen = u16::from_le_bytes(outcome.data[local_off + 26..local_off + 28].try_into().unwrap()) as usize;
+            let l_elen = u16::from_le_bytes(outcome.data[local_off + 28..local_off + 30].try_into().unwrap()) as usize;
+            let payload_start = local_off + 30 + l_nlen + l_elen;
+            assert_eq!(crc32fast::hash(&outcome.data[payload_start..payload_start + cd_comp]), cd_crc);
+            cursor += 46 + cd_nlen + cd_elen;
+        }
+    }
+
+    #[test]
+    fn pdf_root_detection_picks_real_type_catalog_object_not_preceding_object() {
+        let pdf = concat!(
+            "%PDF-1.4\n",
+            "7 0 obj\n<< /Title (Short Metadata) >>\nendobj\n",
+            "8 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n",
+        );
+        let outcome = repair_sheet(FileFormat::Pdf, pdf.as_bytes());
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        let out_str = String::from_utf8(outcome.data).unwrap();
+        assert!(out_str.contains("/Root 8 0 R"));
+        assert!(!out_str.contains("/Root 7 0 R"));
     }
 }
