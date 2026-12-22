@@ -845,23 +845,49 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
     let mut actions = Vec::new();
     let mut out = Vec::with_capacity(bytes.len() + 32);
 
+    let mut trimmed_prefix = 0usize;
+    let source = if bytes.starts_with(&PNG_SIG) {
+        bytes
+    } else if let Some(sig_off) = bytes
+        .windows(PNG_SIG.len() + 8)
+        .position(|w| {
+            w[..8] == PNG_SIG
+                && u32::from_be_bytes([w[8], w[9], w[10], w[11]]) == 13
+                && &w[12..16] == b"IHDR"
+        })
+    {
+        trimmed_prefix = sig_off;
+        issues.push(format!(
+            "Found {sig_off} leading garbage byte(s) before PNG signature"
+        ));
+        actions.push(format!(
+            "Stripped {sig_off} leading garbage byte(s) before PNG header"
+        ));
+        &bytes[sig_off..]
+    } else {
+        bytes
+    };
+
     out.extend_from_slice(&PNG_SIG);
-    let mut pos = if bytes.starts_with(&PNG_SIG) {
+    let mut pos = if source.starts_with(&PNG_SIG) {
         8
     } else {
-        issues.push("Missing or corrupted 8-byte PNG signature".to_string());
-        actions.push("Restored 8-byte PNG signature".to_string());
+        if trimmed_prefix == 0 {
+            issues.push("Missing or corrupted 8-byte PNG signature".to_string());
+            actions.push("Restored 8-byte PNG signature".to_string());
+        }
         // Locate IHDR chunk if signature bytes were dropped or shifted
-        if let Some(ihdr_pos) = bytes[..bytes.len().min(32)]
+        if let Some(ihdr_pos) = source[..source.len().min(32)]
             .windows(4)
             .position(|w| w == b"IHDR")
             .filter(|&p| p >= 4)
         {
             ihdr_pos - 4
         } else {
-            bytes.len().min(8)
+            source.len().min(8)
         }
     };
+    let bytes = source;
 
     let mut has_ihdr = false;
     let mut valid_ihdr_dims = false;
@@ -1250,7 +1276,23 @@ fn repair_gif(bytes: &[u8]) -> RepairOutcome {
 
     let mut issues = Vec::new();
     let mut actions = Vec::new();
-    let mut out = bytes.to_vec();
+    let mut out = if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        bytes.to_vec()
+    } else if let Some(gif_off) = bytes.windows(13).position(|w| {
+        (&w[0..6] == b"GIF87a" || &w[0..6] == b"GIF89a")
+            && u16::from_le_bytes([w[6], w[7]]) > 0
+            && u16::from_le_bytes([w[8], w[9]]) > 0
+    }) {
+        issues.push(format!(
+            "Found {gif_off} leading garbage byte(s) before GIF header"
+        ));
+        actions.push(format!(
+            "Stripped {gif_off} leading garbage byte(s) before GIF header"
+        ));
+        bytes[gif_off..].to_vec()
+    } else {
+        bytes.to_vec()
+    };
 
     if !out.starts_with(b"GIF87a") && !out.starts_with(b"GIF89a") {
         out[0..6].copy_from_slice(b"GIF89a");
@@ -2306,5 +2348,35 @@ mod tests {
         let outcome = repair_image(FileFormat::Jpeg, &jpg);
         assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
         assert!(outcome.data.ends_with(&[0xFF, 0xD9]));
+    }
+
+    #[test]
+    fn strips_leading_garbage_before_png_and_gif() {
+        // PNG with leading junk
+        let mut png = b"JUNK_PREFIX_1234".to_vec();
+        png.extend_from_slice(&PNG_SIG);
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&1u32.to_be_bytes()); // width 1
+        png.extend_from_slice(&1u32.to_be_bytes()); // height 1
+        png.extend_from_slice(&[8, 2, 0, 0, 0]);
+        png.extend_from_slice(&[0; 4]); // crc (will be fixed)
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&[0; 4]);
+        let png_out = repair_image(FileFormat::Png, &png);
+        assert_eq!(png_out.report.status, RepairStatus::Repaired);
+        assert!(png_out.data.starts_with(&PNG_SIG));
+
+        // GIF with leading junk
+        let mut gif = b"CARVED_JUNK".to_vec();
+        gif.extend_from_slice(b"GIF89a");
+        gif.extend_from_slice(&16u16.to_le_bytes()); // width
+        gif.extend_from_slice(&16u16.to_le_bytes()); // height
+        gif.extend_from_slice(&[0, 0, 0]);
+        gif.push(0x3B);
+        let gif_out = repair_image(FileFormat::Gif, &gif);
+        assert_eq!(gif_out.report.status, RepairStatus::Repaired);
+        assert!(gif_out.data.starts_with(b"GIF89a"));
     }
 }

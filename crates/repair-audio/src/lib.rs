@@ -26,7 +26,27 @@ pub fn repair_audio(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 fn repair_wav(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
-    let mut out = bytes.to_vec();
+    let mut out = if (bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE")
+        || bytes.starts_with(b"RF64")
+        || bytes.starts_with(b"BW64")
+    {
+        bytes.to_vec()
+    } else if let Some(riff_off) = bytes
+        .windows(12)
+        .position(|w| &w[0..4] == b"RIFF" && &w[8..12] == b"WAVE")
+    {
+        if riff_off > 0 {
+            issues.push(format!(
+                "Found {riff_off} leading garbage byte(s) before RIFF/WAVE header"
+            ));
+            actions.push(format!(
+                "Stripped {riff_off} leading garbage byte(s) before WAV header"
+            ));
+        }
+        bytes[riff_off..].to_vec()
+    } else {
+        bytes.to_vec()
+    };
 
     if out.len() < 12 {
         return RepairOutcome {
@@ -72,6 +92,7 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
 
     // Walk subchunks starting at offset 12 to read `block_align` and fix `data` subchunk size
     let mut pos = 12usize;
+    let mut found_fmt = false;
     let mut found_data = false;
     let mut block_align = 0usize;
     while pos + 8 <= out.len() {
@@ -80,9 +101,12 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
             u32::from_le_bytes([out[pos + 4], out[pos + 5], out[pos + 6], out[pos + 7]]) as usize;
         let payload_start = pos + 8;
 
-        if &chunk_id == b"fmt " && payload_start + 14 <= out.len() && chunk_size >= 14 {
-            block_align =
-                u16::from_le_bytes([out[payload_start + 12], out[payload_start + 13]]) as usize;
+        if &chunk_id == b"fmt " {
+            found_fmt = true;
+            if payload_start + 14 <= out.len() && chunk_size >= 14 {
+                block_align =
+                    u16::from_le_bytes([out[payload_start + 12], out[payload_start + 13]]) as usize;
+            }
         }
 
         if &chunk_id == b"data" {
@@ -151,20 +175,23 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
         pos = payload_start + padded;
     }
 
+    if !found_fmt {
+        issues.push("Could not locate `fmt ` audio format chunk".to_string());
+    }
     if !found_data {
         issues.push("Could not locate `data` audio chunk".to_string());
     }
 
     let mut notes = Vec::new();
-    let status = if issues.is_empty() {
+    let status = if !found_fmt || !found_data {
+        notes.push("A playable WAV requires both a `fmt ` format chunk and a `data` audio chunk.".to_string());
+        RepairStatus::Unrecoverable
+    } else if issues.is_empty() {
         actions.push("Verified WAV RIFF header and `data` chunk".to_string());
         notes.push("WAV container and `data` chunk sizes are already valid.".to_string());
         RepairStatus::Healthy
-    } else if found_data {
-        RepairStatus::Repaired
     } else {
-        notes.push("No `data` audio subchunk was found; header was repaired, but audio samples may be missing.".to_string());
-        RepairStatus::PartiallyRepaired
+        RepairStatus::Repaired
     };
 
     let (verification_status, plain_summary, recovered_percentage) = match status {
@@ -177,6 +204,11 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
             VerificationStatus::ContainerOnly,
             "Recalculated WAV RIFF and audio data chunk sizes.".to_string(),
             Some(100.0),
+        ),
+        RepairStatus::Unrecoverable => (
+            VerificationStatus::Unreadable,
+            "WAV file is missing required `fmt ` or `data` chunks and cannot be recovered.".to_string(),
+            None,
         ),
         _ => (
             VerificationStatus::ContainerOnly,
@@ -636,5 +668,37 @@ mod tests {
         assert_eq!(outcome.data[52], 85);
         // Last TOC entry points to the second audio frame (834 / 1251 * 256 = 170)
         assert_eq!(outcome.data[52 + 99], 170);
+    }
+
+    #[test]
+    fn rejects_wav_header_only_stub_as_unrecoverable() {
+        let stub = b"RIFF\x04\x00\x00\x00WAVE";
+        let outcome = repair_audio(FileFormat::Wav, stub);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn strips_leading_garbage_before_wav_header() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"GARBAGE_PREFIX!!");
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVE");
+        wav.extend_from_slice(b"fmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&4u32.to_le_bytes());
+        wav.extend_from_slice(&[0u8; 4]);
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.data.starts_with(b"RIFF"));
+        assert_eq!(&outcome.data[8..12], b"WAVE");
     }
 }

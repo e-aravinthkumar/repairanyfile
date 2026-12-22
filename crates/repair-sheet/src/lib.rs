@@ -306,7 +306,11 @@ fn has_valid_eocd(bytes: &[u8]) -> bool {
     if eocd_pos + 22 > bytes.len() {
         return false;
     }
-    let total_entries = u16::from_le_bytes([bytes[eocd_pos + 10], bytes[eocd_pos + 11]]);
+    let comment_len = u16::from_le_bytes([bytes[eocd_pos + 20], bytes[eocd_pos + 21]]) as usize;
+    if eocd_pos.saturating_add(22).saturating_add(comment_len) != bytes.len() {
+        return false;
+    }
+    let total_entries = u16::from_le_bytes([bytes[eocd_pos + 10], bytes[eocd_pos + 11]]) as usize;
     let cd_size = u32::from_le_bytes([
         bytes[eocd_pos + 12],
         bytes[eocd_pos + 13],
@@ -324,7 +328,48 @@ fn has_valid_eocd(bytes: &[u8]) -> bool {
         return false;
     }
     if total_entries > 0 {
-        return bytes.get(cd_offset..cd_offset + 4) == Some(&CENTRAL_DIR_SIG);
+        if bytes.get(cd_offset..cd_offset + 4) != Some(&CENTRAL_DIR_SIG) {
+            return false;
+        }
+        // Cross-check Central Directory entry CRC-32 values against local file headers.
+        let mut cursor = cd_offset;
+        let cd_end = cd_offset + cd_size;
+        for _ in 0..total_entries {
+            if cursor + 46 > cd_end || cursor + 46 > bytes.len() {
+                return false;
+            }
+            if bytes[cursor..cursor + 4] != CENTRAL_DIR_SIG {
+                return false;
+            }
+            let cd_crc = &bytes[cursor + 16..cursor + 20];
+            let name_len = u16::from_le_bytes([bytes[cursor + 28], bytes[cursor + 29]]) as usize;
+            let extra_len = u16::from_le_bytes([bytes[cursor + 30], bytes[cursor + 31]]) as usize;
+            let cmt_len = u16::from_le_bytes([bytes[cursor + 32], bytes[cursor + 33]]) as usize;
+            let local_off = u32::from_le_bytes([
+                bytes[cursor + 42],
+                bytes[cursor + 43],
+                bytes[cursor + 44],
+                bytes[cursor + 45],
+            ]) as usize;
+            if local_off + 30 > bytes.len() || bytes[local_off..local_off + 4] != LOCAL_FILE_SIG {
+                return false;
+            }
+            let local_flags = bytes[local_off + 6];
+            let local_crc = &bytes[local_off + 14..local_off + 18];
+            let has_dd = (local_flags & 0x08) != 0;
+            if !(has_dd && local_crc == [0, 0, 0, 0]) && local_crc != cd_crc {
+                return false;
+            }
+            let Some(next) = cursor
+                .checked_add(46)
+                .and_then(|v| v.checked_add(name_len))
+                .and_then(|v| v.checked_add(extra_len))
+                .and_then(|v| v.checked_add(cmt_len))
+            else {
+                return false;
+            };
+            cursor = next;
+        }
     }
     true
 }
@@ -917,14 +962,34 @@ fn find_last_pdf_keyword(bytes: &[u8], keyword: &[u8]) -> Option<usize> {
     None
 }
 
+fn starts_with_pdf_obj_header(bytes: &[u8]) -> bool {
+    let mut i = 0usize;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == 0 || bytes.get(i) != Some(&b' ') {
+        return false;
+    }
+    i += 1;
+    let gen_start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    i > gen_start && bytes[i..].starts_with(b" obj")
+}
+
 /// Checks whether the PDF tail has a complete `startxref <offset>` + `%%EOF` pointing
-/// to a valid `xref` table (with `trailer`) or an `/XRef` stream object.
+/// to a valid `xref` table (with `trailer` and valid in-use object offsets) or an `/XRef` stream object.
 fn pdf_has_valid_tail(bytes: &[u8]) -> bool {
     let tail_start = bytes.len().saturating_sub(1024);
     let tail = &bytes[tail_start..];
     let Some(eof_rel) = tail.windows(5).rposition(|w| w == b"%%EOF") else {
         return false;
     };
+    // Reject truncated incremental updates with non-whitespace bytes after %%EOF.
+    if tail[eof_rel + 5..].iter().any(|b| !is_pdf_delim_or_ws(*b)) {
+        return false;
+    }
     let Some(sxref_rel) = tail[..eof_rel].windows(9).rposition(|w| w == b"startxref") else {
         return false;
     };
@@ -952,7 +1017,29 @@ fn pdf_has_valid_tail(bytes: &[u8]) -> bool {
     let abs_sxref = tail_start + sxref_rel;
     if bytes[xref_off..].starts_with(b"xref") {
         let between = &bytes[xref_off..abs_sxref];
-        return between.windows(7).any(|w| w == b"trailer");
+        let Some(trailer_rel) = between.windows(7).position(|w| w == b"trailer") else {
+            return false;
+        };
+        let table_text = match std::str::from_utf8(&between[..trailer_rel]) {
+            Ok(s) => s,
+            Err(_) => return false,
+        };
+        for line in table_text.lines().skip(1) {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let parts: Vec<&str> = trimmed.split_whitespace().collect();
+            if parts.len() == 3 && parts[2] == "n" {
+                let Ok(entry_off) = parts[0].parse::<usize>() else {
+                    return false;
+                };
+                if entry_off >= bytes.len() || !starts_with_pdf_obj_header(&bytes[entry_off..]) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
     // PDF 1.5+ cross-reference stream object
     let scan_end = (xref_off + 512).min(bytes.len());
@@ -1083,33 +1170,96 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
     let mut actions = Vec::new();
     let mut notes = Vec::new();
 
-    let Some(pdf_start) = bytes.windows(5).position(|w| w == b"%PDF-") else {
+    let pdf_start_opt = bytes.windows(5).position(|w| w == b"%PDF-");
+    let mut header_restored = false;
+    let (pdf_start, mut out) = if let Some(pdf_start) = pdf_start_opt {
+        let buf = if pdf_start > 0 {
+            issues.push(format!(
+                "Found {pdf_start} leading garbage byte(s) before `%PDF-` header"
+            ));
+            actions.push("Trimmed leading garbage bytes before `%PDF-` header".to_string());
+            bytes[pdf_start..].to_vec()
+        } else {
+            bytes.to_vec()
+        };
+        (pdf_start, buf)
+    } else {
+        // Zeroed/corrupted header: check if intact `N M obj` indirect objects still exist.
+        let (objs, _) = parse_pdf_objects(bytes);
+        if objs.is_empty() {
+            return RepairOutcome {
+                report: RepairReport {
+                    detected_format: FileFormat::Pdf,
+                    status: RepairStatus::Unrecoverable,
+                    verification_status: VerificationStatus::Unreadable,
+                    plain_summary: "No PDF header or indirect objects were found in this file.".to_string(),
+                    original_size: bytes.len(),
+                    repaired_size: bytes.len(),
+                    issues_found: vec!["Missing `%PDF-` header signature and no intact objects".to_string()],
+                    actions_taken: Vec::new(),
+                    notes: vec!["No `%PDF-` header or intact `N M obj` objects were found, so the file cannot be recovered as a PDF.".to_string()],
+                    recovered_percentage: None,
+                },
+                data: bytes.to_vec(),
+            };
+        }
+        header_restored = true;
+        issues.push("Zeroed or corrupted `%PDF-` header signature".to_string());
+        let mut buf = bytes.to_vec();
+        if buf.len() >= 9 && buf[0..8].iter().all(|&b| b == 0 || b < 0x20) {
+            buf[0..9].copy_from_slice(b"%PDF-1.7\n");
+            actions.push("Restored `%PDF-1.7` header in place over zeroed leading bytes".to_string());
+        } else {
+            let mut prefixed = Vec::with_capacity(9 + buf.len());
+            prefixed.extend_from_slice(b"%PDF-1.7\n");
+            prefixed.extend_from_slice(&buf);
+            buf = prefixed;
+            actions.push("Prepended `%PDF-1.7` header before surviving PDF objects".to_string());
+        }
+        (0, buf)
+    };
+
+    // Reject header-only tiny stubs with zero intact `N M obj` objects and no `/XRef` stream.
+    let has_xref_stream = out.windows(5).any(|w| w == b"/XRef");
+    let (initial_objs, _) = parse_pdf_objects(&out);
+    if initial_objs.is_empty() && !has_xref_stream {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Pdf,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "No PDF header was found anywhere in this file.".to_string(),
+                plain_summary: "PDF contains only a header stub with no indirect objects.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["Missing `%PDF-` header signature".to_string()],
+                issues_found: vec!["No intact PDF `N M obj` indirect objects found".to_string()],
                 actions_taken: Vec::new(),
-                notes: vec!["No `%PDF-` header was found anywhere in the file, so it cannot be recovered as a PDF.".to_string()],
+                notes: vec!["A recoverable PDF must contain at least one intact indirect object (`N M obj`).".to_string()],
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
         };
-    };
+    }
 
-    let mut out = if pdf_start > 0 {
-        issues.push(format!(
-            "Found {pdf_start} leading garbage byte(s) before `%PDF-` header"
-        ));
-        actions.push("Trimmed leading garbage bytes before `%PDF-` header".to_string());
-        bytes[pdf_start..].to_vec()
-    } else {
-        bytes.to_vec()
-    };
+    // Trim truncated incremental update bytes trailing after the last valid `%%EOF`.
+    if let Some(last_eof) = out.windows(5).rposition(|w| w == b"%%EOF") {
+        let mut eof_end = last_eof + 5;
+        if out.get(eof_end) == Some(&b'\r') {
+            eof_end += 1;
+        }
+        if out.get(eof_end) == Some(&b'\n') {
+            eof_end += 1;
+        }
+        if eof_end < out.len() && out[eof_end..].iter().any(|b| !is_pdf_delim_or_ws(*b)) {
+            let dropped = out.len() - eof_end;
+            out.truncate(eof_end);
+            issues.push(format!(
+                "Truncated incremental update ({dropped} incomplete byte(s) after last `%%EOF`)"
+            ));
+            actions.push(format!(
+                "Trimmed {dropped} incomplete trailing byte(s) after last valid `%%EOF`"
+            ));
+        }
+    }
 
     // Only close an unclosed `stream` block if a real `stream` keyword (not `endstream`)
     // appears after both the last `endstream` and the last `endobj`.
@@ -1129,7 +1279,6 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    let has_xref_stream = out.windows(5).any(|w| w == b"/XRef");
     let has_obj_stm = out.windows(7).any(|w| w == b"/ObjStm");
     let valid_tail = pdf_has_valid_tail(&out);
     let mut rebuilt_xref = false;
@@ -1138,7 +1287,7 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         notes.push("PDF 1.5+ compressed cross-reference (`/XRef`) or object streams (`/ObjStm`) detected; intact stream objects were preserved.".to_string());
     }
 
-    if !valid_tail || pdf_start > 0 {
+    if !valid_tail || pdf_start > 0 || header_restored {
         let saved_info_ref = extract_trailer_info_ref(&out);
         let had_any_xref_keyword = find_last_pdf_keyword(&out, b"xref").is_some()
             || find_last_pdf_keyword(&out, b"trailer").is_some()
@@ -1591,15 +1740,33 @@ fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
         }
     };
 
-    if out[18] != 1 && out[18] != 2 {
-        out[18] = 1;
-        issues.push("Invalid SQLite write format version".to_string());
-        actions.push("Reset write format version to 1".to_string());
+    let write_ver = out[18];
+    let read_ver = out[19];
+    let write_ok = write_ver == 1 || write_ver == 2;
+    let read_ok = read_ver == 1 || read_ver == 2;
+    if !write_ok || !read_ok {
+        let target_ver = if write_ok {
+            write_ver
+        } else if read_ok {
+            read_ver
+        } else {
+            1
+        };
+        if !write_ok {
+            out[18] = target_ver;
+            issues.push("Invalid SQLite write format version".to_string());
+            actions.push(format!("Reset write format version to {target_ver}"));
+        }
+        if !read_ok {
+            out[19] = target_ver;
+            issues.push("Invalid SQLite read format version".to_string());
+            actions.push(format!("Reset read format version to {target_ver}"));
+        }
     }
-    if out[19] != 1 && out[19] != 2 {
-        out[19] = 1;
-        issues.push("Invalid SQLite read format version".to_string());
-        actions.push("Reset read format version to 1".to_string());
+    if out[21..24] != [64, 32, 32] {
+        out[20..24].copy_from_slice(&[0, 64, 32, 32]);
+        issues.push("Invalid or zeroed SQLite payload fraction header bytes (20..24)".to_string());
+        actions.push("Restored standard SQLite header bytes 20..24 (0, 64, 32, 32)".to_string());
     }
 
     if out.len() > page_size && !out.len().is_multiple_of(page_size) {
@@ -2216,5 +2383,72 @@ mod tests {
         let out_str = String::from_utf8(outcome.data).unwrap();
         assert!(out_str.contains("/Root 8 0 R"));
         assert!(!out_str.contains("/Root 7 0 R"));
+    }
+
+    #[test]
+    fn rejects_pdf_header_only_stub_as_unrecoverable() {
+        let stub = b"%PDF-1.7\n";
+        let outcome = repair_sheet(FileFormat::Pdf, stub);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn restores_zeroed_pdf_header_and_rebuilds_bad_xref_and_incremental_update() {
+        // Zeroed header with intact objects
+        let mut zeroed = b"\0\0\0\0\0\0\0\0\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages >>\nendobj\n".to_vec();
+        let z_out = repair_sheet(FileFormat::Pdf, &zeroed);
+        assert_eq!(z_out.report.status, RepairStatus::Repaired);
+        assert!(z_out.data.starts_with(b"%PDF-1.7\n"));
+        assert!(pdf_has_valid_tail(&z_out.data));
+
+        // Corrupted in-use xref offset (points to offset 2 instead of real obj header)
+        let body = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages >>\nendobj\n";
+        let xref_off = body.len();
+        let bad_xref = format!(
+            "{body}xref\n0 3\n0000000000 65535 f \n0000000002 00000 n \n0000000002 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n{xref_off}\n%%EOF\n"
+        );
+        let x_out = repair_sheet(FileFormat::Pdf, bad_xref.as_bytes());
+        assert_eq!(x_out.report.status, RepairStatus::Repaired);
+        assert!(pdf_has_valid_tail(&x_out.data));
+
+        // Truncated incremental update after valid %%EOF
+        let mut inc = x_out.data.clone();
+        inc.extend_from_slice(b"3 0 obj\n<< /Partial");
+        let i_out = repair_sheet(FileFormat::Pdf, &inc);
+        assert_eq!(i_out.report.status, RepairStatus::Repaired);
+        assert!(i_out.data.ends_with(b"%%EOF\n"));
+        assert!(pdf_has_valid_tail(&i_out.data));
+        zeroed.clear();
+    }
+
+    #[test]
+    fn repairs_zip_bad_eocd_comment_len_and_cd_crc_mismatch() {
+        let mut epub = build_epub(true, 0, true);
+        let eocd_pos = epub.windows(4).rposition(|w| w == EOCD_SIG).unwrap();
+        // Set bogus EOCD comment length 0xFFFF
+        epub[eocd_pos + 20..eocd_pos + 22].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        let fixed_cmt = repair_sheet(FileFormat::Zip, &epub);
+        assert_eq!(fixed_cmt.report.status, RepairStatus::Repaired);
+        assert!(has_valid_eocd(&fixed_cmt.data));
+
+        // Corrupt CD CRC-32 mismatch vs local header
+        let mut bad_crc = build_epub(true, 0, true);
+        let cd_pos = bad_crc.windows(4).position(|w| w == CENTRAL_DIR_SIG).unwrap();
+        bad_crc[cd_pos + 16..cd_pos + 20].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
+        let fixed_crc = repair_sheet(FileFormat::Zip, &bad_crc);
+        assert_eq!(fixed_crc.report.status, RepairStatus::Repaired);
+        assert!(has_valid_eocd(&fixed_crc.data));
+    }
+
+    #[test]
+    fn restores_zeroed_sqlite_header_bytes_16_to_24() {
+        let mut db = vec![0u8; 4096];
+        db[0..16].copy_from_slice(SQLITE_MAGIC);
+        // bytes 16..24 are all 0x00!
+        db[28..32].copy_from_slice(&1u32.to_be_bytes());
+        db[56..60].copy_from_slice(&1u32.to_be_bytes());
+        let outcome = repair_sheet(FileFormat::Sqlite, &db);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(&outcome.data[18..24], &[1, 1, 0, 64, 32, 32]);
     }
 }
