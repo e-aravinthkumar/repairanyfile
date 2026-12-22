@@ -291,8 +291,9 @@ export function PreviewPanel({
         </p>
         {decodeFailed ? (
           <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-            Browser video decoder could not play this file — the `moov` index or
-            media stream may be damaged.
+            Browser video decoder could not play this file — the{" "}
+            <code className="font-mono">moov</code> index or media stream may be
+            damaged.
           </p>
         ) : (
           <video

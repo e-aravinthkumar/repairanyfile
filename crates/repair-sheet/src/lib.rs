@@ -248,6 +248,13 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     let mut entries = Vec::new();
     let mut pos = 0usize;
 
+    let mut skipped_entries = 0usize;
+    let archive_label = match format {
+        FileFormat::Epub => "EPUB/ZIP",
+        FileFormat::Zip => "ZIP",
+        _ => "ZIP/OOXML",
+    };
+
     while pos + 30 <= bytes.len() {
         let Some(rel) = bytes[pos..].windows(4).position(|w| w == LOCAL_FILE_SIG) else {
             break;
@@ -263,6 +270,8 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         if header_end > bytes.len() {
             break;
         }
+        let entry_name = String::from_utf8_lossy(&bytes[pos + 30..pos + 30 + name_len]).into_owned();
+        let method_u16 = u16::from_le_bytes([bytes[pos + 8], bytes[pos + 9]]);
 
         let mut crc32 = [
             bytes[pos + 14],
@@ -285,6 +294,7 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         let has_data_descriptor = (bytes[pos + 6] & 0x08) != 0;
         let mut payload_end = header_end.saturating_add(comp_size as usize);
         let mut next_pos = payload_end;
+        let mut resolved_dd = false;
 
         if comp_size == 0 || payload_end > bytes.len() {
             // Check for bit-3 Data Descriptor (`PK\x07\x08` + crc32 + comp_size + uncomp_size)
@@ -308,16 +318,41 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                             uncomp_size.copy_from_slice(&bytes[dd_pos + 12..dd_pos + 16]);
                             payload_end = dd_pos;
                             next_pos = dd_pos + 16;
+                            resolved_dd = true;
                         }
                     }
                 }
             }
 
-            if next_pos == payload_end && (comp_size == 0 || payload_end > bytes.len()) {
-                // Find next PK header if compressed size is missing or truncated
+            if !resolved_dd && comp_size > 0 && payload_end > bytes.len() {
+                // Entry explicitly declares a compressed size that extends past EOF:
+                // skip it so the rebuilt Central Directory does not reference a corrupt entry.
+                skipped_entries += 1;
+                issues.push(format!(
+                    "Truncated {archive_label} entry `{entry_name}` (expected {comp_size} bytes, only {} available)",
+                    bytes.len().saturating_sub(header_end)
+                ));
+                actions.push(format!(
+                    "Skipped truncated trailing entry `{entry_name}` to keep rebuilt archive valid"
+                ));
+                break;
+            }
+
+            if !resolved_dd && comp_size == 0 {
+                // Find next PK header if compressed size is genuinely 0 (e.g. directory or descriptor-less)
                 let next_pk = bytes[header_end..]
                     .windows(4)
                     .position(|w| w == LOCAL_FILE_SIG || w == CENTRAL_DIR_SIG);
+                if has_data_descriptor && next_pk.is_none() {
+                    skipped_entries += 1;
+                    issues.push(format!(
+                        "Truncated streaming {archive_label} entry `{entry_name}` missing data descriptor"
+                    ));
+                    actions.push(format!(
+                        "Skipped truncated trailing entry `{entry_name}` to keep rebuilt archive valid"
+                    ));
+                    break;
+                }
                 payload_end = match next_pk {
                     Some(offset) => header_end + offset,
                     None => bytes.len(),
@@ -330,6 +365,23 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             && bytes[payload_end..payload_end + 4] == DATA_DESC_SIG
         {
             next_pos = payload_end + 16;
+        }
+
+        // Verify CRC-32 for uncompressed (method 0 / stored) entries when a CRC is declared.
+        let expected_crc = u32::from_le_bytes(crc32);
+        if method_u16 == 0 && expected_crc != 0 {
+            let actual_crc = crc32fast::hash(&bytes[header_end..payload_end]);
+            if actual_crc != expected_crc {
+                skipped_entries += 1;
+                issues.push(format!(
+                    "CRC-32 mismatch on stored {archive_label} entry `{entry_name}` (expected {expected_crc:08x}, got {actual_crc:08x})"
+                ));
+                actions.push(format!(
+                    "Skipped corrupt entry `{entry_name}` with invalid CRC-32"
+                ));
+                pos = next_pos;
+                continue;
+            }
         }
 
         let local_offset = out.len() as u32;
@@ -351,12 +403,6 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 
         pos = next_pos;
     }
-
-    let archive_label = match format {
-        FileFormat::Epub => "EPUB/ZIP",
-        FileFormat::Zip => "ZIP",
-        _ => "ZIP/OOXML",
-    };
 
     if entries.is_empty() {
         return RepairOutcome {
@@ -437,18 +483,45 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     out.extend_from_slice(&cd_offset.to_le_bytes());
     out.extend_from_slice(&[0, 0]); // comment len
 
+    let status = if skipped_entries > 0 {
+        RepairStatus::PartiallyRepaired
+    } else {
+        RepairStatus::Repaired
+    };
+    let total_seen = entries.len() + skipped_entries;
+    let recovered_pct = if total_seen > 0 {
+        Some(((entries.len() as f64) / (total_seen as f64) * 100.0).round() as f32)
+    } else {
+        None
+    };
+    let plain_summary = if skipped_entries > 0 {
+        format!(
+            "Recovered {} intact file entries and skipped {skipped_entries} truncated/corrupt entry so the rebuilt archive opens cleanly.",
+            entries.len()
+        )
+    } else {
+        format!(
+            "Recovered {} file entries and rebuilt the archive directory.",
+            entries.len()
+        )
+    };
+
     RepairOutcome {
         report: RepairReport {
             detected_format: format,
-            status: RepairStatus::Repaired,
+            status,
             verification_status: VerificationStatus::ContainerOnly,
-            plain_summary: format!("Recovered {} file entries and rebuilt the archive directory.", entries.len()),
+            plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            notes: Vec::new(),
-            recovered_percentage: Some(100.0),
+            notes: if skipped_entries > 0 {
+                vec!["One or more truncated trailing entries were excluded so strict archive readers do not reject the entire file with a CRC-32 error.".to_string()]
+            } else {
+                Vec::new()
+            },
+            recovered_percentage: recovered_pct,
         },
         data: out,
     }
@@ -541,6 +614,115 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+fn is_pdf_delim_or_ws(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b'\0' | 0x0C)
+}
+
+/// Finds the last occurrence of `keyword` on a real PDF token boundary (so `stream`
+/// does not falsely match inside `endstream`, and `xref` does not match `startxref`).
+fn find_last_pdf_keyword(bytes: &[u8], keyword: &[u8]) -> Option<usize> {
+    let klen = keyword.len();
+    if bytes.len() < klen {
+        return None;
+    }
+    let mut pos = bytes.len() - klen;
+    loop {
+        if &bytes[pos..pos + klen] == keyword {
+            let valid_before = pos == 0 || is_pdf_delim_or_ws(bytes[pos - 1]);
+            let valid_after = pos + klen == bytes.len() || is_pdf_delim_or_ws(bytes[pos + klen]);
+            if valid_before && valid_after {
+                return Some(pos);
+            }
+        }
+        if pos == 0 {
+            break;
+        }
+        pos -= 1;
+    }
+    None
+}
+
+/// Checks whether the PDF tail has a complete `startxref <offset>` + `%%EOF` pointing
+/// to a valid `xref` table (with `trailer`) or an `/XRef` stream object.
+fn pdf_has_valid_tail(bytes: &[u8]) -> bool {
+    let tail_start = bytes.len().saturating_sub(1024);
+    let tail = &bytes[tail_start..];
+    let Some(eof_rel) = tail.windows(5).rposition(|w| w == b"%%EOF") else {
+        return false;
+    };
+    let Some(sxref_rel) = tail[..eof_rel].windows(9).rposition(|w| w == b"startxref") else {
+        return false;
+    };
+    let after = &tail[sxref_rel + 9..eof_rel];
+    let mut idx = 0usize;
+    while idx < after.len() && is_pdf_delim_or_ws(after[idx]) {
+        idx += 1;
+    }
+    let num_start = idx;
+    while idx < after.len() && after[idx].is_ascii_digit() {
+        idx += 1;
+    }
+    if idx == num_start {
+        return false;
+    }
+    let Ok(offset_str) = std::str::from_utf8(&after[num_start..idx]) else {
+        return false;
+    };
+    let Ok(xref_off) = offset_str.parse::<usize>() else {
+        return false;
+    };
+    if xref_off >= bytes.len() {
+        return false;
+    }
+    let abs_sxref = tail_start + sxref_rel;
+    if bytes[xref_off..].starts_with(b"xref") {
+        let between = &bytes[xref_off..abs_sxref];
+        return between.windows(7).any(|w| w == b"trailer");
+    }
+    // PDF 1.5+ cross-reference stream object
+    let scan_end = (xref_off + 512).min(bytes.len());
+    bytes[xref_off..scan_end].windows(5).any(|w| w == b"/XRef")
+}
+
+/// Extracts an existing `/Info N G R` reference from a trailer dictionary if present.
+fn extract_trailer_info_ref(bytes: &[u8]) -> Option<String> {
+    let trailer_pos = find_last_pdf_keyword(bytes, b"trailer")?;
+    let slice = &bytes[trailer_pos..];
+    let info_rel = slice.windows(5).position(|w| w == b"/Info")?;
+    let rest = &slice[info_rel + 5..];
+    let mut i = 0usize;
+    while i < rest.len() && is_pdf_delim_or_ws(rest[i]) {
+        i += 1;
+    }
+    let num_start = i;
+    while i < rest.len() && rest[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == num_start {
+        return None;
+    }
+    let num = std::str::from_utf8(&rest[num_start..i]).ok()?;
+    while i < rest.len() && is_pdf_delim_or_ws(rest[i]) {
+        i += 1;
+    }
+    let gen_start = i;
+    while i < rest.len() && rest[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == gen_start {
+        return None;
+    }
+    let gen = std::str::from_utf8(&rest[gen_start..i]).ok()?;
+    while i < rest.len() && is_pdf_delim_or_ws(rest[i]) {
+        i += 1;
+    }
+    if i < rest.len() && rest[i] == b'R' {
+        Some(format!("{num} {gen} R"))
+    } else {
+        None
+    }
+}
+
 fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) {
     let mut objs = Vec::new();
     let mut root_obj = None;
@@ -572,7 +754,14 @@ fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) 
                         if root_obj.is_none()
                             && bytes[i..scan_end]
                                 .windows(8)
-                                .any(|w| w == b"/Catalog")
+                                .enumerate()
+                                .any(|(k, w)| {
+                                    w == b"/Catalog"
+                                        && bytes
+                                            .get(i + k + 8)
+                                            .map(|b| !b.is_ascii_alphanumeric())
+                                            .unwrap_or(true)
+                                })
                         {
                             root_obj = Some(num);
                         }
@@ -619,11 +808,15 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         bytes.to_vec()
     };
 
-    // Close an unclosed `stream` block if truncated mid-stream
-    let last_stream = out.windows(6).rposition(|w| w == b"stream");
-    let last_endstream = out.windows(9).rposition(|w| w == b"endstream");
+    // Only close an unclosed `stream` block if a real `stream` keyword (not `endstream`)
+    // appears after both the last `endstream` and the last `endobj`.
+    let last_stream = find_last_pdf_keyword(&out, b"stream");
+    let last_endstream = find_last_pdf_keyword(&out, b"endstream");
+    let last_endobj = find_last_pdf_keyword(&out, b"endobj");
     if let Some(s_pos) = last_stream {
-        if last_endstream.map(|e| e < s_pos).unwrap_or(true) {
+        let after_endstream = last_endstream.map(|e| e < s_pos).unwrap_or(true);
+        let after_endobj = last_endobj.map(|e| e < s_pos).unwrap_or(true);
+        if after_endstream && after_endobj {
             if !out.ends_with(b"\n") {
                 out.push(b'\n');
             }
@@ -635,61 +828,91 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
 
     let has_xref_stream = out.windows(5).any(|w| w == b"/XRef");
     let has_obj_stm = out.windows(7).any(|w| w == b"/ObjStm");
-    let has_xref = out.windows(4).any(|w| w == b"xref") || has_xref_stream;
+    let valid_tail = pdf_has_valid_tail(&out);
     let mut rebuilt_xref = false;
 
     if has_xref_stream || has_obj_stm {
         notes.push("PDF 1.5+ compressed cross-reference (`/XRef`) or object streams (`/ObjStm`) detected; intact stream objects were preserved.".to_string());
     }
 
-    if !has_xref || pdf_start > 0 {
-        if !has_xref {
-            issues.push("Missing PDF cross-reference (`xref`) table".to_string());
-        } else if pdf_start > 0 {
-            if !has_xref_stream {
-                if let Some(old_xref) = out.windows(4).rposition(|w| w == b"xref") {
-                    out.truncate(old_xref);
+    if !valid_tail || pdf_start > 0 {
+        let saved_info_ref = extract_trailer_info_ref(&out);
+        let had_any_xref_keyword = find_last_pdf_keyword(&out, b"xref").is_some()
+            || find_last_pdf_keyword(&out, b"trailer").is_some()
+            || find_last_pdf_keyword(&out, b"startxref").is_some();
+
+        if !has_xref_stream {
+            // Strip any incomplete or shifted trailing xref/trailer/startxref fragment
+            // after the last complete `endobj`.
+            if let Some(eo_pos) = find_last_pdf_keyword(&out, b"endobj") {
+                let mut trim_end = eo_pos + 6;
+                if out.get(trim_end) == Some(&b'\r') {
+                    trim_end += 1;
+                }
+                if out.get(trim_end) == Some(&b'\n') {
+                    trim_end += 1;
+                }
+                if trim_end < out.len() {
+                    let trailing = &out[trim_end..];
+                    let has_trailer_frag = !trailing.iter().all(|b| is_pdf_delim_or_ws(*b));
+                    if has_trailer_frag {
+                        out.truncate(trim_end);
+                        if had_any_xref_keyword {
+                            issues.push("Truncated or shifted PDF `xref`/`trailer`/`startxref` tail".to_string());
+                            actions.push("Trimmed incomplete trailing `xref`/`startxref` fragment".to_string());
+                        }
+                    }
                 }
             }
-            issues.push("PDF `xref` byte offsets were shifted by leading garbage".to_string());
-        }
-        let (objs, root_obj) = parse_pdf_objects(&out);
-        if !objs.is_empty() {
-            if let Some(root) = root_obj {
-                let max_obj = objs.iter().map(|(n, _, _)| *n).max().unwrap_or(0);
-                if !out.ends_with(b"\n") {
-                    out.push(b'\n');
-                }
-                let xref_offset = out.len();
-                let mut xref_text = format!("xref\n0 {}\n0000000000 65535 f \n", max_obj + 1);
-                let mut offset_map = vec![None; max_obj + 1];
-                for (num, gen, off) in &objs {
-                    if *num <= max_obj {
-                        offset_map[*num] = Some((*off, *gen));
+
+            if pdf_start > 0 {
+                issues.push("PDF `xref` byte offsets were shifted by leading garbage".to_string());
+            } else if !had_any_xref_keyword {
+                issues.push("Missing PDF cross-reference (`xref`) table".to_string());
+            }
+
+            let (objs, root_obj) = parse_pdf_objects(&out);
+            if !objs.is_empty() {
+                if let Some(root) = root_obj {
+                    let max_obj = objs.iter().map(|(n, _, _)| *n).max().unwrap_or(0);
+                    if !out.ends_with(b"\n") {
+                        out.push(b'\n');
                     }
-                }
-                for (idx, entry) in offset_map.iter().enumerate().skip(1) {
-                    if let Some((off, gen)) = entry {
-                        xref_text.push_str(&format!("{off:010} {gen:05} n \n"));
-                    } else if idx > 0 {
-                        xref_text.push_str("0000000000 65535 f \n");
+                    let xref_offset = out.len();
+                    let mut xref_text = format!("xref\n0 {}\n0000000000 65535 f \n", max_obj + 1);
+                    let mut offset_map = vec![None; max_obj + 1];
+                    for (num, gen, off) in &objs {
+                        if *num <= max_obj {
+                            offset_map[*num] = Some((*off, *gen));
+                        }
                     }
+                    for (idx, entry) in offset_map.iter().enumerate().skip(1) {
+                        if let Some((off, gen)) = entry {
+                            xref_text.push_str(&format!("{off:010} {gen:05} n \n"));
+                        } else if idx > 0 {
+                            xref_text.push_str("0000000000 65535 f \n");
+                        }
+                    }
+                    let info_entry = saved_info_ref
+                        .as_deref()
+                        .map(|r| format!(" /Info {r}"))
+                        .unwrap_or_default();
+                    xref_text.push_str(&format!(
+                        "trailer\n<< /Size {} /Root {root} 0 R{info_entry} >>\nstartxref\n{xref_offset}\n%%EOF\n",
+                        max_obj + 1
+                    ));
+                    out.extend_from_slice(xref_text.as_bytes());
+                    rebuilt_xref = true;
+                    actions.push(format!(
+                        "Rebuilt PDF `xref` index for {} object(s) with `/Root {root} 0 R`",
+                        objs.len()
+                    ));
+                } else {
+                    notes.push("The PDF is missing its `xref` index and `/Catalog` root object could not be located automatically.".to_string());
                 }
-                xref_text.push_str(&format!(
-                    "trailer\n<< /Size {} /Root {root} 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n",
-                    max_obj + 1
-                ));
-                out.extend_from_slice(xref_text.as_bytes());
-                rebuilt_xref = true;
-                actions.push(format!(
-                    "Rebuilt PDF `xref` index for {} object(s) with `/Root {root} 0 R`",
-                    objs.len()
-                ));
             } else {
-                notes.push("The PDF is missing its `xref` index and `/Catalog` root object could not be located automatically.".to_string());
+                notes.push("The PDF is missing its `xref` index and no indirect PDF objects were found.".to_string());
             }
-        } else {
-            notes.push("The PDF is missing its `xref` index and no indirect PDF objects were found.".to_string());
         }
     }
 
@@ -704,11 +927,12 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         actions.push("Appended `%%EOF` trailer marker".to_string());
     }
 
+    let has_xref_after = valid_tail || has_xref_stream || rebuilt_xref;
     let status = if issues.is_empty() {
         actions.push("Verified `%PDF-` header, `xref` table, and `%%EOF` trailer".to_string());
         notes.push("PDF container markers are intact. If pages are blank or unreadable, internal object streams may be damaged.".to_string());
         RepairStatus::Healthy
-    } else if has_xref || rebuilt_xref {
+    } else if has_xref_after {
         RepairStatus::Repaired
     } else {
         RepairStatus::PartiallyRepaired
@@ -912,14 +1136,18 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 
     // Track unclosed element tags (ignoring <?...?>, <!...>, and self-closing <.../>)
     let mut tag_stack: Vec<String> = Vec::new();
-    let mut rest = cleaned.as_str();
-    while let Some(lt) = rest.find('<') {
-        rest = &rest[lt + 1..];
-        let Some(gt) = rest.find('>') else {
+    let mut cursor = 0usize;
+    let mut unclosed_lt: Option<usize> = None;
+    let src = cleaned.as_str();
+    while let Some(lt) = src[cursor..].find('<') {
+        let lt_abs = cursor + lt;
+        let after_lt = lt_abs + 1;
+        let Some(gt) = src[after_lt..].find('>') else {
+            unclosed_lt = Some(lt_abs);
             break;
         };
-        let raw_tag = rest[..gt].trim();
-        rest = &rest[gt + 1..];
+        let raw_tag = src[after_lt..after_lt + gt].trim();
+        cursor = after_lt + gt + 1;
 
         if raw_tag.is_empty()
             || raw_tag.starts_with('?')
@@ -942,6 +1170,17 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                 tag_stack.push(name.to_string());
             }
         }
+    }
+
+    if let Some(trim_at) = unclosed_lt {
+        let fragment: String = cleaned[trim_at..].chars().take(24).collect();
+        cleaned.truncate(trim_at);
+        issues.push(format!(
+            "Incomplete trailing {label} tag fragment at EOF (`{fragment}`)"
+        ));
+        actions.push(format!(
+            "Trimmed incomplete trailing {label} tag fragment before closing open tags"
+        ));
     }
 
     if !tag_stack.is_empty() {
@@ -1195,7 +1434,7 @@ mod tests {
     fn repairs_pdf_leading_garbage_and_missing_eof() {
         let broken = b"JUNK%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n";
         let outcome = repair_sheet(FileFormat::Pdf, broken);
-        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
         assert!(outcome.data.starts_with(b"%PDF-1.4"));
         assert!(outcome.data.ends_with(b"%%EOF\n"));
     }
@@ -1224,7 +1463,7 @@ mod tests {
         zip.extend_from_slice(b"a.txt");
         zip.extend_from_slice(b"hello"); // 5 bytes payload
         zip.extend_from_slice(&DATA_DESC_SIG);
-        zip.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]); // crc32
+        zip.extend_from_slice(&crc32fast::hash(b"hello").to_le_bytes()); // crc32
         zip.extend_from_slice(&5u32.to_le_bytes()); // comp size
         zip.extend_from_slice(&5u32.to_le_bytes()); // uncomp size
 
@@ -1447,5 +1686,113 @@ mod tests {
         let outcome = repair_sheet(FileFormat::Sqlite, &db);
         assert!(outcome.report.notes.iter().any(|n| n.contains("WAL")));
         assert!(outcome.report.notes.iter().any(|n| n.contains("B-tree")));
+    }
+
+    #[test]
+    fn rebuilds_pdf_and_ai_truncated_mid_xref_and_startxref() {
+        let body = concat!(
+            "%PDF-1.4\n",
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n",
+            "4 0 obj\n<< /Length 5 >>\nstream\nhello\nendstream\nendobj\n",
+        );
+
+        let mid_xref = format!("{body}xref\n0 5\n0000000000 65535 f \n0000000009 00");
+        let mid_sxref = format!(
+            "{body}xref\n0 5\n0000000000 65535 f \ntrailer\n<< /Size 5 /Root 1 0 R /Info 5 0 R >>\nstart"
+        );
+
+        for (format, input) in [
+            (FileFormat::Pdf, mid_xref.as_bytes()),
+            (FileFormat::Ai, mid_xref.as_bytes()),
+            (FileFormat::Pdf, mid_sxref.as_bytes()),
+        ] {
+            let outcome = repair_sheet(format, input);
+            assert_eq!(outcome.report.detected_format, format);
+            assert_eq!(outcome.report.status, RepairStatus::Repaired);
+            let out_str = String::from_utf8(outcome.data.clone()).unwrap();
+            assert!(!out_str.contains("00\nendstream\nendobj"));
+            assert!(!out_str.contains("start\nendstream\nendobj"));
+            assert!(out_str.contains("xref\n0 5\n"));
+            assert!(out_str.contains("/Root 1 0 R"));
+            assert!(out_str.contains("%%EOF"));
+            assert!(pdf_has_valid_tail(&outcome.data));
+        }
+        // Verify /Info preserved when present in old trailer
+        let out_info = String::from_utf8(repair_sheet(FileFormat::Pdf, mid_sxref.as_bytes()).data).unwrap();
+        assert!(out_info.contains("/Info 5 0 R"));
+    }
+
+    #[test]
+    fn trims_incomplete_trailing_xml_tags_before_closing() {
+        let mid_close = br#"<catalog><item id="170"><name>Item 170</na"#;
+        let out1 = repair_sheet(FileFormat::Xml, mid_close);
+        assert_eq!(out1.report.status, RepairStatus::Repaired);
+        let s1 = String::from_utf8(out1.data).unwrap();
+        assert_eq!(s1, r#"<catalog><item id="170"><name>Item 170</name></item></catalog>"#);
+
+        let mid_open = br#"<catalog><item id="1"><tag attr="val"#;
+        let out2 = repair_sheet(FileFormat::Xml, mid_open);
+        assert_eq!(out2.report.status, RepairStatus::Repaired);
+        let s2 = String::from_utf8(out2.data).unwrap();
+        assert_eq!(s2, r#"<catalog><item id="1"></item></catalog>"#);
+    }
+
+    #[test]
+    fn skips_truncated_trailing_docx_entry_and_preserves_intact_crcs() {
+        let doc_payload = b"<w:document><w:body/></w:document>";
+        let doc_crc = crc32fast::hash(doc_payload);
+        let mut intact_entry = Vec::new();
+        intact_entry.extend_from_slice(&LOCAL_FILE_SIG);
+        intact_entry.extend_from_slice(&20u16.to_le_bytes());
+        intact_entry.extend_from_slice(&0u16.to_le_bytes());
+        intact_entry.extend_from_slice(&0u16.to_le_bytes()); // stored
+        intact_entry.extend_from_slice(&0u16.to_le_bytes());
+        intact_entry.extend_from_slice(&0u16.to_le_bytes());
+        intact_entry.extend_from_slice(&doc_crc.to_le_bytes());
+        intact_entry.extend_from_slice(&(doc_payload.len() as u32).to_le_bytes());
+        intact_entry.extend_from_slice(&(doc_payload.len() as u32).to_le_bytes());
+        let name1 = b"word/document.xml";
+        intact_entry.extend_from_slice(&(name1.len() as u16).to_le_bytes());
+        intact_entry.extend_from_slice(&0u16.to_le_bytes());
+        intact_entry.extend_from_slice(name1);
+        intact_entry.extend_from_slice(doc_payload);
+
+        // Second entry declares 100 bytes but only 12 bytes are present before EOF.
+        let mut broken = intact_entry.clone();
+        broken.extend_from_slice(&LOCAL_FILE_SIG);
+        broken.extend_from_slice(&20u16.to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&8u16.to_le_bytes()); // deflate
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(&0xDEADBEEFu32.to_le_bytes());
+        broken.extend_from_slice(&100u32.to_le_bytes());
+        broken.extend_from_slice(&200u32.to_le_bytes());
+        let name2 = b"docProps/thumbnail.jpeg";
+        broken.extend_from_slice(&(name2.len() as u16).to_le_bytes());
+        broken.extend_from_slice(&0u16.to_le_bytes());
+        broken.extend_from_slice(name2);
+        broken.extend_from_slice(&[0xFF; 12]); // cut off!
+
+        let outcome = repair_sheet(FileFormat::Docx, &broken);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(has_valid_eocd(&outcome.data));
+        let out_str = String::from_utf8_lossy(&outcome.data);
+        assert!(out_str.contains("word/document.xml"));
+        assert!(!out_str.contains("docProps/thumbnail.jpeg"));
+        assert!(outcome
+            .report
+            .issues_found
+            .iter()
+            .any(|i| i.contains("docProps/thumbnail.jpeg")));
+        // EOCD entry count must be 1 (only intact entry)
+        let eocd_pos = outcome.data.windows(4).rposition(|w| w == EOCD_SIG).unwrap();
+        let entry_count = u16::from_le_bytes([
+            outcome.data[eocd_pos + 10],
+            outcome.data[eocd_pos + 11],
+        ]);
+        assert_eq!(entry_count, 1);
     }
 }

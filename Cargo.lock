@@ -121,6 +121,7 @@ dependencies = [
 name = "repair-sheet"
 version = "0.3.0"
 dependencies = [
+ "crc32fast",
  "repair-core",
 ]
 
