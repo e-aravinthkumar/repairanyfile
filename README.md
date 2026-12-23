@@ -76,7 +76,7 @@ Bug reports, format requests and PRs are welcome. See [CONTRIBUTING.md](./CONTRI
 
 ## Support
 
-RepairAnyFile is free and stays free. If it saved your file, you can [leave a tip](https://rzp.io/rzp/zYG531VB) or star the repo ⭐
+RepairAnyFile is free and stays free. If it saved your file, you can [leave a tip](https://rzp.io/rzp/p1rnplzq) or star the repo ⭐
 
 ## License
 

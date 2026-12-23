@@ -701,4 +701,30 @@ mod tests {
         assert!(outcome.data.starts_with(b"RIFF"));
         assert_eq!(&outcome.data[8..12], b"WAVE");
     }
+
+    #[test]
+    fn rejects_noise_and_zeros_for_all_audio_formats() {
+        let zeros = vec![0u8; 4096];
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let noise: Vec<u8> = (0..4096)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state & 0xFF) as u8
+            })
+            .collect();
+
+        for fmt in [FileFormat::Wav, FileFormat::Mp3] {
+            for (label, input) in [("zeros", &zeros), ("noise", &noise)] {
+                let outcome = repair_audio(fmt, input);
+                assert_eq!(
+                    outcome.report.status,
+                    RepairStatus::Unrecoverable,
+                    "expected Unrecoverable for {fmt:?} on 4 KB {label}, got {:?}",
+                    outcome.report.status
+                );
+            }
+        }
+    }
 }

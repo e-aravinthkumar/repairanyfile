@@ -29,18 +29,11 @@ const OUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..",
 // zero-upload claim rests on connect-src staying 'self' for everything else.
 const CF_ANALYTICS_SCRIPT = "https://static.cloudflareinsights.com";
 const CF_ANALYTICS_CONNECT = "https://cloudflareinsights.com";
-const RAZORPAY_CHECKOUT = "https://checkout.razorpay.com";
-const RAZORPAY_API = "https://api.razorpay.com";
-const RAZORPAY_CDN = "https://cdn.razorpay.com";
-// payment-button.js opens the payment form in an iframe at razorpay.com/payment-button/<id>/view
-const RAZORPAY_FORM = "https://razorpay.com";
 
 const scriptSources = [
   "'self'",
   "'wasm-unsafe-eval'",
   CF_ANALYTICS_SCRIPT,
-  RAZORPAY_CHECKOUT, // payment-button.js (loaded only when the donation dialog opens)
-  RAZORPAY_CDN, // color.js + analytics bundle injected by payment-button.js
 ];
 
 /** Directives shared by the header policy and the per-page meta policy. */
@@ -48,17 +41,17 @@ function baseDirectives(scriptSrc) {
   return [
     ["default-src", ["'self'"]],
     ["script-src", scriptSrc],
-    ["style-src", ["'self'", "'unsafe-inline'", RAZORPAY_CHECKOUT]],
-    ["img-src", ["'self'", "data:", "blob:", RAZORPAY_CDN]],
+    ["style-src", ["'self'", "'unsafe-inline'"]],
+    ["img-src", ["'self'", "data:", "blob:"]],
     ["font-src", ["'self'", "data:"]],
     ["media-src", ["'self'", "blob:"]],
-    ["connect-src", ["'self'", CF_ANALYTICS_CONNECT, RAZORPAY_API]],
+    ["connect-src", ["'self'", CF_ANALYTICS_CONNECT]],
     ["worker-src", ["'self'"]],
-    ["frame-src", [RAZORPAY_FORM, RAZORPAY_API, RAZORPAY_CHECKOUT]],
+    ["frame-src", ["'none'"]],
     ["manifest-src", ["'self'"]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
-    ["form-action", ["'self'", RAZORPAY_API]],
+    ["form-action", ["'self'"]],
   ];
 }
 
