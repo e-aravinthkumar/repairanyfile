@@ -1298,11 +1298,12 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
     ],
     repairs: [
       "Verifies `ftyp`, `moov`, and `mdat` ISO BMFF atom structure",
-      "Recalculates zeroed or truncated `mdat` media atom sizes to match EOF",
+      "Recalculates zeroed or oversized `mdat` media atom sizes (preserving trailing `moov` boxes)",
+      "Rebuilds a missing `moov` index locally when you attach a matching healthy reference MP4/MOV from the same camera/app and settings",
       "Probes playable video metadata and renders an in-browser video player",
     ],
     cannotFix: [
-      "Rebuilding a moov index that was never written — the engine diagnoses it and labels the result Partial Recovery",
+      "Rebuilding a missing `moov` index without a matching healthy reference video recorded on the same device and settings",
       "Frames beyond the point where the file was cut",
       "Damage inside the encoded video or audio frames",
       "Encrypted / DRM-protected video",
@@ -1313,8 +1314,8 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
         detail: "Walks `ftyp`, `moov`, and `mdat` box headers.",
       },
       {
-        title: "Fix mdat Size",
-        detail: "Updates truncated or zeroed `mdat` byte lengths to match EOF.",
+        title: "Fix mdat Size or Rebuild moov",
+        detail: "Updates truncated or zeroed `mdat` byte lengths without swallowing a trailing `moov`. If `moov` is missing, attach a healthy reference MP4/MOV to rebuild it locally.",
       },
       {
         title: "Verify Playback",
@@ -1325,12 +1326,12 @@ export const FORMAT_SEO_PAGES: FormatSeoEntry[] = [
       {
         question: "Can RepairAnyFile fix 'moov atom not found'?",
         answer:
-          "No. It confirms the moov index is missing and reports a Partial Recovery, but rebuilding moov needs a reference video from the same camera and settings. The open-source tool untrunc does that locally.",
+          "Yes, if you have a matching healthy reference video recorded on the same camera or app with the same settings. After the engine reports a Partial Recovery for the missing moov index, attach that reference clip locally to rebuild moov in WebAssembly. Without a matching reference video, the missing index cannot be invented; untrunc is a desktop alternative with additional codec heuristics.",
       },
       {
         question: "What does the MP4 repair actually change?",
         answer:
-          "When the mdat atom has a size of zero or claims more bytes than the file holds, the engine rewrites it to the real length. For a file that still has its moov index, that often makes it play up to the cut.",
+          "When the mdat atom has a size of zero or claims more bytes than the file holds, the engine rewrites it to end at a valid trailing moov atom (or EOF if none is present). If moov is missing and you supply a reference MP4/MOV, it copies the sample-table template and re-indexes surviving media data locally.",
       },
       {
         question: "How large an MP4 can I check?",

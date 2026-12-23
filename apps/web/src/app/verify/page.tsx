@@ -96,9 +96,9 @@ export default function VerifyPage() {
               that restricts inline scripts to build-time SHA-256 hashes.
               Network connections in{" "}
               <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">connect-src</code> are
-              restricted to <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;self&apos;</code>,
-              Cloudflare Web Analytics, and Razorpay (only loaded if you
-              explicitly open the optional donation dialog).
+              restricted to <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;self&apos;</code>{" "}
+              and Cloudflare Web Analytics. Donation buttons are plain external
+              links—no third-party payment scripts are loaded.
             </p>
             <p>
               After your first visit, the generated service worker precaches the

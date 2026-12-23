@@ -901,6 +901,40 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
         notes.push("Detected mixed CRLF and LF line endings; line endings were left intact.".to_string());
     }
 
+    let out_text = std::str::from_utf8(&out_bytes).unwrap_or("");
+    let total_chars = out_text.chars().count();
+    let replacement_chars = out_text.chars().filter(|&c| c == '\u{FFFD}').count();
+    let ctrl_chars = out_text
+        .chars()
+        .filter(|&c| (c as u32) < 0x20 && !matches!(c, '\t' | '\r' | '\n'))
+        .count();
+    let has_non_ws = out_text.chars().any(|c| !c.is_whitespace());
+    let has_delimiter = out_text.chars().any(|c| matches!(c, ',' | ';' | '\t'));
+    let looks_like_csv = !out_bytes.is_empty()
+        && has_non_ws
+        && total_chars > 0
+        && replacement_chars * 10 <= total_chars
+        && ctrl_chars * 20 <= total_chars
+        && (has_delimiter || out_text.lines().filter(|l| !l.trim().is_empty()).count() >= 1 && out_text.chars().all(|c| !c.is_control() || matches!(c, '\t' | '\r' | '\n')));
+
+    if !looks_like_csv {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Csv,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid CSV text or tabular rows were found in this file.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["File appears to be empty, all-zero, or binary data rather than CSV text".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["CSV repair requires readable UTF-8 text rows; binary noise and all-zero files cannot be recovered.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     let status = if issues.is_empty() {
         actions.push("Verified CSV UTF-8 encoding and quote balance".to_string());
         notes.push("CSV encoding and quote pairing are already valid.".to_string());
@@ -1530,6 +1564,44 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
     }
 
     let out_bytes = out.into_bytes();
+    let out_text = std::str::from_utf8(&out_bytes).unwrap_or("");
+    let total_chars = out_text.chars().count();
+    let replacement_chars = out_text.chars().filter(|&c| c == '\u{FFFD}').count();
+    let ctrl_chars = out_text
+        .chars()
+        .filter(|&c| (c as u32) < 0x20 && !matches!(c, '\t' | '\r' | '\n'))
+        .count();
+    let trimmed = out_text.trim_start();
+    let valid_json_start = matches!(
+        trimmed.chars().next(),
+        Some('{' | '[' | '"' | '-' | '0'..='9')
+    ) || trimmed.starts_with("true")
+        || trimmed.starts_with("false")
+        || trimmed.starts_with("null");
+    let looks_like_json = !out_bytes.is_empty()
+        && total_chars > 0
+        && valid_json_start
+        && replacement_chars * 20 <= total_chars
+        && ctrl_chars * 20 <= total_chars;
+
+    if !looks_like_json {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Json,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid JSON structure was found in this file.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["File appears to be empty, all-zero, or binary data rather than JSON text".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["JSON repair requires readable UTF-8 text starting with a JSON value; binary noise and all-zero files cannot be recovered.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     let status = if issues.is_empty() {
         actions.push("Verified JSON UTF-8 encoding, commas, and brace balance".to_string());
         notes.push("JSON syntax structure is already valid.".to_string());
@@ -1588,8 +1660,17 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 
     // Track unclosed element tags (ignoring <?...?>, <!...>, and self-closing <.../>)
     let mut tag_stack: Vec<String> = Vec::new();
+    let mut valid_tag_count = 0usize;
     let mut cursor = 0usize;
     let mut unclosed_lt: Option<usize> = None;
+    let is_valid_xml_name = |name: &str| -> bool {
+        let mut chars = name.chars();
+        let Some(first) = chars.next() else {
+            return false;
+        };
+        (first.is_ascii_alphabetic() || first == '_' || first == ':')
+            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '.' | '-'))
+    };
     let src = cleaned.as_str();
     while let Some(lt) = src[cursor..].find('<') {
         let lt_abs = cursor + lt;
@@ -1604,12 +1685,24 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         if raw_tag.is_empty()
             || raw_tag.starts_with('?')
             || raw_tag.starts_with('!')
-            || raw_tag.ends_with('/')
         {
+            continue;
+        }
+        if raw_tag.ends_with('/') {
+            let name = raw_tag
+                .split(|c: char| c.is_whitespace() || c == '/')
+                .next()
+                .unwrap_or("");
+            if is_valid_xml_name(name) {
+                valid_tag_count += 1;
+            }
             continue;
         }
         if let Some(closing) = raw_tag.strip_prefix('/') {
             let name = closing.split_whitespace().next().unwrap_or("");
+            if is_valid_xml_name(name) {
+                valid_tag_count += 1;
+            }
             if let Some(pos) = tag_stack.iter().rposition(|t| t == name) {
                 tag_stack.truncate(pos);
             }
@@ -1618,7 +1711,8 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                 .split(|c: char| c.is_whitespace() || c == '/')
                 .next()
                 .unwrap_or("");
-            if !name.is_empty() {
+            if is_valid_xml_name(name) {
+                valid_tag_count += 1;
                 tag_stack.push(name.to_string());
             }
         }
@@ -1645,6 +1739,32 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     }
 
     let out_bytes = cleaned.into_bytes();
+    let out_text = std::str::from_utf8(&out_bytes).unwrap_or("");
+    let total_chars = out_text.chars().count();
+    let replacement_chars = out_text.chars().filter(|&c| c == '\u{FFFD}').count();
+    let looks_like_markup = !out_bytes.is_empty()
+        && total_chars > 0
+        && valid_tag_count > 0
+        && replacement_chars * 10 <= total_chars;
+
+    if !looks_like_markup {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: format,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: format!("No valid {label} tags were found in this file."),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec![format!("File appears to be empty, all-zero, or binary data rather than {label} markup")],
+                actions_taken: Vec::new(),
+                notes: vec![format!("{label} repair requires readable UTF-8 markup containing valid element tags.")],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     let status = if issues.is_empty() {
         actions.push(format!("Verified {label} UTF-8 encoding and tag balance"));
         notes.push(format!("{label} encoding and tag structure are already valid."));
@@ -1710,6 +1830,34 @@ fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
                 issues_found: vec!["SQLite file is smaller than the 100-byte database header".to_string()],
                 actions_taken: Vec::new(),
                 notes: vec!["A valid SQLite 3 database requires at least a 100-byte header on Page 1.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    let has_sqlite_magic = &bytes[0..16] == SQLITE_MAGIC;
+    let raw_page_size_chk = u16::from_be_bytes([bytes[16], bytes[17]]);
+    let encoding_chk = u32::from_be_bytes([bytes[56], bytes[57], bytes[58], bytes[59]]);
+    let has_sqlite_header_evidence = decode_sqlite_page_size(raw_page_size_chk).is_some()
+        && (1..=2).contains(&bytes[18])
+        && (1..=2).contains(&bytes[19])
+        && bytes[20] == 0
+        && (bytes[21..24] == [64, 32, 32] || bytes[21..24] == [0, 0, 0])
+        && (1..=3).contains(&encoding_chk);
+
+    if !has_sqlite_magic && !has_sqlite_header_evidence {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Sqlite,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid SQLite 3 header signature or database geometry was found.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Missing `SQLite format 3` magic and no valid SQLite header fields".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["This file appears to be empty, all-zero, or non-SQLite data and cannot be recovered as a SQLite database.".to_string()],
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
@@ -2450,5 +2598,50 @@ mod tests {
         let outcome = repair_sheet(FileFormat::Sqlite, &db);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert_eq!(&outcome.data[18..24], &[1, 1, 0, 64, 32, 32]);
+    }
+
+    #[test]
+    fn rejects_noise_and_zeros_for_all_sheet_formats() {
+        let zeros = vec![0u8; 4096];
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let noise: Vec<u8> = (0..4096)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state & 0xFF) as u8
+            })
+            .collect();
+
+        let formats = [
+            FileFormat::Xlsx,
+            FileFormat::Docx,
+            FileFormat::Pptx,
+            FileFormat::Epub,
+            FileFormat::Pdf,
+            FileFormat::Ai,
+            FileFormat::Csv,
+            FileFormat::Json,
+            FileFormat::Xml,
+            FileFormat::Svg,
+            FileFormat::Zip,
+            FileFormat::Sqlite,
+        ];
+        for fmt in formats {
+            for (label, input) in [("zeros", &zeros), ("noise", &noise)] {
+                let outcome = repair_sheet(fmt, input);
+                assert_eq!(
+                    outcome.report.status,
+                    RepairStatus::Unrecoverable,
+                    "expected Unrecoverable for {fmt:?} on 4 KB {label}, got {:?} (out len={})",
+                    outcome.report.status,
+                    outcome.data.len()
+                );
+                assert!(
+                    !outcome.data.is_empty(),
+                    "expected non-empty output for {fmt:?} on 4 KB {label}"
+                );
+            }
+        }
     }
 }

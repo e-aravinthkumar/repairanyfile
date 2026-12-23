@@ -4,9 +4,9 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Heart } from "lucide-react";
 
-// The donation dialog (and the Razorpay button it injects) is only fetched and
-// rendered after the visitor asks for it, so it never appears in the
-// prerendered HTML and its code is not part of the initial page bundle.
+// The donation dialog is only fetched and rendered after the visitor asks for
+// it, so it never appears in the prerendered HTML and its code is not part of
+// the initial page bundle.
 const loadDonationModal = () => import("@/components/DonationModal");
 const DonationModal = dynamic(
   () => loadDonationModal().then((mod) => mod.DonationModal),

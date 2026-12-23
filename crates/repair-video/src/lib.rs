@@ -140,26 +140,21 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
     }
 
     let (Some(list_pos), Some(type_pos)) = (movi_list_pos, movi_type_pos) else {
-        let status = if issues.is_empty() {
-            RepairStatus::Unrecoverable
-        } else {
-            RepairStatus::PartiallyRepaired
-        };
         issues.push("Missing `LIST movi` chunk inside AVI container".to_string());
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Avi,
-                status,
+                status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
                 plain_summary: "No `LIST movi` media stream chunk was found in this AVI file.".to_string(),
                 original_size: bytes.len(),
-                repaired_size: out.len(),
+                repaired_size: bytes.len(),
                 issues_found: issues,
-                actions_taken: actions,
+                actions_taken: Vec::new(),
                 notes: vec!["Without a `movi` stream chunk, video/audio frames cannot be indexed.".to_string()],
                 recovered_percentage: None,
             },
-            data: out,
+            data: bytes.to_vec(),
         };
     };
 
@@ -1520,5 +1515,36 @@ mod tests {
         assert!(outcome.report.issues_found.iter().any(|i| i.contains("Corrupted `idx1`")));
         let new_ipos = outcome.data.windows(4).rposition(|w| w == b"idx1").unwrap();
         assert_eq!(&outcome.data[new_ipos + 8..new_ipos + 12], b"00dc");
+    }
+
+    #[test]
+    fn rejects_noise_and_zeros_for_all_video_formats() {
+        let zeros = vec![0u8; 4096];
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let noise: Vec<u8> = (0..4096)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state & 0xFF) as u8
+            })
+            .collect();
+
+        for fmt in [
+            FileFormat::Mp4,
+            FileFormat::Mov,
+            FileFormat::M4a,
+            FileFormat::Avi,
+        ] {
+            for (label, input) in [("zeros", &zeros), ("noise", &noise)] {
+                let outcome = repair_video(fmt, input);
+                assert_eq!(
+                    outcome.report.status,
+                    RepairStatus::Unrecoverable,
+                    "expected Unrecoverable for {fmt:?} on 4 KB {label}, got {:?}",
+                    outcome.report.status
+                );
+            }
+        }
     }
 }

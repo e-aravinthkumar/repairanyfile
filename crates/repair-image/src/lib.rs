@@ -1294,7 +1294,39 @@ fn repair_gif(bytes: &[u8]) -> RepairOutcome {
         bytes.to_vec()
     };
 
-    if !out.starts_with(b"GIF87a") && !out.starts_with(b"GIF89a") {
+    let has_gif_magic = out.starts_with(b"GIF87a") || out.starts_with(b"GIF89a");
+    let width = u16::from_le_bytes([out[6], out[7]]);
+    let height = u16::from_le_bytes([out[8], out[9]]);
+    let has_gct = (out[10] & 0x80) != 0;
+    let gct_len = if has_gct {
+        3usize * (1usize << ((out[10] & 0x07) + 1))
+    } else {
+        0
+    };
+    let next_block = out.get(13 + gct_len).copied();
+    let has_gif_structure = width > 0
+        && height > 0
+        && matches!(next_block, Some(0x2C | 0x21 | 0x3B));
+
+    if !has_gif_magic && !has_gif_structure {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Gif,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid GIF header or logical screen structure was found.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Missing GIF87a/GIF89a signature and valid GIF screen/block structure".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["This file does not appear to contain recoverable GIF image data.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
+    if !has_gif_magic {
         out[0..6].copy_from_slice(b"GIF89a");
         issues.push("Missing or corrupted GIF87a/GIF89a header".to_string());
         actions.push("Restored GIF89a header signature".to_string());
@@ -1357,6 +1389,41 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
         };
     }
 
+    let dib_size = u32::from_le_bytes([bytes[14], bytes[15], bytes[16], bytes[17]]);
+    let data_offset = u32::from_le_bytes([bytes[10], bytes[11], bytes[12], bytes[13]]) as usize;
+    let valid_dib_size = matches!(dib_size, 12 | 40 | 52 | 56 | 108 | 124);
+    let min_header_end = 14usize.saturating_add(dib_size as usize);
+    let valid_offset = valid_dib_size && data_offset >= min_header_end && data_offset < bytes.len();
+    let valid_planes = if dib_size >= 40 && bytes.len() >= 28 {
+        u16::from_le_bytes([bytes[26], bytes[27]]) == 1
+    } else {
+        true
+    };
+    let valid_dims = if dib_size >= 40 && bytes.len() >= 26 {
+        i32::from_le_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]) != 0
+            && i32::from_le_bytes([bytes[22], bytes[23], bytes[24], bytes[25]]) != 0
+    } else {
+        true
+    };
+
+    if !valid_dib_size || !valid_offset || !valid_planes || !valid_dims {
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Bmp,
+                status: RepairStatus::Unrecoverable,
+                verification_status: VerificationStatus::Unreadable,
+                plain_summary: "No valid BMP DIB header structure was found.".to_string(),
+                original_size: bytes.len(),
+                repaired_size: bytes.len(),
+                issues_found: vec!["Invalid BMP DIB header size, pixel data offset, or dimensions".to_string()],
+                actions_taken: Vec::new(),
+                notes: vec!["This file does not appear to contain a recoverable BMP bitmap header.".to_string()],
+                recovered_percentage: None,
+            },
+            data: bytes.to_vec(),
+        };
+    }
+
     let mut issues = Vec::new();
     let mut actions = Vec::new();
     let mut out = bytes.to_vec();
@@ -1378,8 +1445,6 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
     }
 
     // Update biSizeImage in BITMAPINFOHEADER (40-byte DIB header) if present
-    let dib_size = u32::from_le_bytes([out[14], out[15], out[16], out[17]]);
-    let data_offset = u32::from_le_bytes([out[10], out[11], out[12], out[13]]) as usize;
     if dib_size >= 40 && out.len() >= 54 && data_offset < out.len() {
         let actual_img_size = (out.len() - data_offset) as u32;
         let current_img_size = u32::from_le_bytes([out[34], out[35], out[36], out[37]]);
@@ -2378,5 +2443,43 @@ mod tests {
         let gif_out = repair_image(FileFormat::Gif, &gif);
         assert_eq!(gif_out.report.status, RepairStatus::Repaired);
         assert!(gif_out.data.starts_with(b"GIF89a"));
+    }
+
+    #[test]
+    fn rejects_noise_and_zeros_for_all_image_formats() {
+        let zeros = vec![0u8; 4096];
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let noise: Vec<u8> = (0..4096)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state & 0xFF) as u8
+            })
+            .collect();
+
+        let formats = [
+            FileFormat::Jpeg,
+            FileFormat::Png,
+            FileFormat::Webp,
+            FileFormat::Gif,
+            FileFormat::Bmp,
+            FileFormat::Tiff,
+            FileFormat::Ico,
+            FileFormat::Heic,
+            FileFormat::Psd,
+            FileFormat::Dng,
+        ];
+        for fmt in formats {
+            for (label, input) in [("zeros", &zeros), ("noise", &noise)] {
+                let outcome = repair_image(fmt, input);
+                assert_eq!(
+                    outcome.report.status,
+                    RepairStatus::Unrecoverable,
+                    "expected Unrecoverable for {fmt:?} on 4 KB {label}, got {:?}",
+                    outcome.report.status
+                );
+            }
+        }
     }
 }
