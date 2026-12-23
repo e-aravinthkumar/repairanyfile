@@ -2723,7 +2723,7 @@ mod tests {
 
     #[test]
     fn preserves_non_english_utf8_and_latin1_csvs() {
-        let tamil = "பெயர்,ஊர்,வயது\nஅரவிந்த்,சென்னை,25\nகுமார்,மதுரை,30\n";
+        let tamil = "பொருள்,விலை,அளவு\nஆப்பிள்,120,5\nவாழை,40,12\n";
         let tamil_out = repair_sheet(FileFormat::Csv, tamil.as_bytes());
         assert_ne!(
             tamil_out.report.status,
