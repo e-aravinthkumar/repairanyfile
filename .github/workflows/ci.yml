@@ -58,27 +58,3 @@ jobs:
       - name: Build static Next.js export
         working-directory: apps/web
         run: npm run build
-
-      - name: Upload static export artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: web-out
-          path: apps/web/out
-
-  deploy:
-    needs: test-and-build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_CLOUDFLARE_DEPLOY == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download static export artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: web-out
-          path: apps/web/out
-
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy apps/web/out --project-name=repairanyfile

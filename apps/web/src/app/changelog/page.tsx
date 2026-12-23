@@ -49,13 +49,13 @@ export default function ChangelogPage() {
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
-                <strong>No More False Success on Noise or Zeros:</strong> Added regression tests across all 28 formats for 4 KB all-zero and random inputs. Tightened structural evidence checks in <code className="font-mono text-xs">GIF</code>, <code className="font-mono text-xs">BMP</code>, <code className="font-mono text-xs">CSV</code>, <code className="font-mono text-xs">JSON</code>, <code className="font-mono text-xs">XML</code>, <code className="font-mono text-xs">SVG</code>, <code className="font-mono text-xs">SQLite</code>, and <code className="font-mono text-xs">AVI</code> so invalid inputs return <em>Unrecoverable</em> with original bytes instead of empty output or fabricated headers.
+                <strong>No More False Success on Noise or Zeros:</strong> Added regression tests across all 28 formats for 4 KB all-zero and random inputs (plus 3,000-input seeded tests across 1 B–8 KB). Tightened structural checks in <code className="font-mono text-xs">GIF</code>, <code className="font-mono text-xs">WebP</code>, <code className="font-mono text-xs">BMP</code>, <code className="font-mono text-xs">ICO</code>, <code className="font-mono text-xs">CSV</code> (preserving Tamil/Chinese UTF-8 and decoding Latin-1 to UTF-8), <code className="font-mono text-xs">JSON</code> (validated with <code className="font-mono text-xs">serde_json</code>), <code className="font-mono text-xs">XML</code>, <code className="font-mono text-xs">SVG</code>, <code className="font-mono text-xs">SQLite</code>, and <code className="font-mono text-xs">AVI</code> so invalid inputs return <em>Unrecoverable</em> with original bytes instead of empty output or fabricated headers.
               </li>
               <li>
                 <strong>Accurate MP4 <code className="font-mono text-xs">moov</code> Copy:</strong> Updated the MP4 format page FAQ, repair list, and limitations to match actual reference-video <code className="font-mono text-xs">moov</code> rebuild support without overpromising.
               </li>
               <li>
-                <strong>Rust MSRV Pinned:</strong> Set <code className="font-mono text-xs">rust-version = &quot;1.97.1&quot;</code> in the workspace <code className="font-mono text-xs">Cargo.toml</code> (1.85 fails to build; 1.97.1+ passes).
+                <strong>Rust MSRV Pinned:</strong> Set <code className="font-mono text-xs">rust-version = &quot;1.89&quot;</code> in the workspace <code className="font-mono text-xs">Cargo.toml</code> (all workspace crates inherit it; 1.85 fails to build while 1.89+ passes).
               </li>
               <li>
                 <strong>Tighter Content Security Policy:</strong> Removed unused Razorpay origins from <code className="font-mono text-xs">security-headers.mjs</code> (setting <code className="font-mono text-xs">frame-src &apos;none&apos;</code>) and updated <code className="font-mono text-xs">/verify</code> and <code className="font-mono text-xs">SupportButton</code> to reflect plain external donation links.

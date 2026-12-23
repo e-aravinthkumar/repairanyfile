@@ -851,13 +851,25 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
 
-    let decoded = String::from_utf8_lossy(bytes);
-    if matches!(decoded, std::borrow::Cow::Owned(_)) {
-        issues.push("Invalid UTF-8 byte sequences found in CSV".to_string());
-        actions.push("Sanitized invalid UTF-8 sequences".to_string());
-    }
-
-    let mut text = decoded.into_owned();
+    let (mut text, decoded_latin1) = match std::str::from_utf8(bytes) {
+        Ok(s) => (s.to_string(), false),
+        Err(_) => {
+            issues.push("Invalid UTF-8 byte sequences found in CSV".to_string());
+            let latin1: String = bytes.iter().map(|&b| b as char).collect();
+            let latin1_ctrl = latin1
+                .chars()
+                .filter(|&c| c.is_control() && !matches!(c, '\t' | '\r' | '\n'))
+                .count();
+            let latin1_total = latin1.chars().count();
+            if latin1_total > 0 && latin1_ctrl == 0 {
+                actions.push("Decoded Latin-1 / ISO-8859-1 CSV text to UTF-8".to_string());
+                (latin1, true)
+            } else {
+                actions.push("Sanitized invalid UTF-8 sequences".to_string());
+                (String::from_utf8_lossy(bytes).into_owned(), false)
+            }
+        }
+    };
     if text.contains('\0') {
         text = text.replace('\0', "");
         issues.push("NUL (0x00) bytes found in CSV".to_string());
@@ -906,23 +918,26 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
     let replacement_chars = out_text.chars().filter(|&c| c == '\u{FFFD}').count();
     let ctrl_chars = out_text
         .chars()
-        .filter(|&c| (c as u32) < 0x20 && !matches!(c, '\t' | '\r' | '\n'))
+        .filter(|&c| c.is_control() && !matches!(c, '\t' | '\r' | '\n'))
         .count();
     let printable_chars = out_text
         .chars()
-        .filter(|&c| c.is_ascii_graphic() || matches!(c, ' ' | '\t' | '\r' | '\n'))
+        .filter(|&c| c != '\u{FFFD}' && (!c.is_control() || matches!(c, '\t' | '\r' | '\n')))
         .count();
     let has_alnum = out_text.chars().any(|c| c.is_alphanumeric());
     let has_delimiter = out_text.chars().any(|c| matches!(c, ',' | ';' | '\t'));
     let non_empty_lines = out_text.lines().filter(|l| !l.trim().is_empty()).count();
+    let valid_encoding = if decoded_latin1 {
+        ctrl_chars == 0 && non_empty_lines >= 2 && has_delimiter
+    } else if total_chars < 64 {
+        replacement_chars == 0 && ctrl_chars == 0
+    } else {
+        replacement_chars * 20 <= total_chars && ctrl_chars * 50 <= total_chars
+    };
     let looks_like_csv = !out_bytes.is_empty()
         && total_chars >= 2
         && has_alnum
-        && if total_chars < 64 {
-            replacement_chars == 0 && ctrl_chars == 0
-        } else {
-            replacement_chars * 20 <= total_chars && ctrl_chars * 50 <= total_chars
-        }
+        && valid_encoding
         && printable_chars * 100 >= total_chars * 85
         && (has_delimiter || non_empty_lines >= 2);
 
@@ -2704,5 +2719,55 @@ mod tests {
                 "expected 0 false successes for {fmt:?} across 3,000 random inputs, got {accepted}"
             );
         }
+    }
+
+    #[test]
+    fn preserves_non_english_utf8_and_latin1_csvs() {
+        let tamil = "பெயர்,ஊர்,வயது\nஅரவிந்த்,சென்னை,25\nகுமார்,மதுரை,30\n";
+        let tamil_out = repair_sheet(FileFormat::Csv, tamil.as_bytes());
+        assert_ne!(
+            tamil_out.report.status,
+            RepairStatus::Unrecoverable,
+            "Tamil UTF-8 CSV should not be rejected, got {:?}",
+            tamil_out.report.status
+        );
+        assert_eq!(tamil_out.report.status, RepairStatus::Healthy);
+
+        let chinese = "姓名,城市\n张三,北京\n李四,上海\n";
+        let chinese_out = repair_sheet(FileFormat::Csv, chinese.as_bytes());
+        assert_ne!(
+            chinese_out.report.status,
+            RepairStatus::Unrecoverable,
+            "Chinese UTF-8 CSV should not be rejected, got {:?}",
+            chinese_out.report.status
+        );
+        assert_eq!(chinese_out.report.status, RepairStatus::Healthy);
+
+        let latin1 = b"Name;City\nJos\xe9;M\xfcnchen\nRen\xe9e;Z\xfcrich\n";
+        let latin1_out = repair_sheet(FileFormat::Csv, latin1);
+        assert_ne!(
+            latin1_out.report.status,
+            RepairStatus::Unrecoverable,
+            "Latin-1 CSV should not be rejected, got {:?}",
+            latin1_out.report.status
+        );
+        let decoded = String::from_utf8(latin1_out.data).expect("repaired Latin-1 CSV should be UTF-8");
+        assert!(decoded.contains("José"), "expected José in decoded output, got {decoded:?}");
+        assert!(decoded.contains("München"), "expected München in decoded output, got {decoded:?}");
+    }
+
+    #[test]
+    fn preserves_tamil_xml_svg_and_json() {
+        let xml = "<catalog><name>அரவிந்த்</name></catalog>";
+        let xml_out = repair_sheet(FileFormat::Xml, xml.as_bytes());
+        assert_ne!(xml_out.report.status, RepairStatus::Unrecoverable);
+
+        let svg = "<svg><text>வணக்கம்</text></svg>";
+        let svg_out = repair_sheet(FileFormat::Svg, svg.as_bytes());
+        assert_ne!(svg_out.report.status, RepairStatus::Unrecoverable);
+
+        let json = "{\"name\":\"அரவிந்த்\",\"city\":\"சென்னை\"}";
+        let json_out = repair_sheet(FileFormat::Json, json.as_bytes());
+        assert_ne!(json_out.report.status, RepairStatus::Unrecoverable);
     }
 }
