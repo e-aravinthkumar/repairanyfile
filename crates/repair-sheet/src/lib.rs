@@ -908,14 +908,23 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
         .chars()
         .filter(|&c| (c as u32) < 0x20 && !matches!(c, '\t' | '\r' | '\n'))
         .count();
-    let has_non_ws = out_text.chars().any(|c| !c.is_whitespace());
+    let printable_chars = out_text
+        .chars()
+        .filter(|&c| c.is_ascii_graphic() || matches!(c, ' ' | '\t' | '\r' | '\n'))
+        .count();
+    let has_alnum = out_text.chars().any(|c| c.is_alphanumeric());
     let has_delimiter = out_text.chars().any(|c| matches!(c, ',' | ';' | '\t'));
+    let non_empty_lines = out_text.lines().filter(|l| !l.trim().is_empty()).count();
     let looks_like_csv = !out_bytes.is_empty()
-        && has_non_ws
-        && total_chars > 0
-        && replacement_chars * 10 <= total_chars
-        && ctrl_chars * 20 <= total_chars
-        && (has_delimiter || out_text.lines().filter(|l| !l.trim().is_empty()).count() >= 1 && out_text.chars().all(|c| !c.is_control() || matches!(c, '\t' | '\r' | '\n')));
+        && total_chars >= 2
+        && has_alnum
+        && if total_chars < 64 {
+            replacement_chars == 0 && ctrl_chars == 0
+        } else {
+            replacement_chars * 20 <= total_chars && ctrl_chars * 50 <= total_chars
+        }
+        && printable_chars * 100 >= total_chars * 85
+        && (has_delimiter || non_empty_lines >= 2);
 
     if !looks_like_csv {
         return RepairOutcome {
@@ -1579,10 +1588,12 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
         || trimmed.starts_with("false")
         || trimmed.starts_with("null");
     let looks_like_json = !out_bytes.is_empty()
-        && total_chars > 0
+        && total_chars >= 2
         && valid_json_start
+        && (total_chars >= 16 || replacement_chars == 0)
         && replacement_chars * 20 <= total_chars
-        && ctrl_chars * 20 <= total_chars;
+        && ctrl_chars * 20 <= total_chars
+        && serde_json::from_str::<serde_json::Value>(out_text).is_ok();
 
     if !looks_like_json {
         return RepairOutcome {
@@ -1590,12 +1601,12 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
                 detected_format: FileFormat::Json,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "No valid JSON structure was found in this file.".to_string(),
+                plain_summary: "No valid or repairable JSON structure was found in this file.".to_string(),
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["File appears to be empty, all-zero, or binary data rather than JSON text".to_string()],
+                issues_found: vec!["Output did not parse as valid JSON after structural repair".to_string()],
                 actions_taken: Vec::new(),
-                notes: vec!["JSON repair requires readable UTF-8 text starting with a JSON value; binary noise and all-zero files cannot be recovered.".to_string()],
+                notes: vec!["JSON repair fixes UTF-8/NUL bytes, BOMs, trailing commas, and unclosed strings/brackets, but cannot turn arbitrary or malformed text into valid JSON.".to_string()],
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
@@ -2642,6 +2653,56 @@ mod tests {
                     "expected non-empty output for {fmt:?} on 4 KB {label}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_json_like_trailing_garbage_and_unclosed_noise() {
+        for bad in [
+            b"1 banana".as_slice(),
+            b"{{{{ not json at all".as_slice(),
+            b"{invalid}".as_slice(),
+            b"null garbage".as_slice(),
+        ] {
+            let outcome = repair_sheet(FileFormat::Json, bad);
+            assert_eq!(
+                outcome.report.status,
+                RepairStatus::Unrecoverable,
+                "expected Unrecoverable for JSON {:?}, got {:?}",
+                String::from_utf8_lossy(bad),
+                outcome.report.status
+            );
+        }
+    }
+
+    #[test]
+    fn seeded_random_inputs_are_rejected_for_csv_and_json() {
+        let mut state = 0xD1B5_4A32_D192_ED03u64;
+        let mut next_u64 = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+
+        for fmt in [FileFormat::Csv, FileFormat::Json, FileFormat::Xml, FileFormat::Svg, FileFormat::Sqlite] {
+            let mut accepted = 0usize;
+            for idx in 0..3000 {
+                let len = if idx % 3 == 0 {
+                    1 + (next_u64() as usize % 64)
+                } else {
+                    65 + (next_u64() as usize % 8127)
+                };
+                let buf: Vec<u8> = (0..len).map(|_| (next_u64() & 0xFF) as u8).collect();
+                let outcome = repair_sheet(fmt, &buf);
+                if outcome.report.status != RepairStatus::Unrecoverable {
+                    accepted += 1;
+                }
+            }
+            assert_eq!(
+                accepted, 0,
+                "expected 0 false successes for {fmt:?} across 3,000 random inputs, got {accepted}"
+            );
         }
     }
 }

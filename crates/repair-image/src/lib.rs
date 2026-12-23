@@ -1197,7 +1197,7 @@ fn repair_webp(bytes: &[u8]) -> RepairOutcome {
         actions.push("Removed incomplete trailing chunk bytes".to_string());
     }
 
-    if !has_image_chunk && bytes.len() > 12 {
+    if !has_image_chunk {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Webp,
@@ -1303,10 +1303,35 @@ fn repair_gif(bytes: &[u8]) -> RepairOutcome {
     } else {
         0
     };
-    let next_block = out.get(13 + gct_len).copied();
-    let has_gif_structure = width > 0
-        && height > 0
-        && matches!(next_block, Some(0x2C | 0x21 | 0x3B));
+    let block_off = 13 + gct_len;
+    let next_block = out.get(block_off).copied();
+    let has_gif_structure = (1..=16_384).contains(&width)
+        && (1..=16_384).contains(&height)
+        && match next_block {
+            Some(0x2C) => {
+                // Valid Image Descriptor: 10 bytes (0x2C, left:u16, top:u16, w:u16, h:u16, packed:u8)
+                out.len() >= block_off + 10 && {
+                    let left = u16::from_le_bytes([out[block_off + 1], out[block_off + 2]]);
+                    let top = u16::from_le_bytes([out[block_off + 3], out[block_off + 4]]);
+                    let iw = u16::from_le_bytes([out[block_off + 5], out[block_off + 6]]);
+                    let ih = u16::from_le_bytes([out[block_off + 7], out[block_off + 8]]);
+                    iw > 0
+                        && ih > 0
+                        && left.saturating_add(iw) <= width
+                        && top.saturating_add(ih) <= height
+                }
+            }
+            Some(0x21) => {
+                // Valid GIF extension introducer + known label and block size
+                match (out.get(block_off + 1).copied(), out.get(block_off + 2).copied()) {
+                    (Some(0xF9), Some(4)) => true,  // Graphic Control Extension
+                    (Some(0xFF), Some(11)) => true, // Application Extension (NETSCAPE2.0, etc.)
+                    (Some(0x01), Some(12)) => true, // Plain Text Extension
+                    _ => false,
+                }
+            }
+            _ => false,
+        };
 
     if !has_gif_magic && !has_gif_structure {
         return RepairOutcome {
@@ -1761,7 +1786,8 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
 
     let reserved = u16::from_le_bytes([out[0], out[1]]);
     let ico_type = u16::from_le_bytes([out[2], out[3]]);
-    if reserved != 0 || (ico_type != 1 && ico_type != 2) {
+    let has_ico_header = reserved == 0 && (ico_type == 1 || ico_type == 2);
+    if !has_ico_header {
         out[0..2].copy_from_slice(&0u16.to_le_bytes());
         out[2..4].copy_from_slice(&1u16.to_le_bytes());
         issues.push("Corrupted ICO ICONDIR header".to_string());
@@ -1779,9 +1805,13 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
         actions.push(format!("Clamped ICO entry count to {count}"));
     }
 
+    let dir_end = 6 + count * 16;
     let mut valid_entries = 0usize;
+    let mut has_recognized_payload = false;
     for idx in 0..count {
         let entry_off = 6 + idx * 16;
+        let entry_reserved = out[entry_off + 3];
+        let bit_count = u16::from_le_bytes([out[entry_off + 6], out[entry_off + 7]]);
         let bytes_in_res = u32::from_le_bytes([
             out[entry_off + 8],
             out[entry_off + 9],
@@ -1795,8 +1825,17 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
             out[entry_off + 15],
         ]) as usize;
 
-        if img_offset >= out.len() {
+        let valid_bpp = matches!(bit_count, 0 | 1 | 2 | 4 | 8 | 16 | 24 | 32);
+        if entry_reserved != 0 || !valid_bpp || img_offset < dir_end || img_offset >= out.len() {
             continue;
+        }
+        let payload = &out[img_offset..];
+        let is_png = payload.len() >= 8
+            && payload[..8] == [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let is_dib = payload.len() >= 40
+            && u32::from_le_bytes([payload[0], payload[1], payload[2], payload[3]]) == 40;
+        if is_png || is_dib {
+            has_recognized_payload = true;
         }
         valid_entries += 1;
         let available = out.len() - img_offset;
@@ -1881,7 +1920,7 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    if count == 0 || valid_entries == 0 {
+    if count == 0 || valid_entries == 0 || (!has_ico_header && !has_recognized_payload) {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Ico,
@@ -2214,8 +2253,8 @@ mod tests {
         ico.extend_from_slice(&[16, 16, 0, 0, 1, 0, 32, 0]);
         ico.extend_from_slice(&500u32.to_le_bytes());
         ico.extend_from_slice(&22u32.to_le_bytes());
-        // 8 bytes of image data
-        ico.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        // 8 bytes of image data (PNG header signature)
+        ico.extend_from_slice(&PNG_SIG);
 
         let outcome = repair_image(FileFormat::Ico, &ico);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
@@ -2480,6 +2519,43 @@ mod tests {
                     outcome.report.status
                 );
             }
+        }
+    }
+
+    #[test]
+    fn seeded_random_inputs_are_rejected_across_sizes() {
+        let mut state = 0xD1B5_4A32_D192_ED03u64;
+        let mut next_u64 = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+
+        let formats = [
+            FileFormat::Gif,
+            FileFormat::Webp,
+            FileFormat::Ico,
+            FileFormat::Bmp,
+        ];
+        for fmt in formats {
+            let mut accepted = 0usize;
+            for idx in 0..3000 {
+                let len = if idx % 3 == 0 {
+                    1 + (next_u64() as usize % 64)
+                } else {
+                    65 + (next_u64() as usize % 8127)
+                };
+                let buf: Vec<u8> = (0..len).map(|_| (next_u64() & 0xFF) as u8).collect();
+                let outcome = repair_image(fmt, &buf);
+                if outcome.report.status != RepairStatus::Unrecoverable {
+                    accepted += 1;
+                }
+            }
+            assert_eq!(
+                accepted, 0,
+                "expected 0 false successes for {fmt:?} across 3,000 random inputs, got {accepted}"
+            );
         }
     }
 }
