@@ -374,6 +374,358 @@ fn has_valid_eocd(bytes: &[u8]) -> bool {
     true
 }
 
+/// One entry read back from a (valid) Central Directory, used for post-repair verification.
+struct CdEntry {
+    name: String,
+    flags: u16,
+    method: u16,
+    crc32: u32,
+    uncomp_size: usize,
+    payload: std::ops::Range<usize>,
+}
+
+/// Reads the Central Directory of an archive whose EOCD is already valid.
+fn read_central_directory(bytes: &[u8]) -> Option<Vec<CdEntry>> {
+    let eocd_pos = bytes.windows(4).rposition(|w| w == EOCD_SIG)?;
+    let rd16 = |o: usize| -> Option<usize> {
+        Some(u16::from_le_bytes([*bytes.get(o)?, *bytes.get(o + 1)?]) as usize)
+    };
+    let rd32 = |o: usize| -> Option<usize> {
+        let s = bytes.get(o..o + 4)?;
+        Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize)
+    };
+    let total = rd16(eocd_pos + 10)?;
+    let mut cursor = rd32(eocd_pos + 16)?;
+    let mut entries = Vec::with_capacity(total);
+    for _ in 0..total {
+        if bytes.get(cursor..cursor + 4)? != CENTRAL_DIR_SIG {
+            return None;
+        }
+        let flags = rd16(cursor + 8)? as u16;
+        let method = rd16(cursor + 10)? as u16;
+        let crc32 = rd32(cursor + 16)? as u32;
+        let comp = rd32(cursor + 20)?;
+        let uncomp = rd32(cursor + 24)?;
+        let nlen = rd16(cursor + 28)?;
+        let elen = rd16(cursor + 30)?;
+        let clen = rd16(cursor + 32)?;
+        let local = rd32(cursor + 42)?;
+        let name = String::from_utf8_lossy(bytes.get(cursor + 46..cursor + 46 + nlen)?).into_owned();
+        if bytes.get(local..local + 4)? != LOCAL_FILE_SIG {
+            return None;
+        }
+        let start = local + 30 + rd16(local + 26)? + rd16(local + 28)?;
+        let end = start.checked_add(comp)?;
+        if end > bytes.len() {
+            return None;
+        }
+        entries.push(CdEntry {
+            name,
+            flags,
+            method,
+            crc32,
+            uncomp_size: uncomp,
+            payload: start..end,
+        });
+        cursor = cursor + 46 + nlen + elen + clen;
+    }
+    Some(entries)
+}
+
+/// Largest single entry we inflate for CRC verification (keeps WASM memory bounded).
+const ZIP_VERIFY_MAX_ENTRY: usize = 64 * 1024 * 1024;
+
+/// Decodes a stored/deflated entry payload; `None` when the method is unsupported or too large.
+fn decode_zip_payload(entry: &CdEntry, payload: &[u8]) -> Option<Result<Vec<u8>, ()>> {
+    match entry.method {
+        0 => Some(Ok(payload.to_vec())),
+        8 => {
+            if entry.uncomp_size > ZIP_VERIFY_MAX_ENTRY {
+                return None;
+            }
+            let limit = entry.uncomp_size.max(1);
+            Some(
+                miniz_oxide::inflate::decompress_to_vec_with_limit(payload, limit)
+                    .map_err(|_| ()),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// Strict well-formedness check used for OOXML parts and XML/SVG verification:
+/// every closing tag must match the innermost open tag, there must be exactly one
+/// root element, and no non-whitespace text may appear outside it.
+fn xml_is_strictly_balanced(xml: &str) -> bool {
+    let mut stack: Vec<&str> = Vec::new();
+    let mut roots = 0usize;
+    let mut cursor = 0usize;
+    let bytes = xml.as_bytes();
+    while cursor < xml.len() {
+        let Some(lt_rel) = xml[cursor..].find('<') else {
+            return stack.is_empty() && roots == 1 && xml[cursor..].trim().is_empty();
+        };
+        let lt = cursor + lt_rel;
+        if stack.is_empty() && !xml[cursor..lt].trim_start_matches('\u{FEFF}').trim().is_empty() {
+            return false;
+        }
+        let rest = &xml[lt..];
+        if rest.starts_with("<!--") {
+            let Some(end) = rest.find("-->") else { return false };
+            cursor = lt + end + 3;
+            continue;
+        }
+        if rest.starts_with("<![CDATA[") {
+            if stack.is_empty() {
+                return false;
+            }
+            let Some(end) = rest.find("]]>") else { return false };
+            cursor = lt + end + 3;
+            continue;
+        }
+        if rest.starts_with("<?") {
+            let Some(end) = rest.find("?>") else { return false };
+            cursor = lt + end + 2;
+            continue;
+        }
+        // Find the end of the tag, honouring quoted attribute values.
+        let mut i = lt + 1;
+        let mut quote: Option<u8> = None;
+        while i < bytes.len() {
+            let b = bytes[i];
+            match quote {
+                Some(q) if b == q => quote = None,
+                Some(_) => {}
+                None if b == b'"' || b == b'\'' => quote = Some(b),
+                None if b == b'>' => break,
+                None if b == b'<' => return false,
+                None => {}
+            }
+            i += 1;
+        }
+        if i >= bytes.len() {
+            return false;
+        }
+        let inner = &xml[lt + 1..i];
+        cursor = i + 1;
+        if inner.starts_with('!') {
+            // DOCTYPE (without internal subset brackets containing '>' handled conservatively)
+            if !stack.is_empty() || roots > 0 {
+                return false;
+            }
+            continue;
+        }
+        let name_of = |s: &str| -> String {
+            s.split(|c: char| c.is_whitespace() || c == '/')
+                .next()
+                .unwrap_or("")
+                .to_string()
+        };
+        let valid_name = |n: &str| {
+            let mut ch = n.chars();
+            matches!(ch.next(), Some(c) if c.is_alphabetic() || c == '_' || c == ':')
+                && ch.all(|c| c.is_alphanumeric() || matches!(c, '_' | ':' | '.' | '-'))
+        };
+        if let Some(closing) = inner.strip_prefix('/') {
+            let name = closing.trim();
+            match stack.pop() {
+                Some(open) if open == name => {}
+                _ => return false,
+            }
+        } else {
+            let self_closing = inner.ends_with('/');
+            let name = name_of(inner);
+            if !valid_name(&name) {
+                return false;
+            }
+            if stack.is_empty() {
+                roots += 1;
+                if roots > 1 {
+                    return false;
+                }
+            }
+            if !self_closing {
+                // SAFETY of lifetime: slice the name from the source text.
+                let start = lt + 1;
+                stack.push(&xml[start..start + name.len()]);
+            }
+        }
+    }
+    stack.is_empty() && roots == 1
+}
+
+/// Post-repair verification for ZIP-based containers. Walks the Central Directory of the
+/// output, rejects encrypted entries, inflates deflated entries to check CRC-32, and for
+/// DOCX/XLSX/PPTX verifies the mandatory OOXML parts. Adjusts status/verification in place.
+fn verify_zip_outcome(format: FileFormat, outcome: &mut RepairOutcome) {
+    if outcome.report.status == RepairStatus::Unrecoverable {
+        return;
+    }
+    let Some(entries) = read_central_directory(&outcome.data) else {
+        outcome.report.verification_status = VerificationStatus::ContainerOnly;
+        return;
+    };
+    let report = &mut outcome.report;
+
+    let encrypted: Vec<&str> = entries
+        .iter()
+        .filter(|e| e.flags & 0x0001 != 0)
+        .map(|e| e.name.as_str())
+        .collect();
+    if !encrypted.is_empty() {
+        report.status = RepairStatus::Unrecoverable;
+        report.verification_status = VerificationStatus::Unreadable;
+        report.recovered_percentage = None;
+        report.issues_found.push(format!(
+            "{} of {} archive entr{} encrypted (general-purpose flag bit 0 set), e.g. `{}`",
+            encrypted.len(),
+            entries.len(),
+            if encrypted.len() == 1 { "y is" } else { "ies are" },
+            encrypted[0]
+        ));
+        report.notes.push(
+            "This archive is encrypted / password-protected. Its contents cannot be verified or repaired without the password, so it was not marked as repaired."
+                .to_string(),
+        );
+        report.plain_summary =
+            "Archive is encrypted (password-protected); contents cannot be verified or repaired."
+                .to_string();
+        return;
+    }
+
+    let mut crc_failed: Vec<String> = Vec::new();
+    let mut verified = 0usize;
+    let mut unverified = 0usize;
+    let mut decoded_parts: Vec<(String, Option<String>)> = Vec::new();
+    let is_ooxml = matches!(format, FileFormat::Docx | FileFormat::Xlsx | FileFormat::Pptx);
+    for entry in &entries {
+        let payload = &outcome.data[entry.payload.clone()];
+        let Some(decoded) = decode_zip_payload(entry, payload) else {
+            unverified += 1;
+            continue;
+        };
+        match decoded {
+            Err(()) => crc_failed.push(entry.name.clone()),
+            Ok(data) => {
+                if data.len() != entry.uncomp_size && entry.method == 8 {
+                    crc_failed.push(entry.name.clone());
+                    continue;
+                }
+                if entry.crc32 == 0 && !data.is_empty() {
+                    // CRC not recorded (e.g. hand-built or streamed archives): cannot verify.
+                    unverified += 1;
+                } else if crc32fast::hash(&data) != entry.crc32 {
+                    crc_failed.push(entry.name.clone());
+                    continue;
+                } else {
+                    verified += 1;
+                }
+                if is_ooxml && (entry.name.ends_with(".xml") || entry.name.ends_with(".rels")) {
+                    decoded_parts.push((entry.name.clone(), String::from_utf8(data).ok()));
+                }
+            }
+        }
+    }
+
+    let mut downgrade = false;
+    if !crc_failed.is_empty() {
+        downgrade = true;
+        report.issues_found.push(format!(
+            "{} entr{} failed decompression/CRC-32 verification (e.g. `{}`)",
+            crc_failed.len(),
+            if crc_failed.len() == 1 { "y" } else { "ies" },
+            crc_failed[0]
+        ));
+        report.notes.push(
+            "Some entries could not be decompressed or did not match their CRC-32; those files inside the archive are damaged."
+                .to_string(),
+        );
+    }
+
+    let mut ooxml_ok = true;
+    if is_ooxml {
+        let main_part = match format {
+            FileFormat::Docx => "word/document.xml",
+            FileFormat::Xlsx => "xl/workbook.xml",
+            _ => "ppt/presentation.xml",
+        };
+        let label = match format {
+            FileFormat::Docx => "DOCX",
+            FileFormat::Xlsx => "XLSX",
+            _ => "PPTX",
+        };
+        let has_name = |n: &str| entries.iter().any(|e| e.name == n);
+        if !has_name(main_part) {
+            report.status = RepairStatus::Unrecoverable;
+            report.verification_status = VerificationStatus::Unreadable;
+            report.recovered_percentage = None;
+            report.issues_found.push(format!(
+                "Required {label} main part `{main_part}` is missing; this is not a {label} document"
+            ));
+            report.notes.push(format!(
+                "The archive does not contain `{main_part}`, so it cannot be opened as a {label} file (it may be a plain ZIP or a different Office type)."
+            ));
+            report.plain_summary =
+                format!("Archive is not a valid {label} document (missing `{main_part}`).");
+            return;
+        }
+        for required in ["[Content_Types].xml", "_rels/.rels", main_part] {
+            if !has_name(required) {
+                ooxml_ok = false;
+                report
+                    .issues_found
+                    .push(format!("Required {label} part `{required}` is missing"));
+                continue;
+            }
+            let part = decoded_parts.iter().find(|(n, _)| n == required);
+            match part {
+                Some((_, Some(text))) if xml_is_strictly_balanced(text) => {}
+                Some((_, Some(_))) => {
+                    ooxml_ok = false;
+                    report.issues_found.push(format!(
+                        "{label} part `{required}` is not well-formed XML"
+                    ));
+                }
+                _ => {
+                    ooxml_ok = false;
+                    report.issues_found.push(format!(
+                        "{label} part `{required}` could not be decoded for XML verification"
+                    ));
+                }
+            }
+        }
+        if !ooxml_ok {
+            downgrade = true;
+            report.notes.push(format!(
+                "Mandatory {label} parts are missing or malformed, so Office apps may refuse to open the file even though the ZIP structure was rebuilt."
+            ));
+        } else {
+            report.actions_taken.push(format!(
+                "Verified `[Content_Types].xml`, `_rels/.rels`, and `{main_part}` exist and are well-formed XML"
+            ));
+        }
+    }
+
+    if downgrade {
+        if matches!(report.status, RepairStatus::Healthy | RepairStatus::Repaired) {
+            report.status = RepairStatus::PartiallyRepaired;
+            report.plain_summary = format!(
+                "{} Some contents failed strict verification (see details).",
+                report.plain_summary.trim_end_matches('.')
+            );
+        }
+        report.verification_status = VerificationStatus::ContainerOnly;
+    } else if unverified == 0 && verified > 0 {
+        report.verification_status = VerificationStatus::VerifiedDecodable;
+        report.actions_taken.push(format!(
+            "Decompressed all {verified} entr{} and verified CRC-32",
+            if verified == 1 { "y" } else { "ies" }
+        ));
+    } else {
+        report.verification_status = VerificationStatus::ContainerOnly;
+    }
+}
+
 fn parse_epub_entries(bytes: &[u8]) -> (bool, bool, Vec<String>) {
     let mut issues = Vec::new();
     let mut first_is_valid_mimetype = false;
@@ -495,6 +847,12 @@ fn repair_ai(bytes: &[u8]) -> RepairOutcome {
 /// Carves Local File Headers (`PK\x03\x04`) and rebuilds the ZIP Central Directory & EOCD
 /// when missing or truncated (common in corrupted `.xlsx`, `.docx`, `.zip` files).
 fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
+    let mut outcome = repair_zip_container_structure(format, bytes);
+    verify_zip_outcome(format, &mut outcome);
+    outcome
+}
+
+fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     const ZIP64_EOCD_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x06];
     const ZIP64_LOCATOR_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x07];
     let has_zip64 = bytes
@@ -847,6 +1205,74 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+/// Quote-aware structural check that rows share a consistent delimiter, or, for a
+/// single-column file, that rows look like short values rather than prose sentences.
+fn csv_has_consistent_structure(text: &str) -> bool {
+    const DELIMS: [char; 4] = [',', ';', '\t', '|'];
+    let mut records: Vec<([usize; 4], String)> = Vec::new();
+    let mut counts = [0usize; 4];
+    let mut current = String::new();
+    let mut in_quotes = false;
+    for ch in text.chars() {
+        if ch == '"' {
+            in_quotes = !in_quotes;
+        }
+        if !in_quotes {
+            if ch == '\n' {
+                if !current.trim().is_empty() {
+                    records.push((counts, std::mem::take(&mut current)));
+                }
+                current.clear();
+                counts = [0; 4];
+                continue;
+            }
+            if let Some(i) = DELIMS.iter().position(|&d| d == ch) {
+                counts[i] += 1;
+            }
+        }
+        current.push(ch);
+    }
+    if !current.trim().is_empty() {
+        records.push((counts, current));
+    }
+    if records.is_empty() {
+        return false;
+    }
+    let n = records.len();
+    for d in 0..DELIMS.len() {
+        // Most frequent non-zero per-row delimiter count.
+        let mut tally: Vec<(usize, usize)> = Vec::new();
+        for (c, _) in &records {
+            if c[d] == 0 {
+                continue;
+            }
+            match tally.iter_mut().find(|(k, _)| *k == c[d]) {
+                Some((_, v)) => *v += 1,
+                None => tally.push((c[d], 1)),
+            }
+        }
+        if let Some(&(_, freq)) = tally.iter().max_by_key(|(_, v)| *v) {
+            if freq * 10 >= n * 6 {
+                return true;
+            }
+        }
+    }
+    // Single-column data: needs several rows of short, non-sentence values.
+    if n < 2 {
+        return false;
+    }
+    let prose_rows = records
+        .iter()
+        .filter(|(_, row)| {
+            let words = row.split_whitespace().count();
+            let t = row.trim_end();
+            words >= 8 || (words >= 4 && t.ends_with(['.', '!', '?']))
+        })
+        .count();
+    let avg_len = records.iter().map(|(_, r)| r.chars().count()).sum::<usize>() / n;
+    prose_rows * 5 <= n && avg_len <= 100
+}
+
 fn repair_csv(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
@@ -940,6 +1366,38 @@ fn repair_csv(bytes: &[u8]) -> RepairOutcome {
         && valid_encoding
         && printable_chars * 100 >= total_chars * 85
         && (has_delimiter || non_empty_lines >= 2);
+
+    if looks_like_csv && starts_with_markup_page(out_text) {
+        return unrecoverable_text(
+            FileFormat::Csv,
+            bytes,
+            "This file is an HTML/XML page, not CSV.",
+            "Content starts with HTML/XML/script markup (e.g. a download error page) instead of CSV rows".to_string(),
+            "The download may have saved an error page instead of the real CSV file; re-download the original.".to_string(),
+        );
+    }
+    let trimmed_csv = out_text.trim_start_matches('\u{FEFF}').trim_start();
+    if looks_like_csv
+        && (trimmed_csv.starts_with('{') || trimmed_csv.starts_with('['))
+        && serde_json::from_str::<serde_json::Value>(trimmed_csv).is_ok()
+    {
+        return unrecoverable_text(
+            FileFormat::Csv,
+            bytes,
+            "This file is JSON, not CSV.",
+            "Content parses as a JSON document (e.g. an API error response) rather than CSV rows".to_string(),
+            "Open it as a .json file instead, or re-download the original CSV.".to_string(),
+        );
+    }
+    if looks_like_csv && !csv_has_consistent_structure(out_text) {
+        return unrecoverable_text(
+            FileFormat::Csv,
+            bytes,
+            "No consistent CSV columns were found; the file looks like plain text, not a spreadsheet.",
+            "Rows do not share a consistent delimiter and read like prose rather than tabular values".to_string(),
+            "CSV repair needs rows separated by a consistent delimiter (comma, semicolon, tab, or pipe).".to_string(),
+        );
+    }
 
     if !looks_like_csv {
         return RepairOutcome {
@@ -1223,6 +1681,103 @@ fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) 
     (objs, root_obj)
 }
 
+/// True when the PDF declares an `/Encrypt` dictionary (password-protected / DRM'd PDF).
+/// `/EncryptMetadata` and similar longer names are not matched.
+fn pdf_has_encrypt(bytes: &[u8]) -> bool {
+    const KEY: &[u8] = b"/Encrypt";
+    let mut start = 0usize;
+    while let Some(rel) = bytes[start..].windows(KEY.len()).position(|w| w == KEY) {
+        let pos = start + rel;
+        let next = bytes.get(pos + KEY.len()).copied();
+        if !matches!(next, Some(b) if b.is_ascii_alphanumeric()) {
+            return true;
+        }
+        start = pos + 1;
+    }
+    false
+}
+
+/// Parses an unsigned integer token following `key` (skipping PDF whitespace) inside `body`.
+fn pdf_int_after(body: &[u8], key: &[u8]) -> Option<i64> {
+    let mut search = 0usize;
+    while let Some(rel) = body[search..].windows(key.len()).position(|w| w == key) {
+        let mut i = search + rel + key.len();
+        if matches!(body.get(i), Some(b) if b.is_ascii_alphanumeric()) {
+            search = i;
+            continue;
+        }
+        while i < body.len() && is_pdf_delim_or_ws(body[i]) {
+            i += 1;
+        }
+        let start = i;
+        if body.get(i) == Some(&b'-') {
+            i += 1;
+        }
+        while i < body.len() && body[i].is_ascii_digit() {
+            i += 1;
+        }
+        return std::str::from_utf8(&body[start..i]).ok()?.parse().ok();
+    }
+    None
+}
+
+/// Returns the dictionary body (up to `endobj`/`stream`) of the last definition of object `num`.
+fn pdf_object_body<'a>(bytes: &'a [u8], objs: &[(usize, u16, usize)], num: usize) -> Option<&'a [u8]> {
+    let (_, _, off) = objs.iter().rev().find(|(n, _, _)| *n == num)?;
+    let rest = &bytes[*off..];
+    let end = rest
+        .windows(6)
+        .position(|w| w == b"endobj" || w == b"stream")
+        .unwrap_or(rest.len().min(4096));
+    Some(&rest[..end])
+}
+
+enum PdfStructure {
+    /// Catalog, page tree with `/Count > 0`, and classic xref offsets all verified.
+    Verified,
+    /// Uses compressed object/xref streams, so objects cannot be checked without inflating.
+    Inconclusive,
+    /// Classic PDF that fails a strict structural check (reason given).
+    Failed(String),
+}
+
+fn pdf_structure_check(bytes: &[u8]) -> PdfStructure {
+    let (objs, root) = parse_pdf_objects(bytes);
+    let compressed = bytes.windows(7).any(|w| w == b"/ObjStm") || bytes.windows(5).any(|w| w == b"/XRef");
+    let fail = |reason: &str| {
+        if compressed {
+            PdfStructure::Inconclusive
+        } else {
+            PdfStructure::Failed(reason.to_string())
+        }
+    };
+    let Some(root) = root else {
+        return fail("No `/Type /Catalog` root object found");
+    };
+    let Some(catalog) = pdf_object_body(bytes, &objs, root) else {
+        return fail("Catalog object body could not be read");
+    };
+    let Some(pages_num) = pdf_int_after(catalog, b"/Pages") else {
+        return fail("Catalog has no `/Pages` page-tree reference");
+    };
+    let Some(pages) = usize::try_from(pages_num).ok().and_then(|n| pdf_object_body(bytes, &objs, n)) else {
+        return fail("Referenced `/Pages` object is missing");
+    };
+    match pdf_int_after(pages, b"/Count") {
+        Some(c) if c > 0 => {}
+        Some(_) => return fail("Page tree `/Count` is 0 (document has no pages)"),
+        None => return fail("Page tree has no `/Count` entry"),
+    }
+    if compressed {
+        // Offsets inside cross-reference streams are not validated here.
+        return PdfStructure::Inconclusive;
+    }
+    if !pdf_has_valid_tail(bytes) {
+        return PdfStructure::Failed("Cross-reference offsets do not point to `N G obj` headers".to_string());
+    }
+    PdfStructure::Verified
+}
+
 fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
@@ -1296,6 +1851,16 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
             },
             data: bytes.to_vec(),
         };
+    }
+
+    if pdf_has_encrypt(&out) {
+        return unrecoverable_text(
+            FileFormat::Pdf,
+            bytes,
+            "This PDF is password-protected (encrypted); it was not modified.",
+            "PDF declares an `/Encrypt` dictionary (password-protected / encrypted content)".to_string(),
+            "This PDF is password-protected. Encrypted object streams cannot be verified or rebuilt without the password; open it with the password and re-save an unencrypted copy, then try again.".to_string(),
+        );
     }
 
     // Trim truncated incremental update bytes trailing after the last valid `%%EOF`.
@@ -1448,6 +2013,27 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         RepairStatus::PartiallyRepaired
     };
 
+    let mut status = status;
+    let mut verification_status = VerificationStatus::ContainerOnly;
+    match pdf_structure_check(&out) {
+        PdfStructure::Verified => {
+            if matches!(status, RepairStatus::Healthy | RepairStatus::Repaired) {
+                verification_status = VerificationStatus::VerifiedDecodable;
+                actions.push("Verified `/Catalog`, `/Pages` with `/Count > 0`, and xref offsets point to real `N G obj` headers".to_string());
+            }
+        }
+        PdfStructure::Inconclusive => {
+            notes.push("Object structure is stored in compressed streams, so the page tree was not independently verified.".to_string());
+        }
+        PdfStructure::Failed(reason) => {
+            issues.push(format!("Strict PDF structure check failed: {reason}"));
+            notes.push("The rebuilt file has valid PDF markers, but its document structure (catalog/page tree/xref) is incomplete, so viewers may show no pages.".to_string());
+            if status == RepairStatus::Repaired {
+                status = RepairStatus::PartiallyRepaired;
+            }
+        }
+    }
+
     let (plain_summary, recovered_percentage) = match status {
         RepairStatus::Healthy => (
             "PDF header, index table, and end marker are already valid.".to_string(),
@@ -1471,7 +2057,7 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Pdf,
             status,
-            verification_status: VerificationStatus::ContainerOnly,
+            verification_status,
             plain_summary,
             original_size: bytes.len(),
             repaired_size: out.len(),
@@ -1484,12 +2070,35 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+/// True when text (after BOM/whitespace) opens like an HTML/XML document or script tag.
+fn starts_with_markup_page(text: &str) -> bool {
+    let head: String = text
+        .trim_start_matches('\u{FEFF}')
+        .trim_start()
+        .chars()
+        .take(16)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    ["<!doctype", "<html", "<?xml", "<xml", "<script", "<head", "<body"]
+        .iter()
+        .any(|p| head.starts_with(p))
+}
+
 fn repair_json(bytes: &[u8]) -> RepairOutcome {
     let mut issues = Vec::new();
     let mut actions = Vec::new();
     let mut notes = Vec::new();
 
     let decoded = String::from_utf8_lossy(bytes);
+    if starts_with_markup_page(&decoded) {
+        return unrecoverable_text(
+            FileFormat::Json,
+            bytes,
+            "This file is an HTML/XML page, not JSON.",
+            "Content starts with HTML/XML markup (e.g. a download error page) instead of JSON".to_string(),
+            "The download may have saved an error page instead of the real JSON file; re-download the original.".to_string(),
+        );
+    }
     if matches!(decoded, std::borrow::Cow::Owned(_)) {
         issues.push("Invalid UTF-8 byte sequences found in JSON".to_string());
         actions.push("Sanitized invalid UTF-8 sequences".to_string());
@@ -1640,7 +2249,8 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
         report: RepairReport {
             detected_format: FileFormat::Json,
             status,
-            verification_status: VerificationStatus::ContainerOnly,
+            // `looks_like_json` above already required serde_json to parse the output.
+            verification_status: VerificationStatus::VerifiedDecodable,
             plain_summary: if status == RepairStatus::Healthy {
                 "JSON structure and encoding are already valid.".to_string()
             } else {
@@ -1654,6 +2264,77 @@ fn repair_json(bytes: &[u8]) -> RepairOutcome {
             recovered_percentage: Some(100.0),
         },
         data: out_bytes,
+    }
+}
+
+/// Returns the name of the first element in a markup document, skipping BOM, whitespace,
+/// processing instructions, comments, and DOCTYPE declarations.
+fn markup_root_element_name(text: &str) -> Option<&str> {
+    let mut rest = text.trim_start_matches('\u{FEFF}').trim_start();
+    loop {
+        if rest.starts_with("<?") {
+            rest = rest[rest.find("?>")? + 2..].trim_start();
+        } else if rest.starts_with("<!--") {
+            rest = rest[rest.find("-->")? + 3..].trim_start();
+        } else if rest.starts_with("<!") {
+            rest = rest[rest.find('>')? + 1..].trim_start();
+        } else if let Some(after) = rest.strip_prefix('<') {
+            let end = after
+                .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+                .unwrap_or(after.len());
+            let name = &after[..end];
+            return if name.is_empty() { None } else { Some(name) };
+        } else {
+            return None;
+        }
+    }
+}
+
+/// True when the text is an (X)HTML page rather than generic XML: an HTML5 doctype, or an
+/// `<html>`/`<head>`/`<body>` root that does not declare the XHTML namespace.
+fn looks_like_html_page(text: &str) -> bool {
+    let head: String = text
+        .trim_start_matches('\u{FEFF}')
+        .trim_start()
+        .chars()
+        .take(512)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let xhtml_ns = head.contains("http://www.w3.org/1999/xhtml");
+    if head.starts_with("<!doctype html") && !xhtml_ns {
+        return true;
+    }
+    match markup_root_element_name(text) {
+        Some(root) => {
+            let local = root.rsplit(':').next().unwrap_or(root).to_ascii_lowercase();
+            matches!(local.as_str(), "html" | "head" | "body") && !xhtml_ns
+        }
+        None => false,
+    }
+}
+
+/// Builds an `Unrecoverable` report for text-based formats.
+fn unrecoverable_text(
+    format: FileFormat,
+    bytes: &[u8],
+    summary: &str,
+    issue: String,
+    note: String,
+) -> RepairOutcome {
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: format,
+            status: RepairStatus::Unrecoverable,
+            verification_status: VerificationStatus::Unreadable,
+            plain_summary: summary.to_string(),
+            original_size: bytes.len(),
+            repaired_size: bytes.len(),
+            issues_found: vec![issue],
+            actions_taken: Vec::new(),
+            notes: vec![note],
+            recovered_percentage: None,
+        },
+        data: bytes.to_vec(),
     }
 }
 
@@ -1791,6 +2472,30 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         };
     }
 
+    if looks_like_html_page(out_text) {
+        return unrecoverable_text(
+            format,
+            bytes,
+            &format!("This file is an HTML web page, not {label}."),
+            format!("Content is an HTML page (e.g. a download error page), not {label} markup"),
+            format!("HTML pages are not valid {label}. The download may have saved an error page instead of the real file; re-download the original."),
+        );
+    }
+    if format == FileFormat::Svg {
+        let root = markup_root_element_name(out_text).unwrap_or("");
+        let local = root.rsplit(':').next().unwrap_or(root);
+        if local != "svg" {
+            return unrecoverable_text(
+                format,
+                bytes,
+                "No `<svg>` root element was found; this is not an SVG image.",
+                format!("SVG root element is `<{root}>` instead of `<svg>`"),
+                "A valid SVG document must have `<svg>` as its root element.".to_string(),
+            );
+        }
+    }
+    let strictly_balanced = xml_is_strictly_balanced(out_text);
+
     let status = if issues.is_empty() {
         actions.push(format!("Verified {label} UTF-8 encoding and tag balance"));
         notes.push(format!("{label} encoding and tag structure are already valid."));
@@ -1803,7 +2508,11 @@ fn repair_markup(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
         report: RepairReport {
             detected_format: format,
             status,
-            verification_status: VerificationStatus::ContainerOnly,
+            verification_status: if strictly_balanced {
+                VerificationStatus::VerifiedDecodable
+            } else {
+                VerificationStatus::ContainerOnly
+            },
             plain_summary: if status == RepairStatus::Healthy {
                 format!("{label} structure and encoding are already valid.")
             } else {
@@ -1841,6 +2550,51 @@ fn infer_sqlite_page_size(len: usize) -> usize {
         }
     }
     4096
+}
+
+/// Validates a SQLite B-tree page header at `hdr_off` within `page` (`page` starts at the
+/// page boundary; for page 1 `hdr_off` is 100). Checks the page type, the cell-pointer
+/// array bounds, every cell pointer, and (for interior pages) the right-most child pointer.
+fn sqlite_btree_page_ok(page: &[u8], hdr_off: usize, usable: usize, page_count: u32, allowed: &[u8]) -> bool {
+    let Some(&ptype) = page.get(hdr_off) else {
+        return false;
+    };
+    if !allowed.contains(&ptype) {
+        return false;
+    }
+    let interior = matches!(ptype, 0x02 | 0x05);
+    let hdr_len = if interior { 12 } else { 8 };
+    let rd16 = |o: usize| -> Option<usize> { Some(u16::from_be_bytes([*page.get(o)?, *page.get(o + 1)?]) as usize) };
+    let (Some(ncells), Some(raw_content)) = (rd16(hdr_off + 3), rd16(hdr_off + 5)) else {
+        return false;
+    };
+    let content_start = if raw_content == 0 { 65_536 } else { raw_content };
+    let ptr_start = hdr_off + hdr_len;
+    let ptr_end = ptr_start + 2 * ncells;
+    if ptr_end > usable || ptr_end > page.len() || content_start > usable.max(page.len()) {
+        return false;
+    }
+    if ncells > 0 && content_start < ptr_end {
+        return false;
+    }
+    for i in 0..ncells {
+        let Some(ptr) = rd16(ptr_start + 2 * i) else {
+            return false;
+        };
+        if ptr < ptr_end || ptr >= usable {
+            return false;
+        }
+    }
+    if interior {
+        let Some(right) = page.get(hdr_off + 8..hdr_off + 12) else {
+            return false;
+        };
+        let right = u32::from_be_bytes([right[0], right[1], right[2], right[3]]);
+        if right < 2 || right > page_count {
+            return false;
+        }
+    }
+    true
 }
 
 fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
@@ -2003,6 +2757,53 @@ fn repair_sqlite(bytes: &[u8]) -> RepairOutcome {
         ));
     }
 
+    // Strict check: page 1 must hold the schema table root as a table B-tree page.
+    let usable = page_size.saturating_sub(out[20] as usize);
+    let page1 = &out[..page_size.min(out.len())];
+    let page1_ok = sqlite_btree_page_ok(page1, 100, usable, actual_pages, &[0x0D, 0x05]);
+    if !page1_ok {
+        let other_valid = (1..(actual_pages as usize).min(256)).any(|idx| {
+            let start = idx * page_size;
+            out.get(start..start + page_size).is_some_and(|pg| {
+                sqlite_btree_page_ok(pg, 0, usable, actual_pages, &[0x0D, 0x05, 0x0A, 0x02])
+                    && u16::from_be_bytes([pg[3], pg[4]]) > 0
+            })
+        });
+        issues.push(
+            "Page 1 B-tree header is invalid (type must be 0x0D/0x05 with in-bounds cell pointers)".to_string(),
+        );
+        notes.push("The schema table on page 1 is damaged, so SQLite cannot open this database normally. Try `sqlite3 broken.db \".recover\" | sqlite3 recovered.db` to salvage rows.".to_string());
+        let status = if other_valid {
+            RepairStatus::PartiallyRepaired
+        } else {
+            RepairStatus::Unrecoverable
+        };
+        return RepairOutcome {
+            report: RepairReport {
+                detected_format: FileFormat::Sqlite,
+                status,
+                verification_status: if status == RepairStatus::Unrecoverable {
+                    VerificationStatus::Unreadable
+                } else {
+                    VerificationStatus::ContainerOnly
+                },
+                plain_summary: if other_valid {
+                    "Repaired SQLite header fields, but the schema page (page 1) is damaged; only row-level salvage is possible.".to_string()
+                } else {
+                    "SQLite header found, but no valid B-tree pages exist (page 1 schema table is missing or damaged).".to_string()
+                },
+                original_size: bytes.len(),
+                repaired_size: if other_valid { out.len() } else { bytes.len() },
+                issues_found: issues,
+                actions_taken: if other_valid { actions } else { Vec::new() },
+                notes,
+                recovered_percentage: None,
+            },
+            data: if other_valid { out } else { bytes.to_vec() },
+        };
+    }
+    actions.push("Verified page-1 B-tree header type and cell pointers".to_string());
+
     let status = if issues.is_empty() {
         actions.push("Verified SQLite 3 magic, page size, page count, and freelist header".to_string());
         notes.push("SQLite header is intact. If queries still fail, run `PRAGMA integrity_check;` or `.recover` in the SQLite CLI to salvage damaged B-tree rows.".to_string());
@@ -2039,22 +2840,35 @@ mod tests {
 
     #[test]
     fn rebuilds_missing_zip_central_directory_for_xlsx() {
+        // Minimal but complete XLSX part set (content types, root rels, workbook) with the
+        // Central Directory and EOCD missing.
         let mut fake_xlsx = Vec::new();
-        // Minimal Local File Header for "xl/workbook.xml" with 4 bytes payload
-        fake_xlsx.extend_from_slice(&LOCAL_FILE_SIG);
-        fake_xlsx.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // version..date
-        fake_xlsx.extend_from_slice(&[0, 0, 0, 0]); // crc
-        fake_xlsx.extend_from_slice(&4u32.to_le_bytes()); // comp size
-        fake_xlsx.extend_from_slice(&4u32.to_le_bytes()); // uncomp size
-        fake_xlsx.extend_from_slice(&15u16.to_le_bytes()); // name len
-        fake_xlsx.extend_from_slice(&0u16.to_le_bytes()); // extra len
-        fake_xlsx.extend_from_slice(b"xl/workbook.xml");
-        fake_xlsx.extend_from_slice(b"<wb>");
+        fake_xlsx.extend_from_slice(&build_local_entry(
+            b"[Content_Types].xml",
+            0,
+            br#"<?xml version="1.0"?><Types><Override PartName="/xl/workbook.xml" ContentType="application/xml"/></Types>"#,
+        ));
+        fake_xlsx.extend_from_slice(&build_local_entry(
+            b"_rels/.rels",
+            0,
+            br#"<Relationships><Relationship Id="rId1" Type="officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
+        ));
+        fake_xlsx.extend_from_slice(&build_local_entry(b"xl/workbook.xml", 0, b"<wb><sheets/></wb>"));
 
         let outcome = repair_sheet(FileFormat::Xlsx, &fake_xlsx);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert!(outcome.data.windows(4).any(|w| w == CENTRAL_DIR_SIG));
         assert!(outcome.data.windows(4).any(|w| w == EOCD_SIG));
+    }
+
+    #[test]
+    fn xlsx_with_only_malformed_workbook_is_not_reported_repaired() {
+        // Previously reported Repaired: a lone, unbalanced `xl/workbook.xml` with no
+        // `[Content_Types].xml` / `_rels/.rels` cannot be opened by Office.
+        let fake_xlsx = build_local_entry(b"xl/workbook.xml", 0, b"<wb>");
+        let outcome = repair_sheet(FileFormat::Xlsx, &fake_xlsx);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(outcome.report.issues_found.iter().any(|i| i.contains("[Content_Types].xml")));
     }
 
     #[test]
@@ -2085,11 +2899,12 @@ mod tests {
 
     #[test]
     fn rebuilds_missing_pdf_xref_from_objects() {
-        let broken = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages >>\nendobj\n";
+        let broken = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n";
         let outcome = repair_sheet(FileFormat::Pdf, broken);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.report.verification_status, VerificationStatus::VerifiedDecodable);
         let text = String::from_utf8(outcome.data).unwrap();
-        assert!(text.contains("xref\n0 3\n"));
+        assert!(text.contains("xref\n0 4\n"));
         assert!(text.contains("/Root 1 0 R"));
         assert!(text.ends_with("%%EOF\n"));
     }
@@ -2139,7 +2954,7 @@ mod tests {
 
     #[test]
     fn rebuilds_pdf_xref_when_leading_garbage_shifts_offsets() {
-        let mut pdf = b"GARBAGE_PREFIX%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 0 >>\nendobj\n".to_vec();
+        let mut pdf = b"GARBAGE_PREFIX%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n".to_vec();
         pdf.extend_from_slice(b"xref\n0 3\n0000000000 65535 f \n0000000023 00000 n \n0000000072 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n118\n%%EOF\n");
 
         let outcome = repair_sheet(FileFormat::Pdf, &pdf);
@@ -2164,6 +2979,7 @@ mod tests {
         // Out-of-bounds freelist trunk (500 > 2)
         db[32..36].copy_from_slice(&500u32.to_be_bytes());
         db[56..60].copy_from_slice(&1u32.to_be_bytes());
+        write_empty_schema_leaf(&mut db, 4096);
 
         let outcome = repair_sheet(FileFormat::Sqlite, &db);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
@@ -2550,7 +3366,8 @@ mod tests {
             "%PDF-1.4\n",
             "7 0 obj\n<< /Title (Short Metadata) >>\nendobj\n",
             "8 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-            "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n",
         );
         let outcome = repair_sheet(FileFormat::Pdf, pdf.as_bytes());
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
@@ -2569,14 +3386,14 @@ mod tests {
     #[test]
     fn restores_zeroed_pdf_header_and_rebuilds_bad_xref_and_incremental_update() {
         // Zeroed header with intact objects
-        let mut zeroed = b"\0\0\0\0\0\0\0\0\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages >>\nendobj\n".to_vec();
+        let mut zeroed = b"\0\0\0\0\0\0\0\0\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n".to_vec();
         let z_out = repair_sheet(FileFormat::Pdf, &zeroed);
         assert_eq!(z_out.report.status, RepairStatus::Repaired);
         assert!(z_out.data.starts_with(b"%PDF-1.7\n"));
         assert!(pdf_has_valid_tail(&z_out.data));
 
         // Corrupted in-use xref offset (points to offset 2 instead of real obj header)
-        let body = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages >>\nendobj\n";
+        let body = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n";
         let xref_off = body.len();
         let bad_xref = format!(
             "{body}xref\n0 3\n0000000000 65535 f \n0000000002 00000 n \n0000000002 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n{xref_off}\n%%EOF\n"
@@ -2621,6 +3438,7 @@ mod tests {
         // bytes 16..24 are all 0x00!
         db[28..32].copy_from_slice(&1u32.to_be_bytes());
         db[56..60].copy_from_slice(&1u32.to_be_bytes());
+        write_empty_schema_leaf(&mut db, 4096);
         let outcome = repair_sheet(FileFormat::Sqlite, &db);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert_eq!(&outcome.data[18..24], &[1, 1, 0, 64, 32, 32]);
@@ -2769,5 +3587,171 @@ mod tests {
         let json = "{\"name\":\"அரவிந்த்\",\"city\":\"சென்னை\"}";
         let json_out = repair_sheet(FileFormat::Json, json.as_bytes());
         assert_ne!(json_out.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn zero_page_pdf_rebuild_is_only_partially_repaired() {
+        // Catalog + page tree with `/Count 0`: the xref can be rebuilt, but there is no page
+        // to show, so it must not be reported as fully Repaired.
+        let broken = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n";
+        let outcome = repair_sheet(FileFormat::Pdf, broken);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert_ne!(outcome.report.verification_status, VerificationStatus::VerifiedDecodable);
+        assert!(outcome.report.issues_found.iter().any(|i| i.contains("/Count")));
+    }
+
+    #[test]
+    fn encrypted_pdf_and_ai_are_not_repaired() {
+        let pdf = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n3 0 obj\n<< /Filter /Standard /V 2 /R 3 >>\nendobj\ntrailer\n<< /Root 1 0 R /Encrypt 3 0 R >>\n";
+        for fmt in [FileFormat::Pdf, FileFormat::Ai] {
+            let outcome = repair_sheet(fmt, pdf);
+            assert_eq!(outcome.report.status, RepairStatus::Unrecoverable, "{fmt:?}");
+            assert!(outcome.report.notes.iter().any(|n| n.contains("password")));
+            assert_eq!(outcome.data, pdf.to_vec());
+        }
+        // `/EncryptMetadata` alone must not trigger the encrypted path.
+        assert!(!pdf_has_encrypt(b"<< /EncryptMetadata false >>"));
+    }
+
+    #[test]
+    fn healthy_classic_pdf_is_verified_decodable() {
+        let body = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n";
+        let o1 = body.find("1 0 obj").unwrap();
+        let o2 = body.find("2 0 obj").unwrap();
+        let o3 = body.find("3 0 obj").unwrap();
+        let xref = body.len();
+        let pdf = format!("{body}xref\n0 4\n0000000000 65535 f \n{o1:010} 00000 n \n{o2:010} 00000 n \n{o3:010} 00000 n \ntrailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        let outcome = repair_sheet(FileFormat::Pdf, pdf.as_bytes());
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.report.verification_status, VerificationStatus::VerifiedDecodable);
+    }
+
+    fn stored_entry_with_crc(name: &[u8], payload: &[u8], flags: u16) -> Vec<u8> {
+        let mut e = build_local_entry(name, 0, payload);
+        e[6..8].copy_from_slice(&flags.to_le_bytes());
+        e[14..18].copy_from_slice(&crc32fast::hash(payload).to_le_bytes());
+        e
+    }
+
+    #[test]
+    fn deflated_zip_entries_are_crc_verified() {
+        let payload = b"sample sample sample sample sample text";
+        let deflated = miniz_oxide::deflate::compress_to_vec(payload, 6);
+        let mut entry = build_local_entry(b"a.txt", 8, &deflated);
+        entry[14..18].copy_from_slice(&crc32fast::hash(payload).to_le_bytes());
+        entry[22..26].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+        let good = repair_sheet(FileFormat::Zip, &entry);
+        assert_eq!(good.report.status, RepairStatus::Repaired);
+        assert_eq!(good.report.verification_status, VerificationStatus::VerifiedDecodable);
+
+        // Corrupt the declared CRC: rebuild must be downgraded.
+        let mut bad = entry.clone();
+        bad[14..18].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        let out = repair_sheet(FileFormat::Zip, &bad);
+        assert_eq!(out.report.status, RepairStatus::PartiallyRepaired);
+        assert_ne!(out.report.verification_status, VerificationStatus::VerifiedDecodable);
+    }
+
+    #[test]
+    fn encrypted_zip_entry_is_unrecoverable_with_note() {
+        let zip = stored_entry_with_crc(b"secret.txt", b"0123456789", 0x0001);
+        for fmt in [FileFormat::Zip, FileFormat::Docx, FileFormat::Epub] {
+            let out = repair_sheet(fmt, &zip);
+            assert_eq!(out.report.status, RepairStatus::Unrecoverable, "{fmt:?}");
+            assert!(out.report.notes.iter().any(|n| n.contains("encrypted")), "{fmt:?}");
+        }
+    }
+
+    #[test]
+    fn plain_zip_as_docx_is_unrecoverable_but_complete_docx_is_verified() {
+        let plain = stored_entry_with_crc(b"notes.txt", b"sample", 0);
+        assert_eq!(repair_sheet(FileFormat::Zip, &plain).report.status, RepairStatus::Repaired);
+        assert_eq!(repair_sheet(FileFormat::Docx, &plain).report.status, RepairStatus::Unrecoverable);
+        assert_eq!(repair_sheet(FileFormat::Pptx, &plain).report.status, RepairStatus::Unrecoverable);
+
+        let mut docx = Vec::new();
+        docx.extend_from_slice(&stored_entry_with_crc(b"[Content_Types].xml", br#"<?xml version="1.0"?><Types></Types>"#, 0));
+        docx.extend_from_slice(&stored_entry_with_crc(b"_rels/.rels", b"<Relationships></Relationships>", 0));
+        docx.extend_from_slice(&stored_entry_with_crc(b"word/document.xml", b"<w:document><w:body/></w:document>", 0));
+        let out = repair_sheet(FileFormat::Docx, &docx);
+        assert_eq!(out.report.status, RepairStatus::Repaired);
+        assert_eq!(out.report.verification_status, VerificationStatus::VerifiedDecodable);
+
+        // Unbalanced main part: never fully Repaired.
+        let mut broken = Vec::new();
+        broken.extend_from_slice(&stored_entry_with_crc(b"[Content_Types].xml", b"<Types></Types>", 0));
+        broken.extend_from_slice(&stored_entry_with_crc(b"_rels/.rels", b"<Relationships></Relationships>", 0));
+        broken.extend_from_slice(&stored_entry_with_crc(b"word/document.xml", b"<w:document><w:body>", 0));
+        assert_eq!(repair_sheet(FileFormat::Docx, &broken).report.status, RepairStatus::PartiallyRepaired);
+    }
+
+    #[test]
+    fn rejects_html_pages_and_prose_in_text_formats() {
+        let html = b"<!DOCTYPE html>\n<html>\n<head><title>Error</title></head>\n<body>\n<h1>404 Not Found</h1>\n</body>\n</html>\n";
+        for fmt in [FileFormat::Csv, FileFormat::Json, FileFormat::Xml, FileFormat::Svg] {
+            assert_eq!(repair_sheet(fmt, html).report.status, RepairStatus::Unrecoverable, "{fmt:?}");
+        }
+        let xml_decl_page = b"<?xml version=\"1.0\"?><error><code>404</code></error>";
+        assert_eq!(repair_sheet(FileFormat::Json, xml_decl_page).report.status, RepairStatus::Unrecoverable);
+        assert_eq!(repair_sheet(FileFormat::Csv, xml_decl_page).report.status, RepairStatus::Unrecoverable);
+        let json_err = b"{\"error\": \"not found\", \"code\": 404}\n";
+        assert_eq!(repair_sheet(FileFormat::Csv, json_err).report.status, RepairStatus::Unrecoverable);
+        let prose = b"This is a short note about the sample.\nIt has a few sentences, written as plain text.\nNothing here is tabular data at all.\n";
+        assert_eq!(repair_sheet(FileFormat::Csv, prose).report.status, RepairStatus::Unrecoverable);
+        assert_eq!(repair_sheet(FileFormat::Json, prose).report.status, RepairStatus::Unrecoverable);
+        // Legit single-column CSV still accepted.
+        let single = b"item\napple\nbanana\ncherry\n";
+        assert_eq!(repair_sheet(FileFormat::Csv, single).report.status, RepairStatus::Healthy);
+        // Well-formed XHTML is valid XML and stays accepted as XML (not as SVG).
+        let xhtml = br#"<html xmlns="http://www.w3.org/1999/xhtml"><body><p>ok</p></body></html>"#;
+        assert_eq!(repair_sheet(FileFormat::Xml, xhtml).report.status, RepairStatus::Healthy);
+        assert_eq!(repair_sheet(FileFormat::Svg, xhtml).report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn valid_json_xml_svg_report_verified_decodable() {
+        let json = repair_sheet(FileFormat::Json, br#"{"a":[1,2,3]}"#);
+        assert_eq!(json.report.status, RepairStatus::Healthy);
+        assert_eq!(json.report.verification_status, VerificationStatus::VerifiedDecodable);
+        let fixed = repair_sheet(FileFormat::Json, br#"{"a":[1,2,],"#);
+        assert_eq!(fixed.report.status, RepairStatus::Repaired);
+        assert_eq!(fixed.report.verification_status, VerificationStatus::VerifiedDecodable);
+        let svg = repair_sheet(FileFormat::Svg, br#"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>"#);
+        assert_eq!(svg.report.status, RepairStatus::Healthy);
+        assert_eq!(svg.report.verification_status, VerificationStatus::VerifiedDecodable);
+    }
+
+    /// Writes a valid, empty table-leaf B-tree header for the schema table on page 1.
+    fn write_empty_schema_leaf(db: &mut [u8], page_size: usize) {
+        db[100] = 0x0D;
+        db[101..103].copy_from_slice(&0u16.to_be_bytes());
+        db[103..105].copy_from_slice(&0u16.to_be_bytes());
+        db[105..107].copy_from_slice(&((page_size % 65_536) as u16).to_be_bytes());
+        db[107] = 0;
+    }
+
+    #[test]
+    fn sqlite_header_with_invalid_page1_btree_is_not_repaired() {
+        // Valid-looking header but page 1 has no B-tree (all zeros): header-only stub.
+        let mut db = vec![0u8; 4096];
+        db[0..16].copy_from_slice(SQLITE_MAGIC);
+        db[16..18].copy_from_slice(&4096u16.to_be_bytes());
+        db[18] = 1;
+        db[19] = 1;
+        db[21..24].copy_from_slice(&[64, 32, 32]);
+        db[28..32].copy_from_slice(&1u32.to_be_bytes());
+        db[56..60].copy_from_slice(&1u32.to_be_bytes());
+        assert_eq!(repair_sheet(FileFormat::Sqlite, &db).report.status, RepairStatus::Unrecoverable);
+
+        // Page 1 leaf with a cell pointer outside the page.
+        write_empty_schema_leaf(&mut db, 4096);
+        db[103..105].copy_from_slice(&1u16.to_be_bytes());
+        db[105..107].copy_from_slice(&4000u16.to_be_bytes());
+        db[108..110].copy_from_slice(&5000u16.to_be_bytes());
+        assert_eq!(repair_sheet(FileFormat::Sqlite, &db).report.status, RepairStatus::Unrecoverable);
+
+        // Fixing the pointer makes it Healthy.
+        db[108..110].copy_from_slice(&4000u16.to_be_bytes());
+        assert_eq!(repair_sheet(FileFormat::Sqlite, &db).report.status, RepairStatus::Healthy);
     }
 }
