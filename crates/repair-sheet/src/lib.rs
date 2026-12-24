@@ -2278,14 +2278,13 @@ fn markup_root_element_name(text: &str) -> Option<&str> {
             rest = rest[rest.find("-->")? + 3..].trim_start();
         } else if rest.starts_with("<!") {
             rest = rest[rest.find('>')? + 1..].trim_start();
-        } else if let Some(after) = rest.strip_prefix('<') {
+        } else {
+            let after = rest.strip_prefix('<')?;
             let end = after
                 .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
                 .unwrap_or(after.len());
             let name = &after[..end];
             return if name.is_empty() { None } else { Some(name) };
-        } else {
-            return None;
         }
     }
 }
