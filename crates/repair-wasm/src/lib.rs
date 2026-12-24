@@ -1577,6 +1577,9 @@ pub fn diff_repair_bytes(bytes: &[u8], filename_hint: Option<String>) -> Result<
 }
 
 #[cfg(test)]
+mod negative_regressions;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
