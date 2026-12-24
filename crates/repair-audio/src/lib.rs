@@ -292,6 +292,41 @@ fn mpeg_frame_len(header: &[u8]) -> Option<usize> {
     }
 }
 
+/// Stream parameters that must stay constant across consecutive frames: (MPEG version bits,
+/// layer bits, sample-rate index).
+fn mpeg_stream_params(header: &[u8]) -> Option<(u8, u8, u8)> {
+    mpeg_frame_len(header)?;
+    Some(((header[1] >> 3) & 0x03, (header[1] >> 1) & 0x03, (header[2] >> 2) & 0x03))
+}
+
+/// Minimum run of consecutive, parameter-matching frames required to (re)acquire sync.
+const MP3_SYNC_RUN: usize = 3;
+
+/// Counts consecutive complete frames starting at `pos` whose headers share the same
+/// version/layer/sample rate (stopping at `MP3_SYNC_RUN`). Also reports whether the run
+/// ends exactly at end-of-file (no room for another header).
+fn mp3_sync_run(bytes: &[u8], pos: usize) -> (usize, bool) {
+    let Some(params) = mpeg_stream_params(&bytes[pos..]) else {
+        return (0, false);
+    };
+    let mut cursor = pos;
+    let mut run = 0usize;
+    while run < MP3_SYNC_RUN && cursor + 4 <= bytes.len() {
+        if mpeg_stream_params(&bytes[cursor..]) != Some(params) {
+            return (run, false);
+        }
+        let Some(len) = mpeg_frame_len(&bytes[cursor..]) else {
+            return (run, false);
+        };
+        if cursor + len > bytes.len() {
+            return (run, false);
+        }
+        cursor += len;
+        run += 1;
+    }
+    (run, run < MP3_SYNC_RUN && cursor + 4 > bytes.len())
+}
+
 /// Returns the byte offset where a `Xing`/`Info` VBR tag sits inside an MPEG Layer III frame.
 fn xing_tag_offset(header: &[u8]) -> Option<usize> {
     if header.len() < 4 {
@@ -338,17 +373,27 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     let mut xing_frame_info: Option<(usize, usize)> = None; // (tag_offset_in_out, frame_len)
     let mut skipped_bytes = 0usize;
     let mut needs_consecutive_verify = true;
+    let mut locked_params: Option<(u8, u8, u8)> = None;
 
     while pos + 4 <= bytes.len() {
         if let Some(frame_len) = mpeg_frame_len(&bytes[pos..]) {
             if pos + frame_len <= bytes.len() {
-                // When resyncing from garbage/start, require a valid next frame header
-                // if there are enough bytes remaining, preventing false-sync on 0xFF 0xE0.. noise.
+                // When (re)acquiring sync from the start or after garbage, require a run of
+                // MP3_SYNC_RUN consecutive Layer III frames with identical version/layer/sample
+                // rate, so repeated 0xFF 0xE0.. noise never syncs. A shorter run is accepted only
+                // as the tail of a stream that already had a full verified run, ending at EOF.
+                // Once locked, every frame must keep the same stream parameters.
                 let next_pos = pos + frame_len;
-                let confirmed = if !needs_consecutive_verify || next_pos + 4 > bytes.len() {
-                    true
+                let params = mpeg_stream_params(&bytes[pos..]);
+                let confirmed = if needs_consecutive_verify {
+                    let (run, ends_at_eof) = mp3_sync_run(bytes, pos);
+                    run >= MP3_SYNC_RUN
+                        || (run >= 1
+                            && ends_at_eof
+                            && valid_frames >= MP3_SYNC_RUN
+                            && params == locked_params)
                 } else {
-                    mpeg_frame_len(&bytes[next_pos..]).is_some()
+                    params == locked_params
                 };
 
                 if confirmed {
@@ -383,6 +428,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
                     }
                     pos = next_pos;
                     needs_consecutive_verify = false;
+                    locked_params = params;
                     continue;
                 }
             } else {
@@ -549,11 +595,14 @@ mod tests {
         let mut mp3 = vec![0x00, 0x12, 0x34, 0x56]; // leading garbage
         let mut frame = vec![0xFF, 0xFB, 0x90, 0x00];
         frame.resize(417, 0xAA);
-        mp3.extend_from_slice(&frame);
+        // Sync now requires a run of 3 consecutive matching frames.
+        for _ in 0..3 {
+            mp3.extend_from_slice(&frame);
+        }
 
         let outcome = repair_audio(FileFormat::Mp3, &mp3);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
-        assert_eq!(outcome.data.len(), 417);
+        assert_eq!(outcome.data.len(), 417 * 3);
         assert!(outcome.data.starts_with(&[0xFF, 0xFB, 0x90, 0x00]));
     }
 
@@ -570,10 +619,11 @@ mod tests {
         frame2.resize(417, 0xBB);
         mp3.extend_from_slice(&frame1);
         mp3.extend_from_slice(&frame2);
+        mp3.extend_from_slice(&frame1); // third real frame: sync needs a run of 3
 
         let outcome = repair_audio(FileFormat::Mp3, &mp3);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
-        assert_eq!(outcome.data.len(), 417 * 2);
+        assert_eq!(outcome.data.len(), 417 * 3);
     }
 
     #[test]
@@ -726,5 +776,29 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn mp3_sync_requires_three_matching_frames() {
+        let mut frame = vec![0xFF, 0xFB, 0x90, 0x00]; // MPEG-1 L3 128k 44.1k, 417 bytes
+        frame.resize(417, 0xAA);
+        // Only two real frames: not enough to establish sync.
+        let two = [frame.clone(), frame.clone()].concat();
+        assert_eq!(repair_audio(FileFormat::Mp3, &two).report.status, RepairStatus::Unrecoverable);
+
+        // Three frames whose sample rate changes mid-run (44.1k -> 48k) do not sync either.
+        let mut other = vec![0xFF, 0xFB, 0x94, 0x00]; // 48 kHz, 384 bytes
+        other.resize(384, 0xAA);
+        let mixed = [frame.clone(), other.clone(), frame.clone()].concat();
+        assert_eq!(repair_audio(FileFormat::Mp3, &mixed).report.status, RepairStatus::Unrecoverable);
+
+        // Repeated FF E0 / FF FB junk never yields a Repaired/Healthy result.
+        for junk in [[0xFF, 0xE0].repeat(2048), [0xFF, 0xFB].repeat(2048), vec![0xFF; 4096]] {
+            assert_eq!(repair_audio(FileFormat::Mp3, &junk).report.status, RepairStatus::Unrecoverable);
+        }
+
+        // Three clean frames are Healthy.
+        let three = [frame.clone(), frame.clone(), frame].concat();
+        assert_eq!(repair_audio(FileFormat::Mp3, &three).report.status, RepairStatus::Healthy);
     }
 }
