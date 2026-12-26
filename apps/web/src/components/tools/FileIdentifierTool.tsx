@@ -69,7 +69,12 @@ export function FileIdentifierTool() {
     setError(null);
     setRepaired(null);
     try {
-      const inspection = await inspectFileLocally(target);
+      // Strip the extension so WASM inspects pure magic bytes instead of falling back to the filename.
+      const magicOnlyFile =
+        target.size === 0
+          ? target
+          : new File([target], "file", { type: "application/octet-stream" });
+      const inspection = await inspectFileLocally(magicOnlyFile);
       setResult(inspection);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not identify file.");
@@ -148,6 +153,29 @@ export function FileIdentifierTool() {
               Detected: {result.detectedFormat}
             </span>
           </div>
+
+          {(() => {
+            const dot = file.name.lastIndexOf(".");
+            const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+            const knownExt =
+              ext &&
+              !["bin", "tmp", "chk", "dat", "unknown"].includes(ext) &&
+              Object.values(FORMAT_MIME).some(
+                (m) => m.ext === ext || (ext === "jpeg" && m.ext === "jpg") || (ext === "tif" && m.ext === "tiff"),
+              );
+            const matches =
+              result.detectedFormat !== "unknown" &&
+              detectedMeta &&
+              (detectedMeta.ext === ext ||
+                (ext === "jpeg" && detectedMeta.ext === "jpg") ||
+                (ext === "tif" && detectedMeta.ext === "tiff"));
+            if (!knownExt || matches) return null;
+            return (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+                Extension mismatch: filename ends in <code>.{ext}</code>, but leading magic bytes do not match a {ext.toUpperCase()} signature.
+              </p>
+            );
+          })()}
 
           <div className="rounded-xl bg-slate-950 p-4 font-mono text-xs text-emerald-300">
             <p className="mb-1 text-[11px] uppercase tracking-wider text-slate-400">

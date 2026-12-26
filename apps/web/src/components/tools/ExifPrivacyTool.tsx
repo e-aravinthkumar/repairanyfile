@@ -17,6 +17,32 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function hasSupportedImageSignature(file: File): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const isJpeg = head.length >= 2 && head[0] === 0xff && head[1] === 0xd8;
+  const isPng =
+    head.length >= 8 &&
+    head[0] === 0x89 &&
+    head[1] === 0x50 &&
+    head[2] === 0x4e &&
+    head[3] === 0x47 &&
+    head[4] === 0x0d &&
+    head[5] === 0x0a &&
+    head[6] === 0x1a &&
+    head[7] === 0x0a;
+  const isWebp =
+    head.length >= 12 &&
+    head[0] === 0x52 &&
+    head[1] === 0x49 &&
+    head[2] === 0x46 &&
+    head[3] === 0x46 &&
+    head[8] === 0x57 &&
+    head[9] === 0x45 &&
+    head[10] === 0x42 &&
+    head[11] === 0x50;
+  return isJpeg || isPng || isWebp;
+}
+
 export function ExifPrivacyTool() {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,6 +57,18 @@ export function ExifPrivacyTool() {
     setError(null);
     setStripped(null);
     try {
+      if (target.size === 0) {
+        setError("file is empty");
+        setMetadata(null);
+        return;
+      }
+      if (!(await hasSupportedImageSignature(target))) {
+        setError(
+          "This file does not have a valid JPEG, PNG, or WebP header signature.",
+        );
+        setMetadata(null);
+        return;
+      }
       const res = await extractMetadataLocally(target);
       setMetadata(res);
     } catch (err) {

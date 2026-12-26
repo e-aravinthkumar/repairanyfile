@@ -28,6 +28,7 @@ export function ZipSalvageTool() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zipList, setZipList] = useState<ZipListResult | null>(null);
+  const [hasPkSignature, setHasPkSignature] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
 
   const handleFile = async (target: File) => {
@@ -35,11 +36,20 @@ export function ZipSalvageTool() {
     setLoading(true);
     setError(null);
     try {
+      const sig = new Uint8Array(await target.slice(0, 4).arrayBuffer());
+      setHasPkSignature(
+        sig.length >= 4 &&
+          sig[0] === 0x50 &&
+          sig[1] === 0x4b &&
+          sig[2] === 0x03 &&
+          sig[3] === 0x04,
+      );
       const res = await listZipEntriesLocally(target);
       setZipList(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not scan ZIP entries.");
       setZipList(null);
+      setHasPkSignature(false);
     } finally {
       setLoading(false);
     }
@@ -199,7 +209,9 @@ export function ZipSalvageTool() {
             </div>
           ) : (
             <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
-              No PK\x03\x04 local file headers were found in this file.
+              {hasPkSignature
+                ? "Found a PK\\x03\\x04 ZIP header signature, but it is truncated or incomplete — no complete local file entry could be parsed."
+                : "No PK\\x03\\x04 local file headers were found in this file."}
             </p>
           )}
         </section>

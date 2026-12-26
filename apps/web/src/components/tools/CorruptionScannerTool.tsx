@@ -117,6 +117,19 @@ async function scanFile(file: File): Promise<ScanRow> {
   if (ext === "png" && !new TextDecoder("latin1").decode(tail.slice(-32)).includes("IEND")) {
     warnings.push("missing PNG IEND trailer");
   }
+  if (["zip", "docx", "xlsx", "pptx", "epub"].includes(ext)) {
+    const hasEocd = tail.some(
+      (_, i) =>
+        i + 3 < tail.length &&
+        tail[i] === 0x50 &&
+        tail[i + 1] === 0x4b &&
+        tail[i + 2] === 0x05 &&
+        tail[i + 3] === 0x06,
+    );
+    if (!hasEocd) {
+      warnings.push("missing ZIP End of Central Directory (PK\\x05\\x06) trailer");
+    }
+  }
 
   if (warnings.length > 0) {
     return {
