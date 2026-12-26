@@ -449,3 +449,124 @@ fn tiff_max_u32_ifd_offset_does_not_panic() {
     assert_eq!(out.report.status, RepairStatus::Unrecoverable);
 }
 
+#[test]
+fn stream_patch_handles_junk_and_short_inputs_without_panicking() {
+    use super::compute_stream_patch;
+    let streamable = [
+        FileFormat::Wav,
+        FileFormat::Webp,
+        FileFormat::Bmp,
+        FileFormat::Gif,
+        FileFormat::Pdf,
+        FileFormat::Mp4,
+        FileFormat::Mov,
+        FileFormat::M4a,
+    ];
+    for fmt in streamable {
+        for (_label, bytes) in junk_inputs() {
+            // Short WAV headers legitimately return Err("WAV header is too short").
+            if let Ok(patch) = compute_stream_patch(fmt, &bytes, &bytes, bytes.len().max(1)) {
+                assert!(
+                    patch.head_consumed <= bytes.len(),
+                    "{fmt:?} consumed more head bytes than provided"
+                );
+            }
+        }
+    }
+    // Streaming PDF with missing %%EOF must not report Healthy.
+    let pdf_patch = compute_stream_patch(
+        FileFormat::Pdf,
+        b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n",
+        b"truncated tail without eof",
+        10_000,
+    )
+    .expect("pdf stream patch");
+    assert_ne!(pdf_patch.report.status, RepairStatus::Healthy);
+}
+
+#[test]
+fn inspect_entries_and_metadata_collect_never_panic_on_junk() {
+    use super::{collect_metadata_items, inspect_entries};
+    for (fmt, _ext) in ALL_FORMATS {
+        for (_label, bytes) in junk_inputs() {
+            let entries = inspect_entries(*fmt, &bytes);
+            assert!(
+                entries.len() <= 512,
+                "{fmt:?} inspect_entries exceeded bounded output"
+            );
+        }
+    }
+    for fmt in [FileFormat::Jpeg, FileFormat::Png, FileFormat::Webp] {
+        for (_label, bytes) in junk_inputs() {
+            let (items, strippable) = collect_metadata_items(fmt, &bytes);
+            assert!(items.is_empty(), "{fmt:?} junk produced metadata items");
+            assert_eq!(strippable, 0, "{fmt:?} junk produced strippable segments");
+        }
+    }
+}
+
+#[test]
+fn wasm_export_json_contracts_hold_on_valid_and_junk_inputs() {
+    use super::{
+        detect_format_prefix, diff_repair_bytes, engine_version, extract_metadata, list_zip_entries,
+        strip_metadata,
+    };
+
+    assert!(!engine_version().is_empty());
+    assert_eq!(detect_format_prefix(&valid_png(), Some("a.png".to_string())), "png");
+    assert_eq!(detect_format_prefix(HTML_404, Some("x.bin".to_string())), "unknown");
+
+    // extract_metadata on junk and valid PNG
+    let meta_junk: serde_json::Value =
+        serde_json::from_str(&extract_metadata(HTML_404, Some("x.jpg".to_string())).unwrap()).unwrap();
+    assert_eq!(meta_junk["hasMetadata"], false);
+
+    let mut png_with_text = valid_png();
+    let iend_pos = png_with_text.len() - 12;
+    let iend = png_with_text.split_off(iend_pos);
+    png_chunk(&mut png_with_text, b"tEXt", b"Author\0AuditTest");
+    png_with_text.extend_from_slice(&iend);
+
+    let meta_png: serde_json::Value =
+        serde_json::from_str(&extract_metadata(&png_with_text, Some("a.png".to_string())).unwrap()).unwrap();
+    assert_eq!(meta_png["detectedFormat"], "png");
+    assert_eq!(meta_png["hasMetadata"], true);
+    assert_eq!(meta_png["strippableSegments"], 1);
+
+    // strip_metadata removes the tEXt chunk from PNG and reports removedSegments = 1
+    let stripped = strip_metadata(&png_with_text, Some("a.png".to_string())).unwrap();
+    let strip_report: serde_json::Value = serde_json::from_str(&stripped.report_json).unwrap();
+    assert_eq!(strip_report["removedSegments"], 1);
+    assert!(!stripped.data.windows(4).any(|w| w == b"tEXt"));
+
+    // list_zip_entries on junk, truncated header, and valid stored ZIP
+    let zip_junk: serde_json::Value =
+        serde_json::from_str(&list_zip_entries(HTML_404).unwrap()).unwrap();
+    assert_eq!(zip_junk["entryCount"], 0);
+    assert_eq!(zip_junk["hasCentralDirectory"], false);
+
+    let trunc_zip: serde_json::Value =
+        serde_json::from_str(&list_zip_entries(b"PK\x03\x04\x00\x00").unwrap()).unwrap();
+    assert_eq!(trunc_zip["entryCount"], 0);
+
+    let valid_zip = build_zip(&[("alpha.txt", b"hello"), ("beta.bin", &[1, 2, 3])], 0);
+    let zip_ok: serde_json::Value =
+        serde_json::from_str(&list_zip_entries(&valid_zip).unwrap()).unwrap();
+    assert_eq!(zip_ok["hasCentralDirectory"], true);
+    assert_eq!(zip_ok["entryCount"], 2);
+
+    // diff_repair_bytes on valid PNG, healthy ZIP, and HTML 404 masquerading as JPEG
+    let diff_png: serde_json::Value =
+        serde_json::from_str(&diff_repair_bytes(&valid_png(), Some("a.png".to_string())).unwrap()).unwrap();
+    assert_eq!(diff_png["status"], "healthy");
+    assert_eq!(diff_png["hunks"].as_array().unwrap().len(), 0);
+
+    let diff_zip: serde_json::Value =
+        serde_json::from_str(&diff_repair_bytes(&valid_zip, Some("a.zip".to_string())).unwrap()).unwrap();
+    assert_eq!(diff_zip["status"], "healthy");
+
+    let diff_junk: serde_json::Value =
+        serde_json::from_str(&diff_repair_bytes(HTML_404, Some("bad.jpg".to_string())).unwrap()).unwrap();
+    assert_eq!(diff_junk["status"], "unrecoverable");
+}
+

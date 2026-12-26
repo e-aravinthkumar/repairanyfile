@@ -250,6 +250,8 @@ export function RepairDropzone({
     try {
       const { createSampleCorruptedFile } = await loadSampleFiles();
       enqueueFiles([await createSampleCorruptedFile(kind)]);
+    } catch {
+      toast.error("Could not load sample file. Please try again.");
     } finally {
       setLoadingSample(false);
     }
@@ -547,7 +549,7 @@ export function RepairDropzone({
               How large files are handled
             </summary>
             <p className="mt-1 max-w-sm">
-              WAV, WebP, BMP, GIF &amp; PDF files are streamed in chunks with{" "}
+              WAV, WebP, BMP, GIF, PDF, MP4, MOV &amp; M4A files are streamed in chunks with{" "}
               <code className="font-mono">File.slice()</code>; other formats are
               loaded fully into browser memory.
             </p>

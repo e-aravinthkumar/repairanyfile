@@ -125,6 +125,13 @@ export function HexDiffTool() {
                       )}
                     </div>
                   </div>
+                  {(hunk.totalTailBytes !== undefined || hunk.totalTrimmedBytes !== undefined) && (
+                    <p className="border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                      {hunk.totalTailBytes !== undefined
+                        ? `Total inserted: ${hunk.totalTailBytes.toLocaleString()} bytes${hunk.totalTailBytes > 32 ? " (showing first 32 B)" : ""}`
+                        : `Total trimmed: ${hunk.totalTrimmedBytes?.toLocaleString()} bytes${(hunk.totalTrimmedBytes ?? 0) > 32 ? " (showing first 32 B)" : ""}`}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

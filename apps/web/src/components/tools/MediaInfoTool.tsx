@@ -43,15 +43,23 @@ async function probeMedia(file: File): Promise<MediaSummary> {
       { label: "Container", value: `${outer} / ${form}` },
       { label: "File Size", value: `${(file.size / (1024 * 1024)).toFixed(2)} MB` },
     ];
+    const outerSize = readU32LE(head, 4);
     const atoms: MediaSummary["atoms"] = [
-      { offset: 0, kind: outer, size: `${readU32LE(head, 4)}`, note: `Form: ${form}` },
+      {
+        offset: 0,
+        kind: outer,
+        size: outerSize === 0xffffffff && (outer === "RF64" || outer === "BW64")
+          ? "64-bit (see ds64)"
+          : `${outerSize}`,
+        note: `Form: ${form}`,
+      },
     ];
     let pos = 12;
     while (pos + 8 <= head.length && atoms.length < 40) {
       const id = ascii(head, pos, 4);
       const sz = readU32LE(head, pos + 4);
       atoms.push({ offset: pos, kind: id, size: `${sz} bytes` });
-      if (form === "WAVE" && id === "fmt" || id === "fmt ") {
+      if (form === "WAVE" && (id === "fmt" || id === "fmt ")) {
         if (pos + 24 <= head.length) {
           const channels = readU16LE(head, pos + 10);
           const sampleRate = readU32LE(head, pos + 12);
@@ -89,7 +97,16 @@ async function probeMedia(file: File): Promise<MediaSummary> {
       if (sz < 8 || pos + sz > head.length) break;
       pos += sz;
     }
-    const hasMoovTail = new TextDecoder("latin1").decode(tail).includes("moov");
+    let hasMoovTail = false;
+    for (let i = 0; i + 8 <= tail.length; i++) {
+      if (tail[i + 4] === 0x6d && tail[i + 5] === 0x6f && tail[i + 6] === 0x6f && tail[i + 7] === 0x76) {
+        const boxSz = readU32BE(tail, i);
+        if (boxSz >= 8 && i + boxSz <= tail.length) {
+          hasMoovTail = true;
+          break;
+        }
+      }
+    }
     const moovStatus = hasMoovHead
       ? "Leading (faststart OK)"
       : hasMoovTail
@@ -118,7 +135,7 @@ async function probeMedia(file: File): Promise<MediaSummary> {
     };
   }
 
-  // MP3 (ID3 or MPEG frame sync)
+  // MP3 (ID3v2 tag or two consecutive valid MPEG Audio frame headers)
   let mp3Pos = 0;
   let hasId3 = false;
   if (head.length >= 10 && ascii(head, 0, 3) === "ID3") {
@@ -130,7 +147,41 @@ async function probeMedia(file: File): Promise<MediaSummary> {
       (head[9] & 0x7f);
     mp3Pos = Math.min(head.length, 10 + tagSize);
   }
-  const hasSync = head.slice(mp3Pos).some((v, i, arr) => v === 0xff && i + 1 < arr.length && (arr[i + 1] & 0xe0) === 0xe0);
+  const isValidMpegHeader = (b: Uint8Array, off: number): boolean => {
+    if (off + 4 > b.length) return false;
+    if (b[off] !== 0xff || (b[off + 1] & 0xe0) !== 0xe0) return false;
+    const version = (b[off + 1] >> 3) & 0x03;
+    const layer = (b[off + 1] >> 1) & 0x03;
+    const bitrateIdx = (b[off + 2] >> 4) & 0x0f;
+    const srIdx = (b[off + 2] >> 2) & 0x03;
+    return version !== 1 && layer !== 0 && bitrateIdx !== 0 && bitrateIdx !== 15 && srIdx !== 3;
+  };
+  let hasSync = false;
+  const isJpegPrefix = head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  if (!isJpegPrefix) {
+    for (let i = mp3Pos; i + 4 <= head.length; i++) {
+      if (!isValidMpegHeader(head, i)) continue;
+      if (hasId3) {
+        hasSync = true;
+        break;
+      }
+      // Without ID3, verify a consecutive MPEG1 L3 frame at the calculated frame boundary.
+      const version = (head[i + 1] >> 3) & 0x03;
+      const layer = (head[i + 1] >> 1) & 0x03;
+      const brIdx = (head[i + 2] >> 4) & 0x0f;
+      const srIdx = (head[i + 2] >> 2) & 0x03;
+      const pad = (head[i + 2] >> 1) & 0x01;
+      const brTable = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+      const srTable = [44100, 48000, 32000, 0];
+      if (version === 3 && layer === 1 && srTable[srIdx] > 0) {
+        const frameLen = Math.floor((144000 * brTable[brIdx]) / srTable[srIdx]) + pad;
+        if (frameLen > 4 && i + frameLen + 4 <= head.length && isValidMpegHeader(head, i + frameLen)) {
+          hasSync = true;
+          break;
+        }
+      }
+    }
+  }
   if (hasId3 || hasSync) {
     const headLatin = new TextDecoder("latin1").decode(head);
     const hasXing = headLatin.includes("Xing") || headLatin.includes("Info");
