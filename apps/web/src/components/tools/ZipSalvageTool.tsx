@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Archive, Download, Wrench } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { listZipEntriesLocally, repairFileLocally } from "@/lib/repairClient";
@@ -8,6 +8,65 @@ import { createSampleCorruptedFile } from "@/lib/sampleFiles";
 import type { ZipEntryInfo, ZipListResult } from "@/types/repair";
 
 const SAMPLES = [{ label: "Broken ZIP", sampleKind: "zip" }];
+const MAX_EXTRACT_BYTES = 100 * 1024 * 1024; // 100 MB safety cap against zip bombs
+
+function safeEntryFilename(entryName: string, index: number): string {
+  const leaf = entryName.split(/[\\/]/).pop() || "";
+  if (!leaf || leaf === "." || leaf === "..") {
+    return `entry_${index}.bin`;
+  }
+  return leaf;
+}
+
+async function hasPkLocalHeader(file: File): Promise<boolean> {
+  const scanLen = Math.min(file.size, 4 * 1024 * 1024);
+  const buf = new Uint8Array(await file.slice(0, scanLen).arrayBuffer());
+  for (let i = 0; i + 3 < buf.length; i++) {
+    if (buf[i] === 0x50 && buf[i + 1] === 0x4b && buf[i + 2] === 0x03 && buf[i + 3] === 0x04) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function decompressDeflateBounded(rawBytes: Uint8Array, maxBytes: number): Promise<Uint8Array> {
+  const ds = new DecompressionStream("deflate-raw");
+  const writer = ds.writable.getWriter();
+  const writePromise = writer.write(new Uint8Array(rawBytes)).then(() => writer.close());
+  // Prevent unhandled rejection if reader fails/cancels before write settles.
+  writePromise.catch(() => {});
+
+  const reader = ds.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel("Entry exceeded safe extraction limit").catch(() => {});
+          throw new Error(
+            `Decompressed entry exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB safety limit.`,
+          );
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  await writePromise;
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
 
 function downloadBytes(bytes: Uint8Array, filename: string) {
   const safe = new Uint8Array(bytes.length);
@@ -30,28 +89,30 @@ export function ZipSalvageTool() {
   const [zipList, setZipList] = useState<ZipListResult | null>(null);
   const [hasPkSignature, setHasPkSignature] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (target: File) => {
+    const reqId = ++requestIdRef.current;
     setFile(target);
     setLoading(true);
     setError(null);
+    setHasPkSignature(false);
     try {
-      const sig = new Uint8Array(await target.slice(0, 4).arrayBuffer());
-      setHasPkSignature(
-        sig.length >= 4 &&
-          sig[0] === 0x50 &&
-          sig[1] === 0x4b &&
-          sig[2] === 0x03 &&
-          sig[3] === 0x04,
-      );
+      const hasSig = await hasPkLocalHeader(target);
+      if (reqId !== requestIdRef.current) return;
+      setHasPkSignature(hasSig);
       const res = await listZipEntriesLocally(target);
+      if (reqId !== requestIdRef.current) return;
       setZipList(res);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not scan ZIP entries.");
       setZipList(null);
       setHasPkSignature(false);
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -62,7 +123,7 @@ export function ZipSalvageTool() {
         .slice(entry.dataOffset, entry.dataOffset + entry.dataLength)
         .arrayBuffer();
       const rawBytes = new Uint8Array(rawBuf);
-      const baseName = entry.name.split("/").pop() || `entry_${entry.index}.bin`;
+      const baseName = safeEntryFilename(entry.name, entry.index);
 
       if (entry.method === 0) {
         downloadBytes(rawBytes, baseName);
@@ -70,12 +131,8 @@ export function ZipSalvageTool() {
       }
 
       if (entry.method === 8 && typeof DecompressionStream !== "undefined") {
-        const ds = new DecompressionStream("deflate-raw");
-        const writer = ds.writable.getWriter();
-        const writeDone = writer.write(rawBytes).then(() => writer.close());
-        const decompressed = await new Response(ds.readable).arrayBuffer();
-        await writeDone;
-        downloadBytes(new Uint8Array(decompressed), baseName);
+        const decompressed = await decompressDeflateBounded(rawBytes, MAX_EXTRACT_BYTES);
+        downloadBytes(decompressed, baseName);
         return;
       }
 
@@ -91,10 +148,12 @@ export function ZipSalvageTool() {
 
   const rebuildArchive = async () => {
     if (!file) return;
+    const reqId = requestIdRef.current;
     setRebuilding(true);
     setError(null);
     try {
       const res = await repairFileLocally(file);
+      if (reqId !== requestIdRef.current) return;
       const url = URL.createObjectURL(res.repairedBlob);
       const a = document.createElement("a");
       a.href = url;
@@ -104,6 +163,7 @@ export function ZipSalvageTool() {
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Archive rebuild failed.");
     } finally {
       setRebuilding(false);

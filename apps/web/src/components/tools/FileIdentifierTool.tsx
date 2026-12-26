@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, FileSearch, Wrench } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { inspectFileLocally, repairFileLocally } from "@/lib/repairClient";
@@ -62,11 +62,14 @@ export function FileIdentifierTool() {
   const [result, setResult] = useState<FileInspectionResult | null>(null);
   const [repairing, setRepairing] = useState(false);
   const [repaired, setRepaired] = useState<ClientRepairResult | null>(null);
+  const requestIdRef = useRef(0);
 
   const analyzeFile = async (target: File) => {
+    const reqId = ++requestIdRef.current;
     setFile(target);
     setLoading(true);
     setError(null);
+    setResult(null);
     setRepaired(null);
     try {
       // Strip the extension so WASM inspects pure magic bytes instead of falling back to the filename.
@@ -75,12 +78,16 @@ export function FileIdentifierTool() {
           ? target
           : new File([target], "file", { type: "application/octet-stream" });
       const inspection = await inspectFileLocally(magicOnlyFile);
+      if (reqId !== requestIdRef.current) return;
       setResult(inspection);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not identify file.");
       setResult(null);
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -103,15 +110,20 @@ export function FileIdentifierTool() {
 
   const handleRepair = async () => {
     if (!file) return;
+    const reqId = requestIdRef.current;
     setRepairing(true);
     setError(null);
     try {
       const res = await repairFileLocally(file);
+      if (reqId !== requestIdRef.current) return;
       setRepaired(res);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Repair failed.");
     } finally {
-      setRepairing(false);
+      if (reqId === requestIdRef.current) {
+        setRepairing(false);
+      }
     }
   };
 

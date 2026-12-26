@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, ShieldCheck } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 
@@ -113,8 +113,10 @@ export function PdfPrivacyTool() {
   const [result, setResult] = useState<PdfInspection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (file: File) => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -124,15 +126,19 @@ export function PdfPrivacyTool() {
         throw new Error("Please select a PDF under 100 MB for in-browser metadata inspection.");
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (reqId !== requestIdRef.current) return;
       const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
       if (!head.includes("%PDF-")) {
         throw new Error("No %PDF- header found in the first 1 KB of this file.");
       }
       setResult(inspectPdfBytes(file.name, bytes));
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not inspect PDF.");
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 

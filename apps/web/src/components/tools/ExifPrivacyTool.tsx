@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { extractMetadataLocally, stripMetadataLocally } from "@/lib/repairClient";
@@ -50,46 +50,57 @@ export function ExifPrivacyTool() {
   const [error, setError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<MetadataExtractionResult | null>(null);
   const [stripped, setStripped] = useState<StripMetadataResult | null>(null);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (target: File) => {
+    const reqId = ++requestIdRef.current;
     setFile(target);
     setLoading(true);
     setError(null);
+    setMetadata(null);
     setStripped(null);
     try {
       if (target.size === 0) {
         setError("file is empty");
-        setMetadata(null);
         return;
       }
       if (!(await hasSupportedImageSignature(target))) {
+        if (reqId !== requestIdRef.current) return;
         setError(
           "This file does not have a valid JPEG, PNG, or WebP header signature.",
         );
-        setMetadata(null);
         return;
       }
       const res = await extractMetadataLocally(target);
+      if (reqId !== requestIdRef.current) return;
       setMetadata(res);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to inspect metadata.");
       setMetadata(null);
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   const handleStrip = async () => {
     if (!file) return;
+    const reqId = requestIdRef.current;
     setStripping(true);
     setError(null);
     try {
       const res = await stripMetadataLocally(file);
+      if (reqId !== requestIdRef.current) return;
       setStripped(res);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to strip metadata.");
     } finally {
-      setStripping(false);
+      if (reqId === requestIdRef.current) {
+        setStripping(false);
+      }
     }
   };
 
