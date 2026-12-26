@@ -108,6 +108,7 @@ export interface MetadataExtractionResult {
   hasGps: boolean;
   strippableSegments: number;
   items: MetadataItem[];
+  scanTruncated?: boolean;
   durationMs: number;
   engineVersion: string;
 }

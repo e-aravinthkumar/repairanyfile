@@ -17,9 +17,21 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const FORMAT_EXT: Record<string, string> = {
+  jpeg: "jpg",
+  png: "png",
+  webp: "webp",
+};
+
 async function hasSupportedImageSignature(file: File): Promise<boolean> {
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const isJpeg = head.length >= 2 && head[0] === 0xff && head[1] === 0xd8;
+  const isJpeg =
+    (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) ||
+    (head.length >= 8 &&
+      head[0] === 0xff &&
+      (head[1] === 0xe0 || head[1] === 0xe1) &&
+      ((head[4] === 0x4a && head[5] === 0x46 && head[6] === 0x49 && head[7] === 0x46) ||
+        (head[4] === 0x45 && head[5] === 0x78 && head[6] === 0x69 && head[7] === 0x66)));
   const isPng =
     head.length >= 8 &&
     head[0] === 0x89 &&
@@ -104,6 +116,9 @@ export function ExifPrivacyTool() {
     }
   };
 
+  const isTruncatedWebp =
+    metadata?.detectedFormat === "webp" && metadata.sizeBytes < 20;
+
   return (
     <div className="space-y-6">
       <ToolDropzone
@@ -137,6 +152,11 @@ export function ExifPrivacyTool() {
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                 GPS Location Found
               </span>
+            ) : metadata.scanTruncated || isTruncatedWebp ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                {metadata.scanTruncated ? "Partial Scan (>32 MB)" : "Truncated Header"}
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -144,6 +164,24 @@ export function ExifPrivacyTool() {
               </span>
             )}
           </div>
+
+          {metadata.scanTruncated && (
+            <p
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              This file exceeds 32 MB — only the first 32 MB was scanned for preview. Trailing EXIF/XMP/text chunks may still be present after byte 32 MB.
+            </p>
+          )}
+
+          {isTruncatedWebp && (
+            <p
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              This WebP file is truncated ({metadata.sizeBytes} bytes) and contains no readable RIFF chunks after the 12-byte header.
+            </p>
+          )}
 
           {metadata.items.length > 0 ? (
             <div
@@ -182,7 +220,7 @@ export function ExifPrivacyTool() {
             </div>
           ) : (
             <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
-              No readable EXIF, XMP, or PNG text metadata tags were found in this file.
+              No readable EXIF, XMP, or PNG text metadata tags were found in the scanned bytes.
             </p>
           )}
 
@@ -213,8 +251,8 @@ export function ExifPrivacyTool() {
               <button
                 type="button"
                 onClick={() => {
-                  const ext = file.name.split(".").pop() || "jpg";
-                  const stem = file.name.replace(/\.[^.]+$/, "");
+                  const ext = FORMAT_EXT[stripped.format] ?? "jpg";
+                  const stem = file.name.replace(/\.[^.]+$/, "") || "photo";
                   downloadBlob(stripped.strippedBlob, `${stem}_clean.${ext}`);
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
