@@ -1190,6 +1190,12 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                 if bytes[pos] != 0xFF {
                     break;
                 }
+                while pos + 1 < bytes.len() && bytes[pos + 1] == 0xFF {
+                    pos += 1;
+                }
+                if pos + 2 > bytes.len() {
+                    break;
+                }
                 let marker = bytes[pos + 1];
                 if marker == 0xD9 || marker == 0xDA {
                     break;
@@ -1197,6 +1203,9 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                 if (0xD0..=0xD7).contains(&marker) || marker == 0x01 || marker == 0x00 {
                     pos += 2;
                     continue;
+                }
+                if pos + 4 > bytes.len() {
+                    break;
                 }
                 let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
                 let Some(seg_end) = pos.checked_add(2).and_then(|v| v.checked_add(seg_len)) else {
@@ -1366,25 +1375,26 @@ pub fn extract_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<S
     Ok(payload.to_string())
 }
 
-/// Strips EXIF, XMP, and text metadata chunks from JPEG, PNG, or WebP without re-encoding pixels.
-#[wasm_bindgen]
-pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<WasmRepairResult, JsValue> {
-    if bytes.is_empty() {
-        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
-    }
-    let format = detect_format(bytes, filename_hint.as_deref());
+fn strip_metadata_bytes(format: FileFormat, bytes: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut removed = 0usize;
 
     match format {
         FileFormat::Jpeg => {
             if !bytes.starts_with(&[0xFF, 0xD8]) {
-                return Err(JsValue::from_str("Not a valid JPEG file"));
+                return Err("Not a valid JPEG file");
             }
             out.extend_from_slice(&[0xFF, 0xD8]);
             let mut pos = 2usize;
             while pos + 2 <= bytes.len() {
                 if bytes[pos] != 0xFF {
+                    out.extend_from_slice(&bytes[pos..]);
+                    break;
+                }
+                while pos + 1 < bytes.len() && bytes[pos + 1] == 0xFF {
+                    pos += 1;
+                }
+                if pos + 2 > bytes.len() {
                     out.extend_from_slice(&bytes[pos..]);
                     break;
                 }
@@ -1403,6 +1413,10 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
                     break;
                 }
                 let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+                if seg_len < 2 {
+                    out.extend_from_slice(&bytes[pos..]);
+                    break;
+                }
                 let end = pos.saturating_add(2).saturating_add(seg_len).min(bytes.len());
                 if marker == 0xE1 || marker == 0xED || marker == 0xFE {
                     removed += 1;
@@ -1414,7 +1428,7 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
         }
         FileFormat::Png => {
             if !bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
-                return Err(JsValue::from_str("Not a valid PNG file"));
+                return Err("Not a valid PNG file");
             }
             out.extend_from_slice(&bytes[..8]);
             let mut pos = 8usize;
@@ -1439,9 +1453,12 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
         }
         FileFormat::Webp => {
             if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
-                return Err(JsValue::from_str("Not a valid WebP file"));
+                return Err("Not a valid WebP file");
             }
             out.extend_from_slice(&bytes[..12]);
+            let mut vp8x_flags_out_pos: Option<usize> = None;
+            let mut stripped_exif = false;
+            let mut stripped_xmp = false;
             let mut pos = 12usize;
             while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) {
                 let id = &bytes[pos..pos + 4];
@@ -1451,12 +1468,29 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
                     .and_then(|p| pos.checked_add(8).and_then(|v| v.checked_add(p)))
                     .map(|v| v.min(bytes.len()))
                     .unwrap_or(bytes.len());
-                if id == b"EXIF" || id == b"XMP " {
+                if id == b"EXIF" {
                     removed += 1;
+                    stripped_exif = true;
+                } else if id == b"XMP " {
+                    removed += 1;
+                    stripped_xmp = true;
                 } else {
+                    if id == b"VP8X" && end >= pos + 18 {
+                        vp8x_flags_out_pos = Some(out.len() + 8);
+                    }
                     out.extend_from_slice(&bytes[pos..end]);
                 }
                 pos = end;
+            }
+            if let Some(flags_pos) = vp8x_flags_out_pos {
+                if flags_pos < out.len() {
+                    if stripped_exif {
+                        out[flags_pos] &= !0x08;
+                    }
+                    if stripped_xmp {
+                        out[flags_pos] &= !0x04;
+                    }
+                }
             }
             if out.len() >= 8 {
                 let riff_size = (out.len() - 8) as u32;
@@ -1464,9 +1498,21 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
             }
         }
         _ => {
-            return Err(JsValue::from_str("Metadata stripping supports JPEG, PNG, and WebP"));
+            return Err("Metadata stripping supports JPEG, PNG, and WebP");
         }
     }
+
+    Ok((out, removed))
+}
+
+/// Strips EXIF, XMP, and text metadata chunks from JPEG, PNG, or WebP without re-encoding pixels.
+#[wasm_bindgen]
+pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<WasmRepairResult, JsValue> {
+    if bytes.is_empty() {
+        return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
+    }
+    let format = detect_format(bytes, filename_hint.as_deref());
+    let (out, removed) = strip_metadata_bytes(format, bytes).map_err(JsValue::from_str)?;
 
     let report_json = serde_json::json!({
         "format": format,
@@ -1847,5 +1893,97 @@ mod tests {
         let mut visited = std::collections::HashSet::new();
         parse_exif_ifd(&tiff, 8, true, "Camera", false, &mut items, &mut visited, 0);
         assert_eq!(items.len(), 1, "visited-set should prevent duplicate IFD expansion");
+    }
+
+    #[test]
+    fn jpeg_fill_bytes_do_not_bypass_metadata_detection_or_stripping() {
+        let mut tiff = Vec::new();
+        // Little-endian TIFF header with IFD0 at offset 8
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&42u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes());
+        // IFD0: 1 entry (Make tag 0x010F, ASCII type 2, count 4, value "Acme")
+        tiff.extend_from_slice(&1u16.to_le_bytes());
+        tiff.extend_from_slice(&0x010Fu16.to_le_bytes());
+        tiff.extend_from_slice(&2u16.to_le_bytes());
+        tiff.extend_from_slice(&4u32.to_le_bytes());
+        tiff.extend_from_slice(b"Acm\0");
+        // Next IFD offset = 0
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+
+        let mut app1_payload = Vec::new();
+        app1_payload.extend_from_slice(b"Exif\0\0");
+        app1_payload.extend_from_slice(&tiff);
+        let seg_len = (app1_payload.len() + 2) as u16;
+
+        let mut jpeg = Vec::new();
+        jpeg.extend_from_slice(&[0xFF, 0xD8]); // SOI
+        jpeg.extend_from_slice(&[0xFF, 0xFF, 0xE1]); // Fill byte before APP1
+        jpeg.extend_from_slice(&seg_len.to_be_bytes());
+        jpeg.extend_from_slice(&app1_payload);
+        jpeg.extend_from_slice(&[0xFF, 0xD9]); // EOI
+
+        let (items, strippable) = collect_metadata_items(FileFormat::Jpeg, &jpeg);
+        assert_eq!(strippable, 1);
+        assert!(!items.is_empty(), "expected parsed EXIF Make item");
+
+        let (stripped, removed) = strip_metadata_bytes(FileFormat::Jpeg, &jpeg).unwrap();
+        assert_eq!(removed, 1);
+        assert!(!stripped.windows(4).any(|w| w == b"Exif"));
+        assert!(stripped.starts_with(&[0xFF, 0xD8]));
+        assert!(stripped.ends_with(&[0xFF, 0xD9]));
+    }
+
+    #[test]
+    fn jpeg_seg_len_under_two_stops_safely() {
+        for bad_len in [0u16, 1u16] {
+            let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+            jpeg.extend_from_slice(&bad_len.to_be_bytes());
+            jpeg.extend_from_slice(&[0x00; 8]);
+
+            let (items, strippable) = collect_metadata_items(FileFormat::Jpeg, &jpeg);
+            assert_eq!(strippable, 0);
+            assert!(items.is_empty());
+
+            let (stripped, removed) = strip_metadata_bytes(FileFormat::Jpeg, &jpeg).unwrap();
+            assert_eq!(removed, 0);
+            assert_eq!(stripped, jpeg);
+        }
+    }
+
+    #[test]
+    fn webp_strip_metadata_clears_vp8x_flags() {
+        let mut body = Vec::new();
+        // VP8X chunk: flags = 0x0C (EXIF 0x08 | XMP 0x04)
+        body.extend_from_slice(b"VP8X");
+        body.extend_from_slice(&10u32.to_le_bytes());
+        body.extend_from_slice(&[0x0C, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // EXIF chunk (odd length 5 -> padded with 1 byte)
+        body.extend_from_slice(b"EXIF");
+        body.extend_from_slice(&5u32.to_le_bytes());
+        body.extend_from_slice(b"hello\0");
+        // XMP chunk
+        body.extend_from_slice(b"XMP ");
+        body.extend_from_slice(&4u32.to_le_bytes());
+        body.extend_from_slice(b"<x/>");
+        // Dummy VP8 chunk
+        body.extend_from_slice(b"VP8 ");
+        body.extend_from_slice(&4u32.to_le_bytes());
+        body.extend_from_slice(&[1, 2, 3, 4]);
+
+        let mut webp = Vec::new();
+        webp.extend_from_slice(b"RIFF");
+        webp.extend_from_slice(&((body.len() + 4) as u32).to_le_bytes());
+        webp.extend_from_slice(b"WEBP");
+        webp.extend_from_slice(&body);
+
+        let (stripped, removed) = strip_metadata_bytes(FileFormat::Webp, &webp).unwrap();
+        assert_eq!(removed, 2);
+        assert_eq!(stripped[20] & 0x0C, 0x00, "EXIF and XMP VP8X bits must be cleared");
+        assert!(!stripped.windows(4).any(|w| w == b"EXIF"));
+        assert!(!stripped.windows(4).any(|w| w == b"XMP "));
+        assert!(stripped.windows(4).any(|w| w == b"VP8 "));
+        let riff_size = u32::from_le_bytes(stripped[4..8].try_into().unwrap()) as usize;
+        assert_eq!(riff_size, stripped.len() - 8);
     }
 }

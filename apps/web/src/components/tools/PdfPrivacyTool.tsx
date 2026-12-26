@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, ShieldCheck } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
+import { getSafeInMemoryCapBytes } from "@/lib/repairClient";
 
 const INFO_KEYS = [
   "Title",
@@ -28,6 +29,7 @@ interface PdfInspection {
   size: number;
   version: string;
   encrypted: boolean;
+  hasSignature: boolean;
   hasXrefTable: boolean;
   hasXrefStream: boolean;
   hasObjStm: boolean;
@@ -39,11 +41,64 @@ interface PdfInspection {
   rawBytes: Uint8Array;
 }
 
+/** Locate byte ranges inside `stream ... endstream` so binary payloads are never altered. */
+function findStreamRanges(text: string): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  const streamRe = /\bstream(?:\r\n|\n|\r)/g;
+  let m: RegExpExecArray | null;
+  while ((m = streamRe.exec(text)) !== null) {
+    const bodyStart = m.index + m[0].length;
+    const endIdx = text.indexOf("endstream", bodyStart);
+    if (endIdx === -1) {
+      ranges.push([bodyStart, text.length]);
+      break;
+    }
+    ranges.push([bodyStart, endIdx]);
+    streamRe.lastIndex = endIdx + 9;
+  }
+  return ranges;
+}
+
+function isInsideRanges(pos: number, ranges: Array<[number, number]>): boolean {
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [s, e] = ranges[mid];
+    if (pos < s) hi = mid - 1;
+    else if (pos >= e) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+
+function scanBalancedLiteral(text: string, openParenIdx: number): number | null {
+  let depth = 1;
+  for (let i = openParenIdx + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\\") {
+      i++; // skip escaped character
+      continue;
+    }
+    if (ch === "(") {
+      depth++;
+    } else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return null;
+}
+
 function inspectPdfBytes(filename: string, bytes: Uint8Array): PdfInspection {
   const text = new TextDecoder("latin1").decode(bytes);
-  const versionMatch = text.match(/%PDF-(\d\.\d)/);
+  const headText = text.slice(0, 1024);
+  const versionMatch = headText.match(/%PDF-(\d\.\d)/);
   const version = versionMatch ? versionMatch[1] : "Unknown";
+  const streamRanges = findStreamRanges(text);
+
   const encrypted = /\/Encrypt\b/.test(text);
+  const hasSignature = /\/Type\s*\/Sig\b|\/ByteRange\s*\[/.test(text);
   const hasXrefTable = /\bxref\b/.test(text);
   const hasXrefStream = /\/XRef\b/.test(text);
   const hasObjStm = /\/ObjStm\b/.test(text);
@@ -55,38 +110,37 @@ function inspectPdfBytes(filename: string, bytes: Uint8Array): PdfInspection {
 
   const infoItems: PdfMetaItem[] = [];
   for (const key of INFO_KEYS) {
-    // Match every literal string occurrence across all revisions
-    const literalRe = new RegExp(`/${key}\\s*\\(([^\\\\)]*(?:\\\\.[^\\\\)]*)*)\\)`, "g");
-    for (const m of text.matchAll(literalRe)) {
-      if (m.index === undefined) continue;
-      const openIdx = text.indexOf("(", m.index);
-      if (openIdx === -1) continue;
-      const start = openIdx + 1;
-      const end = start + m[1].length;
-      infoItems.push({
-        key,
-        kind: "literal",
-        value: m[1].replace(/\\([()\\])/g, "$1"),
-        start,
-        end,
-      });
-    }
-
-    // Match every hex string occurrence (e.g. UTF-16BE /Author <FEFF...>)
-    const hexRe = new RegExp(`/${key}\\s*<([0-9A-Fa-f\\s]*)>`, "g");
-    for (const m of text.matchAll(hexRe)) {
-      if (m.index === undefined) continue;
-      const openIdx = text.indexOf("<", m.index);
-      if (openIdx === -1) continue;
-      const start = openIdx + 1;
-      const end = start + m[1].length;
-      infoItems.push({
-        key,
-        kind: "hex",
-        value: m[1].trim(),
-        start,
-        end,
-      });
+    const keyRe = new RegExp(`/${key}(?=[\\s(<\\[/])\\s*([(<])`, "g");
+    for (const m of text.matchAll(keyRe)) {
+      if (m.index === undefined || isInsideRanges(m.index, streamRanges)) continue;
+      const delim = m[1];
+      const openIdx = m.index + m[0].length - 1;
+      if (delim === "(") {
+        const closeIdx = scanBalancedLiteral(text, openIdx);
+        if (closeIdx === null) continue;
+        const raw = text.slice(openIdx + 1, closeIdx);
+        infoItems.push({
+          key,
+          kind: "literal",
+          value: raw.replace(/\\([()\\])/g, "$1"),
+          start: openIdx + 1,
+          end: closeIdx,
+        });
+      } else {
+        // Ensure it's a hex string `<...>` and not a dictionary `<<...>>`.
+        if (text[openIdx + 1] === "<") continue;
+        const closeIdx = text.indexOf(">", openIdx + 1);
+        if (closeIdx === -1) continue;
+        const raw = text.slice(openIdx + 1, closeIdx);
+        if (!/^[0-9A-Fa-f\s]*$/.test(raw)) continue;
+        infoItems.push({
+          key,
+          kind: "hex",
+          value: raw.trim(),
+          start: openIdx + 1,
+          end: closeIdx,
+        });
+      }
     }
   }
 
@@ -97,6 +151,7 @@ function inspectPdfBytes(filename: string, bytes: Uint8Array): PdfInspection {
     size: bytes.length,
     version,
     encrypted,
+    hasSignature,
     hasXrefTable,
     hasXrefStream,
     hasObjStm,
@@ -122,8 +177,10 @@ export function PdfPrivacyTool() {
     setResult(null);
     try {
       if (file.size === 0) throw new Error("Selected file is empty.");
-      if (file.size > 100 * 1024 * 1024) {
-        throw new Error("Please select a PDF under 100 MB for in-browser metadata inspection.");
+      const safeCap = Math.min(getSafeInMemoryCapBytes(), 100 * 1024 * 1024);
+      if (file.size > safeCap) {
+        const limitMb = Math.round(safeCap / (1024 * 1024));
+        throw new Error(`Please select a PDF under ${limitMb} MB for in-browser metadata inspection.`);
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (reqId !== requestIdRef.current) return;
@@ -145,12 +202,17 @@ export function PdfPrivacyTool() {
   const handleDownloadCleaned = () => {
     if (!result) return;
     // In-place blanking preserves exact byte length so every xref offset stays valid.
-    // Literal strings are filled with spaces (0x20); hex strings with '0' (0x30) to stay valid hex.
+    // Literal strings are filled with spaces (0x20); hex strings with '0' (0x30) while preserving whitespace.
     const cleaned = new Uint8Array(result.rawBytes);
     for (const item of result.infoItems) {
       const fill = item.kind === "hex" ? 0x30 : 0x20;
       for (let i = item.start; i < item.end; i++) {
-        if (item.kind === "hex" && cleaned[i] === 0x20) continue;
+        if (
+          item.kind === "hex" &&
+          (cleaned[i] === 0x20 || cleaned[i] === 0x09 || cleaned[i] === 0x0a || cleaned[i] === 0x0d)
+        ) {
+          continue;
+        }
         cleaned[i] = fill;
       }
     }
@@ -226,15 +288,20 @@ export function PdfPrivacyTool() {
             </div>
           </div>
 
-          {(result.hasXmp || result.hasObjStm || result.hasIncrementalSaves) && (
+          {(result.hasSignature || result.hasXmp || result.hasObjStm || result.hasIncrementalSaves) && (
             <div
               role="alert"
               className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <p className="font-semibold">
-                In-place cleaning may be incomplete for this PDF
+                In-place cleaning may be incomplete or affect verification for this PDF
               </p>
               <ul className="list-disc space-y-0.5 pl-4">
+                {result.hasSignature && (
+                  <li>
+                    <strong>Digital signature (<code className="font-mono">/Sig</code> / <code className="font-mono">/ByteRange</code>) detected</strong> — modifying <code className="font-mono">/Info</code> bytes in place will invalidate the PDF&apos;s cryptographic signature.
+                  </li>
+                )}
                 {result.hasXmp && (
                   <li>
                     <strong>XMP metadata stream detected</strong> — author/creator data inside XMP XML is not stripped by in-place <code className="font-mono">/Info</code> blanking.

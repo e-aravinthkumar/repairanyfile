@@ -178,7 +178,8 @@ self.addEventListener(
       }
 
       if (mode === "extract-metadata") {
-        const slice = file.slice(0, Math.min(file.size, 32 * 1024 * 1024));
+        const METADATA_SCAN_LIMIT = 32 * 1024 * 1024;
+        const slice = file.slice(0, Math.min(file.size, METADATA_SCAN_LIMIT));
         const buf = await slice.arrayBuffer();
         const parsed = JSON.parse(wasm.extract_metadata(new Uint8Array(buf), file.name));
         self.postMessage({
@@ -188,6 +189,7 @@ self.addEventListener(
           metadata: {
             ...parsed,
             sizeBytes: file.size,
+            scanTruncated: file.size > METADATA_SCAN_LIMIT,
             durationMs: Math.round(performance.now() - startedAt),
             engineVersion: wasm.engine_version(),
           },
@@ -205,13 +207,21 @@ self.addEventListener(
         try {
           const parsed = JSON.parse(result.reportJson);
           const outputCopy = copyView(result.bytesView());
+          const strippedMime =
+            parsed.format === "jpeg"
+              ? "image/jpeg"
+              : parsed.format === "png"
+                ? "image/png"
+                : parsed.format === "webp"
+                  ? "image/webp"
+                  : mimeType;
           self.postMessage({
             id,
             ok: true,
             mode: "strip-metadata",
             stripped: {
               ...parsed,
-              strippedBlob: new Blob([outputCopy], { type: mimeType }),
+              strippedBlob: new Blob([outputCopy], { type: strippedMime }),
               durationMs: Math.round(performance.now() - startedAt),
               engineVersion: wasm.engine_version(),
             },
