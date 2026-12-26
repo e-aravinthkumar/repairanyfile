@@ -1,13 +1,22 @@
 export interface DonationRail {
-  id: "dodo" | "razorpay" | "kofi" | "github";
+  id: "bmc" | "dodo" | "razorpay" | "kofi" | "github";
   label: string;
   description: string;
   url: string;
+  primary?: boolean;
 }
 
 export const DONATION_PRESETS = [3, 5, 10] as const;
 
 const ALL_RAILS: DonationRail[] = [
+  {
+    id: "bmc",
+    label: "Buy Me a Coffee",
+    description: "One-time or monthly • Cards, Apple Pay & Google Pay",
+    url:
+      process.env.NEXT_PUBLIC_BMC_URL || "https://buymeacoffee.com/aravinth",
+    primary: true,
+  },
   {
     id: "dodo",
     label: "Send a One-Time Tip (International)",

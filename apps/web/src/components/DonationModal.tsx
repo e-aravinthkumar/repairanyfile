@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { ExternalLink, Heart, ShieldCheck, X } from "lucide-react";
+import { Coffee, ExternalLink, Heart, ShieldCheck, X } from "lucide-react";
 import { DONATION_RAILS } from "@/config/donations";
 
 interface DonationModalProps {
@@ -181,9 +181,14 @@ export function DonationModal({
       </p>
 
       <div className="mt-4 space-y-2">
-        {DONATION_RAILS.map((rail) => (
+        {DONATION_RAILS.map((rail, index) => (
+          <div key={rail.id}>
+            {index === 1 && !rail.primary && DONATION_RAILS[0]?.primary && (
+              <p className="mb-2 mt-4 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                Other ways to contribute
+              </p>
+            )}
           <a
-            key={rail.id}
             href={rail.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -193,16 +198,43 @@ export function DonationModal({
                 void closeTopLayer(dialogRef.current);
               }
             }}
-            className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500"
+            className={
+              rail.primary
+                ? "flex items-center justify-between rounded-xl bg-emerald-600 px-4 py-3.5 text-sm text-white shadow-sm transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                : "flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500"
+            }
           >
-            <div>
-              <p className="font-semibold text-zinc-950 dark:text-zinc-50">{rail.label}</p>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                {rail.description}
-              </p>
+            <div className="flex items-center gap-3">
+              {rail.primary && (
+                <Coffee className="h-5 w-5 shrink-0" aria-hidden="true" />
+              )}
+              <div>
+                <p
+                  className={
+                    rail.primary
+                      ? "font-semibold text-white"
+                      : "font-semibold text-zinc-950 dark:text-zinc-50"
+                  }
+                >
+                  {rail.label}
+                </p>
+                <p
+                  className={
+                    rail.primary
+                      ? "text-xs text-emerald-50"
+                      : "text-xs text-zinc-600 dark:text-zinc-400"
+                  }
+                >
+                  {rail.description}
+                </p>
+              </div>
             </div>
-            <ExternalLink className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+            <ExternalLink
+              className={rail.primary ? "h-4 w-4 text-emerald-100" : "h-4 w-4 text-zinc-400"}
+              aria-hidden="true"
+            />
           </a>
+          </div>
         ))}
       </div>
 

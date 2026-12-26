@@ -69,8 +69,8 @@ export default function PrivacyPage() {
               3. External Links &amp; Voluntary Contributions
             </h2>
             <p>
-              If you choose to support the project via Dodo Payments, Razorpay,
-              or GitHub Sponsors, those third-party sites are governed by their
+              If you choose to support the project via Buy Me a Coffee, Dodo Payments,
+              Razorpay, or GitHub Sponsors, those third-party sites are governed by their
               own privacy policies. RepairAnyFile never receives your payment
               details.
             </p>
