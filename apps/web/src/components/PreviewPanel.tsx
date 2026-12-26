@@ -49,7 +49,7 @@ function parseCsvPreview(text: string): string[][] {
 
 function cleanFilename(filename: string, ext: ".jpg" | ".png"): string {
   const dotIdx = filename.lastIndexOf(".");
-  const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+  const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : dotIdx === 0 ? "image" : filename || "image";
   return `clean_${stem}${ext}`;
 }
 
@@ -84,29 +84,43 @@ export function PreviewPanel({
     }
     let cancelled = false;
     const sliceLimit = 16 * 1024;
-    void blob.slice(0, sliceLimit).text().then((text) => {
-      if (cancelled) return;
-      if (format === "csv") {
-        const allLines = text.split(/\r?\n/).filter((line) => line.length > 0);
-        setCsvRows(parseCsvPreview(text));
-        setTextSnippet(null);
-        setIsTruncated(blob.size > sliceLimit || allLines.length > 15);
-      } else if (format === "json") {
-        let output: string;
-        try {
-          output = JSON.stringify(JSON.parse(text), null, 2);
-        } catch {
-          output = text;
+    void blob
+      .slice(0, sliceLimit)
+      .text()
+      .then((text) => {
+        if (cancelled) return;
+        if (format === "csv") {
+          const allLines = text.split(/\r?\n/).filter((line) => line.length > 0);
+          setCsvRows(parseCsvPreview(text));
+          setTextSnippet(null);
+          setIsTruncated(blob.size > sliceLimit || allLines.length > 15);
+        } else if (format === "json") {
+          let output: string;
+          // Preserve raw text when large integers (16+ digits) could be rounded by JSON.parse.
+          const hasLargeInt = /:\s*-?\d{16,}(?=[,\s}\]])/.test(text);
+          if (hasLargeInt) {
+            output = text;
+          } else {
+            try {
+              output = JSON.stringify(JSON.parse(text), null, 2);
+            } catch {
+              output = text;
+            }
+          }
+          setTextSnippet(output.slice(0, 4000));
+          setCsvRows(null);
+          setIsTruncated(blob.size > sliceLimit || output.length > 4000);
+        } else {
+          setTextSnippet(text.slice(0, 4000));
+          setCsvRows(null);
+          setIsTruncated(blob.size > sliceLimit || text.length > 4000);
         }
-        setTextSnippet(output.slice(0, 4000));
+      })
+      .catch(() => {
+        if (cancelled) return;
         setCsvRows(null);
-        setIsTruncated(blob.size > sliceLimit || output.length > 4000);
-      } else {
-        setTextSnippet(text.slice(0, 4000));
-        setCsvRows(null);
-        setIsTruncated(blob.size > sliceLimit || text.length > 4000);
-      }
-    });
+        setTextSnippet("(Preview unavailable — could not read file bytes.)");
+      });
     return () => {
       cancelled = true;
     };
@@ -322,7 +336,15 @@ export function PreviewPanel({
 
   if (format === "csv" && csvRows && csvRows.length > 0) {
     const [header, ...body] = csvRows;
-    const csvPreviewText = csvRows.map((r) => r.join(",")).join("\n");
+    const csvPreviewText = csvRows
+      .map((r) =>
+        r
+          .map((cell) =>
+            /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell,
+          )
+          .join(","),
+      )
+      .join("\n");
     return (
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">

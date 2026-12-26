@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Copy, ShieldCheck, ShieldX } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { crc32 } from "@/lib/zipBundle";
+import { getSafeInMemoryCapBytes } from "@/lib/repairClient";
 
 interface HashResult {
   filename: string;
@@ -36,6 +37,11 @@ export function HashCheckerTool() {
     setResult(null);
     const start = performance.now();
     try {
+      const cap = getSafeInMemoryCapBytes();
+      if (file.size > cap) {
+        const limitMb = Math.round(cap / (1024 * 1024));
+        throw new Error(`Please select a file under ${limitMb} MB for in-browser hashing.`);
+      }
       const buf = await file.arrayBuffer();
       if (reqId !== requestIdRef.current) return;
       const [sha256, sha1, sha512] = await Promise.all([

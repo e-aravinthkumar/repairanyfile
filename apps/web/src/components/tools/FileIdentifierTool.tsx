@@ -104,7 +104,8 @@ export function FileIdentifierTool() {
     if (!file || !result) return;
     const meta = FORMAT_MIME[result.detectedFormat];
     if (!meta) return;
-    const stem = file.name.replace(/\.[^.]+$/, "") || "identified_file";
+    const dot = file.name.lastIndexOf(".");
+    const stem = dot > 0 ? file.name.slice(0, dot) : file.name.startsWith(".") ? "identified_file" : file.name || "identified_file";
     triggerBlobDownload(new Blob([file], { type: meta.mime }), `${stem}.${meta.ext}`);
   };
 
@@ -114,7 +115,12 @@ export function FileIdentifierTool() {
     setRepairing(true);
     setError(null);
     try {
-      const res = await repairFileLocally(file);
+      const detected = result ? FORMAT_MIME[result.detectedFormat] : undefined;
+      const fileForRepair =
+        detected && result && result.detectedFormat !== "unknown"
+          ? new File([file], `file.${detected.ext}`, { type: detected.mime })
+          : file;
+      const res = await repairFileLocally(fileForRepair);
       if (reqId !== requestIdRef.current) return;
       setRepaired(res);
     } catch (err) {
@@ -168,19 +174,28 @@ export function FileIdentifierTool() {
 
           {(() => {
             const dot = file.name.lastIndexOf(".");
-            const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+            const ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+            const extAliasMap: Record<string, string> = {
+              jpeg: "jpg",
+              tif: "tiff",
+              heif: "heic",
+              psb: "psd",
+              m4b: "m4a",
+              tsv: "csv",
+              db: "sqlite",
+              sqlite3: "sqlite",
+            };
+            const canonicalExt = extAliasMap[ext] ?? ext;
             const knownExt =
               ext &&
               !["bin", "tmp", "chk", "dat", "unknown"].includes(ext) &&
               Object.values(FORMAT_MIME).some(
-                (m) => m.ext === ext || (ext === "jpeg" && m.ext === "jpg") || (ext === "tif" && m.ext === "tiff"),
+                (m) => m.ext === canonicalExt || m.ext === ext,
               );
             const matches =
               result.detectedFormat !== "unknown" &&
               detectedMeta &&
-              (detectedMeta.ext === ext ||
-                (ext === "jpeg" && detectedMeta.ext === "jpg") ||
-                (ext === "tif" && detectedMeta.ext === "tiff"));
+              (detectedMeta.ext === canonicalExt || detectedMeta.ext === ext);
             if (!knownExt || matches) return null;
             return (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
@@ -235,7 +250,7 @@ export function FileIdentifierTool() {
                 onClick={() =>
                   triggerBlobDownload(
                     repaired.repairedBlob,
-                    `${file.name.replace(/\.[^.]+$/, "")}_repaired.${detectedMeta?.ext ?? "bin"}`,
+                    `${file.name.replace(/\.[^.]+$/, "") || "repaired_file"}_repaired.${detectedMeta?.ext ?? "bin"}`,
                   )
                 }
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
