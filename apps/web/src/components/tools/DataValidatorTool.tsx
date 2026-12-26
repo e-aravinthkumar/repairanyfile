@@ -13,6 +13,8 @@ const SAMPLES = [
   { label: "Broken XML", sampleKind: "xml" },
 ];
 
+const ALLOWED_DATA_FORMATS = new Set(["json", "xml", "csv", "svg"]);
+
 export function DataValidatorTool() {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,6 +29,14 @@ export function DataValidatorTool() {
     setError(null);
     try {
       const res = await repairFileLocally(target);
+      if (!ALLOWED_DATA_FORMATS.has(res.report.detectedFormat)) {
+        setError(
+          `Unsupported format for Data Validator (${res.report.detectedFormat.toUpperCase()}). Please select a JSON, XML, CSV, or SVG file.`,
+        );
+        setResult(null);
+        setPreviewText("");
+        return;
+      }
       const rawText = await res.repairedBlob.text();
       let formatted = rawText;
       if (res.report.detectedFormat === "json") {
@@ -39,7 +49,12 @@ export function DataValidatorTool() {
       setPreviewText(formatted);
       setResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not validate or repair file.");
+      const message = err instanceof Error ? err.message : "";
+      if (!message || /unknown wasm repair error/i.test(message)) {
+        setError("Could not recognize this file as JSON, XML, CSV, or SVG.");
+      } else {
+        setError(message);
+      }
       setResult(null);
       setPreviewText("");
     } finally {
