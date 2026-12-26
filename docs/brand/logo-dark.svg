@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 336" width="1080" height="336" role="img" aria-labelledby="title">
+  <title id="title">RepairAnyFile Logo (Dark Background)</title>
+  <rect width="1080" height="336" fill="#0B0F0E"/>
+  <g transform="translate(40 40)">
+    <rect width="256" height="256" rx="56" fill="#059669"/>
+    <g transform="translate(30.72 30.72) scale(0.76)">
+      <path fill="#FFFFFF" fill-rule="evenodd" d="M68 24 H152 V68 A16 16 0 0 0 168 84 H212 V208 A24 24 0 0 1 188 232 H68 A24 24 0 0 1 44 208 V48 A24 24 0 0 1 68 24 Z M114 196 L74 156 L90 140 L114 164 L166 112 L182 128 Z"/>
+      <path fill="#A7F3D0" d="M168 24 L212 68 H168 Z"/>
+    </g>
+    <text x="304" y="165" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-2.5" fill="#FAFAFA">RepairAnyFile</text>
+  </g>
+</svg>
