@@ -240,8 +240,7 @@ fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
                 ]);
                 (large, 16u64)
             } else if raw_size == 0 {
-                // Legal ISOBMFF: extends to EOF
-                valid_chain = true;
+                // Reject raw_size == 0 inside trailing payload scans to avoid false `\0\0\0\0moov` matches splitting mdat.
                 break;
             } else {
                 (raw_size as u64, 8u64)
@@ -378,7 +377,9 @@ fn compute_stream_patch(
         }
         FileFormat::Webp => {
             let mut patched = head.to_vec();
-            if patched.len() >= 12 {
+            if patched.len() < 12 {
+                issues.push("WebP header is too short (fewer than 12 bytes)".to_string());
+            } else {
                 if &patched[0..4] != b"RIFF" {
                     patched[0..4].copy_from_slice(b"RIFF");
                     issues.push("Corrupted RIFF header in WebP".to_string());
@@ -398,7 +399,9 @@ fn compute_stream_patch(
                     actions.push("Recalculated RIFF payload size".to_string());
                 }
             }
-            let status = if issues.is_empty() {
+            let status = if patched.len() < 12 {
+                RepairStatus::Unrecoverable
+            } else if issues.is_empty() {
                 actions.push("Verified WebP RIFF header (streamed)".to_string());
                 RepairStatus::Healthy
             } else {
@@ -408,8 +411,14 @@ fn compute_stream_patch(
                 report: RepairReport {
                     detected_format: FileFormat::Webp,
                     status,
-                    verification_status: VerificationStatus::ContainerOnly,
-                    plain_summary: if status == RepairStatus::Healthy {
+                    verification_status: if status == RepairStatus::Unrecoverable {
+                        VerificationStatus::Unreadable
+                    } else {
+                        VerificationStatus::ContainerOnly
+                    },
+                    plain_summary: if status == RepairStatus::Unrecoverable {
+                        "WebP header is too short to repair.".to_string()
+                    } else if status == RepairStatus::Healthy {
                         "WebP container header is already valid (streamed).".to_string()
                     } else {
                         "Repaired WebP container header via streaming mode.".to_string()
@@ -428,7 +437,9 @@ fn compute_stream_patch(
         }
         FileFormat::Bmp => {
             let mut patched = head.to_vec();
-            if patched.len() >= 26 {
+            if patched.len() < 26 {
+                issues.push("BMP header is too short (fewer than 26 bytes)".to_string());
+            } else {
                 if &patched[0..2] != b"BM" {
                     patched[0..2].copy_from_slice(b"BM");
                     issues.push("Corrupted BMP `BM` signature".to_string());
@@ -443,7 +454,9 @@ fn compute_stream_patch(
                     actions.push("Recalculated BMP `bfSize` header".to_string());
                 }
             }
-            let status = if issues.is_empty() {
+            let status = if patched.len() < 26 {
+                RepairStatus::Unrecoverable
+            } else if issues.is_empty() {
                 actions.push("Verified BMP header (streamed)".to_string());
                 RepairStatus::Healthy
             } else {
@@ -453,8 +466,14 @@ fn compute_stream_patch(
                 report: RepairReport {
                     detected_format: FileFormat::Bmp,
                     status,
-                    verification_status: VerificationStatus::ContainerOnly,
-                    plain_summary: if status == RepairStatus::Healthy {
+                    verification_status: if status == RepairStatus::Unrecoverable {
+                        VerificationStatus::Unreadable
+                    } else {
+                        VerificationStatus::ContainerOnly
+                    },
+                    plain_summary: if status == RepairStatus::Unrecoverable {
+                        "BMP header is too short to repair.".to_string()
+                    } else if status == RepairStatus::Healthy {
                         "BMP headers are already valid (streamed).".to_string()
                     } else {
                         "Repaired BMP file signature or size header via streaming mode.".to_string()
@@ -548,8 +567,14 @@ fn compute_stream_patch(
                 issues.push("Missing `%%EOF` trailer marker".to_string());
                 actions.push("Appended `%%EOF` trailer marker".to_string());
             }
-            let has_xref =
-                tail.windows(4).any(|w| w == b"xref") || tail.windows(5).any(|w| w == b"/XRef");
+            let has_xref = tail.windows(4).enumerate().any(|(i, w)| {
+                w == b"xref"
+                    && (i == 0 || !tail[i - 1].is_ascii_alphanumeric())
+                    && (i + 4 == tail.len() || !tail[i + 4].is_ascii_alphanumeric())
+            }) || tail.windows(5).enumerate().any(|(i, w)| {
+                w == b"/XRef"
+                    && (i + 5 == tail.len() || !tail[i + 5].is_ascii_alphanumeric())
+            });
             if !has_xref {
                 issues.push("No PDF `xref` table found in trailing bytes".to_string());
                 notes.push("Large PDFs are patched in streaming mode; if the `xref` index is missing, some viewers may rebuild it on open.".to_string());
@@ -709,7 +734,7 @@ fn compute_stream_patch(
                 notes.push("Attach a healthy reference video recorded on the same device/profile to rebuild the missing `moov` atom.".to_string());
             }
 
-            let status = if !has_moov && mdat_pos.is_some() {
+            let status = if !has_moov {
                 RepairStatus::Unrecoverable
             } else if issues.is_empty() {
                 actions.push("Verified top-level atoms and `moov` presence (streamed)".to_string());
@@ -1985,5 +2010,51 @@ mod tests {
         assert!(stripped.windows(4).any(|w| w == b"VP8 "));
         let riff_size = u32::from_le_bytes(stripped[4..8].try_into().unwrap()) as usize;
         assert_eq!(riff_size, stripped.len() - 8);
+    }
+
+    #[test]
+    fn stream_patch_does_not_match_startxref_as_xref() {
+        let head = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n";
+        let tail = b"startxref\n12345\n%%EOF\n";
+        let patch = compute_stream_patch(FileFormat::Pdf, head, tail, 5000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::PartiallyRepaired);
+    }
+
+    #[test]
+    fn stream_patch_rejects_short_webp_and_bmp_headers() {
+        assert_eq!(
+            compute_stream_patch(FileFormat::Webp, b"RIFF", &[], 100)
+                .unwrap()
+                .report
+                .status,
+            RepairStatus::Unrecoverable
+        );
+        assert_eq!(
+            compute_stream_patch(FileFormat::Bmp, b"BM1234", &[], 100)
+                .unwrap()
+                .report
+                .status,
+            RepairStatus::Unrecoverable
+        );
+    }
+
+    #[test]
+    fn stream_patch_ignores_zero_size_moov_bytes_in_tail() {
+        let mut head = Vec::new();
+        head.extend_from_slice(&20u32.to_be_bytes());
+        head.extend_from_slice(b"ftypisom");
+        head.extend_from_slice(&[0u8; 8]);
+        head.extend_from_slice(&0u32.to_be_bytes());
+        head.extend_from_slice(b"mdat");
+        head.extend_from_slice(&[0xAAu8; 32]);
+
+        let mut tail = vec![0xBBu8; 16];
+        tail.extend_from_slice(&0u32.to_be_bytes());
+        tail.extend_from_slice(b"moov");
+        tail.extend_from_slice(&[0u8; 12]);
+
+        let patch = compute_stream_patch(FileFormat::Mp4, &head, &tail, 1000).unwrap();
+        assert_eq!(patch.report.status, RepairStatus::Unrecoverable);
+        assert_eq!(u32::from_be_bytes(patch.head[20..24].try_into().unwrap()), 0);
     }
 }

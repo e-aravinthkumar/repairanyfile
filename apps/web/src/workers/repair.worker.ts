@@ -71,7 +71,10 @@ async function getWasmModule(): Promise<RepairWasmModule> {
       );
       await wasmMod.default(binaryUrl);
       return wasmMod;
-    })();
+    })().catch((err) => {
+      wasmModulePromise = null;
+      throw err;
+    });
   }
   return wasmModulePromise;
 }

@@ -356,9 +356,76 @@ fn repair_avi(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+/// Returns true if a valid top-level ISOBMFF box chain starting at `start` lands cleanly at `tail.len()`.
+/// Rejects `raw_size == 0` so arbitrary `\0\0\0\0moov` bytes inside `mdat` never split the stream.
+/// Memoizes offsets proven not to reach `tail.len()` so repeated scans stay O(N).
+fn box_chain_reaches_eof(
+    tail: &[u8],
+    start: usize,
+    failed: &mut std::collections::HashSet<usize>,
+) -> bool {
+    let mut cursor = start;
+    let mut visited = Vec::new();
+    while cursor + 8 <= tail.len() {
+        if failed.contains(&cursor) {
+            break;
+        }
+        let raw_size = u32::from_be_bytes([
+            tail[cursor],
+            tail[cursor + 1],
+            tail[cursor + 2],
+            tail[cursor + 3],
+        ]);
+        let box_type = &tail[cursor + 4..cursor + 8];
+        if !box_type.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
+            break;
+        }
+        let (box_size, min_hdr) = if raw_size == 1 {
+            if cursor + 16 > tail.len() {
+                break;
+            }
+            let large = u64::from_be_bytes([
+                tail[cursor + 8],
+                tail[cursor + 9],
+                tail[cursor + 10],
+                tail[cursor + 11],
+                tail[cursor + 12],
+                tail[cursor + 13],
+                tail[cursor + 14],
+                tail[cursor + 15],
+            ]);
+            (large, 16u64)
+        } else if raw_size == 0 {
+            break;
+        } else {
+            (raw_size as u64, 8u64)
+        };
+        if box_size < min_hdr {
+            break;
+        }
+        let Some(next) = cursor.checked_add(box_size.min(usize::MAX as u64) as usize) else {
+            break;
+        };
+        if next == tail.len() {
+            return true;
+        }
+        if next > tail.len() {
+            break;
+        }
+        visited.push(cursor);
+        cursor = next;
+    }
+    failed.insert(start);
+    for v in visited {
+        failed.insert(v);
+    }
+    false
+}
+
 /// Finds a structurally valid trailing `moov` box inside `tail` by walking candidate boxes
 /// forward to verify the top-level box chain lands cleanly at `tail.len()`.
 fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
+    let mut failed = std::collections::HashSet::new();
     let mut search = 0usize;
     while search + 8 <= tail.len() {
         let Some(rel) = tail[search + 4..].windows(4).position(|w| w == b"moov") else {
@@ -366,57 +433,7 @@ fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
         };
         let moff = search + rel;
         search = moff + 4;
-
-        let mut cursor = moff;
-        let mut valid_chain = false;
-        while cursor + 8 <= tail.len() {
-            let raw_size = u32::from_be_bytes([
-                tail[cursor],
-                tail[cursor + 1],
-                tail[cursor + 2],
-                tail[cursor + 3],
-            ]);
-            let box_type = &tail[cursor + 4..cursor + 8];
-            if !box_type.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
-                break;
-            }
-            let (box_size, min_hdr) = if raw_size == 1 {
-                if cursor + 16 > tail.len() {
-                    break;
-                }
-                let large = u64::from_be_bytes([
-                    tail[cursor + 8],
-                    tail[cursor + 9],
-                    tail[cursor + 10],
-                    tail[cursor + 11],
-                    tail[cursor + 12],
-                    tail[cursor + 13],
-                    tail[cursor + 14],
-                    tail[cursor + 15],
-                ]);
-                (large, 16u64)
-            } else if raw_size == 0 {
-                valid_chain = true;
-                break;
-            } else {
-                (raw_size as u64, 8u64)
-            };
-            if box_size < min_hdr {
-                break;
-            }
-            let Some(next) = cursor.checked_add(box_size.min(usize::MAX as u64) as usize) else {
-                break;
-            };
-            if next == tail.len() {
-                valid_chain = true;
-                break;
-            }
-            if next > tail.len() {
-                break;
-            }
-            cursor = next;
-        }
-        if valid_chain {
+        if box_chain_reaches_eof(tail, moff, &mut failed) {
             return Some(moff);
         }
     }
@@ -427,6 +444,7 @@ fn find_trailing_moov_box(tail: &[u8]) -> Option<usize> {
 /// whose box chain lands cleanly at `tail.len()`.
 fn find_next_valid_top_level_box(tail: &[u8]) -> Option<usize> {
     const KNOWN_BOXES: &[[u8; 4]] = &[*b"moov", *b"mdat", *b"free", *b"wide", *b"udta", *b"meta"];
+    let mut failed = std::collections::HashSet::new();
     let mut best: Option<usize> = None;
     for target in KNOWN_BOXES {
         let mut search = 0usize;
@@ -439,56 +457,7 @@ fn find_next_valid_top_level_box(tail: &[u8]) -> Option<usize> {
             if best.is_some_and(|b| off >= b) {
                 continue;
             }
-            let mut cursor = off;
-            let mut valid_chain = false;
-            while cursor + 8 <= tail.len() {
-                let raw_size = u32::from_be_bytes([
-                    tail[cursor],
-                    tail[cursor + 1],
-                    tail[cursor + 2],
-                    tail[cursor + 3],
-                ]);
-                let box_type = &tail[cursor + 4..cursor + 8];
-                if !box_type.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
-                    break;
-                }
-                let (box_size, min_hdr) = if raw_size == 1 {
-                    if cursor + 16 > tail.len() {
-                        break;
-                    }
-                    let large = u64::from_be_bytes([
-                        tail[cursor + 8],
-                        tail[cursor + 9],
-                        tail[cursor + 10],
-                        tail[cursor + 11],
-                        tail[cursor + 12],
-                        tail[cursor + 13],
-                        tail[cursor + 14],
-                        tail[cursor + 15],
-                    ]);
-                    (large, 16u64)
-                } else if raw_size == 0 {
-                    valid_chain = true;
-                    break;
-                } else {
-                    (raw_size as u64, 8u64)
-                };
-                if box_size < min_hdr {
-                    break;
-                }
-                let Some(next) = cursor.checked_add(box_size.min(usize::MAX as u64) as usize) else {
-                    break;
-                };
-                if next == tail.len() {
-                    valid_chain = true;
-                    break;
-                }
-                if next > tail.len() {
-                    break;
-                }
-                cursor = next;
-            }
-            if valid_chain {
+            if box_chain_reaches_eof(tail, off, &mut failed) {
                 best = Some(off);
                 break;
             }
@@ -1900,5 +1869,24 @@ mod tests {
         damaged.extend_from_slice(b"mdat");
         damaged.extend_from_slice(&[1, 2, 3, 4]);
         assert_eq!(repair_video(FileFormat::Mp4, &damaged).report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn trailing_moov_rejects_raw_size_zero_and_memoizes_repeated_free_boxes() {
+        let mut tail = vec![0xBBu8; 16];
+        tail.extend_from_slice(&0u32.to_be_bytes());
+        tail.extend_from_slice(b"moov");
+        tail.extend_from_slice(&[0u8; 12]);
+        assert_eq!(find_trailing_moov_box(&tail), None);
+
+        let mut repeated = Vec::with_capacity(4_001);
+        for _ in 0..500 {
+            repeated.extend_from_slice(&8u32.to_be_bytes());
+            repeated.extend_from_slice(b"free");
+        }
+        repeated.push(0xFF);
+        let start = std::time::Instant::now();
+        assert_eq!(find_next_valid_top_level_box(&repeated), None);
+        assert!(start.elapsed().as_millis() < 200);
     }
 }

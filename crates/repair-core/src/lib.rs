@@ -235,7 +235,7 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
         return FileFormat::Gif;
     }
-    if bytes.starts_with(b"BM") && bytes.len() >= 14 {
+    if bytes.starts_with(b"BM") && bytes.len() >= 14 && bytes[6..10] == [0, 0, 0, 0] {
         return FileFormat::Bmp;
     }
     if bytes.starts_with(b"8BPS") && bytes.len() >= 26 {
@@ -250,7 +250,10 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
         }
         return FileFormat::Tiff;
     }
-    if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00]) && bytes.len() >= 22 {
+    if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00])
+        && bytes.len() >= 22
+        && u16::from_le_bytes([bytes[4], bytes[5]]) > 0
+    {
         return FileFormat::Ico;
     }
     if bytes.starts_with(b"%PDF-") {
@@ -265,31 +268,43 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if bytes.starts_with(b"SQLite format 3\0") {
         return FileFormat::Sqlite;
     }
-    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
-        // Check HEIC/HEIF brands FIRST so HEIC is never routed to MP4 moov repair.
-        const HEIC_BRANDS: &[&[u8; 4]] = &[b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"];
-        if ftyp_has_brand(bytes, HEIC_BRANDS) {
-            return FileFormat::Heic;
+    if bytes.len() >= 16 && &bytes[4..8] == b"ftyp" {
+        let ftyp_size = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        if ftyp_size >= 16 && ftyp_size % 4 == 0 && (ftyp_size as usize) <= bytes.len().max(4096) {
+            // Do not misroute AVIF/AVIS containers into the HEIC repairer via shared `mif1` brand.
+            const AVIF_BRANDS: &[&[u8; 4]] = &[b"avif", b"avis"];
+            if ftyp_has_brand(bytes, AVIF_BRANDS)
+                || filename_hint
+                    .map(|n| n.to_ascii_lowercase().ends_with(".avif"))
+                    .unwrap_or(false)
+            {
+                return FileFormat::Unknown;
+            }
+            // Check HEIC/HEIF brands FIRST so HEIC is never routed to MP4 moov repair.
+            const HEIC_BRANDS: &[&[u8; 4]] = &[b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"];
+            if ftyp_has_brand(bytes, HEIC_BRANDS) {
+                return FileFormat::Heic;
+            }
+            const M4A_BRANDS: &[&[u8; 4]] = &[b"M4A ", b"M4B ", b"M4P "];
+            if ftyp_has_brand(bytes, M4A_BRANDS)
+                || filename_hint
+                    .map(|n| {
+                        let l = n.to_ascii_lowercase();
+                        l.ends_with(".m4a") || l.ends_with(".m4b")
+                    })
+                    .unwrap_or(false)
+            {
+                return FileFormat::M4a;
+            }
+            if &bytes[8..12] == b"qt  "
+                || filename_hint
+                    .map(|n| n.to_ascii_lowercase().ends_with(".mov"))
+                    .unwrap_or(false)
+            {
+                return FileFormat::Mov;
+            }
+            return FileFormat::Mp4;
         }
-        const M4A_BRANDS: &[&[u8; 4]] = &[b"M4A ", b"M4B ", b"M4P "];
-        if ftyp_has_brand(bytes, M4A_BRANDS)
-            || filename_hint
-                .map(|n| {
-                    let l = n.to_ascii_lowercase();
-                    l.ends_with(".m4a") || l.ends_with(".m4b")
-                })
-                .unwrap_or(false)
-        {
-            return FileFormat::M4a;
-        }
-        if &bytes[8..12] == b"qt  "
-            || filename_hint
-                .map(|n| n.to_ascii_lowercase().ends_with(".mov"))
-                .unwrap_or(false)
-        {
-            return FileFormat::Mov;
-        }
-        return FileFormat::Mp4;
     }
     let is_mp3_or_unknown_ext = filename_hint
         .map(|n| {
@@ -411,7 +426,8 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     }
 
     // Content-based fallback for text formats without filename hints
-    let trimmed = bytes
+    let content = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let trimmed = content
         .iter()
         .copied()
         .skip_while(|b| b.is_ascii_whitespace())
@@ -423,8 +439,21 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
     if trimmed.starts_with(b"<?xml") {
         return FileFormat::Xml;
     }
-    if trimmed.starts_with(b"{") || trimmed.starts_with(b"[") {
+    if trimmed.starts_with(b"{") {
         return FileFormat::Json;
+    }
+    if trimmed.starts_with(b"[") {
+        // Avoid misclassifying INI headers like `[section]\nkey=value` as JSON arrays.
+        let next = trimmed[1..].iter().copied().find(|b| !b.is_ascii_whitespace());
+        if matches!(next, Some(b'{' | b'[' | b'"' | b']' | b'-' | b'0'..=b'9')) {
+            return FileFormat::Json;
+        }
+        let rest = &trimmed[1..];
+        let rest_ws = rest.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(rest.len());
+        let after = &rest[rest_ws..];
+        if after.starts_with(b"true") || after.starts_with(b"false") || after.starts_with(b"null") {
+            return FileFormat::Json;
+        }
     }
 
     FileFormat::Unknown
@@ -538,5 +567,23 @@ mod tests {
 
         let ai = b"%PDF-1.5\n";
         assert_eq!(detect_format(ai, Some("logo.ai")), FileFormat::Ai);
+    }
+
+    #[test]
+    fn avoids_detect_format_false_positives_and_strips_bom() {
+        // Prose starting with "BM" must not be misdetected as BMP.
+        assert_eq!(detect_format(b"BMW sales report Q4 2026", Some("report.csv")), FileFormat::Csv);
+        // Arbitrary ASCII containing "ftyp" must not be misdetected as MP4.
+        assert_eq!(detect_format(b"1234ftypabcd1234", Some("notes.txt")), FileFormat::Unknown);
+        // AVIF sharing `mif1` compatible brand must not route to HEIC.
+        let avif = b"\x00\x00\x00\x18ftypavif\x00\x00\x00\x00avifmif1";
+        assert_eq!(detect_format(avif, Some("photo.avif")), FileFormat::Unknown);
+        // UTF-8 BOM-prefixed JSON and XML are detected properly.
+        assert_eq!(detect_format(b"\xEF\xBB\xBF{\"ok\":true}", None), FileFormat::Json);
+        assert_eq!(detect_format(b"\xEF\xBB\xBF<?xml version=\"1.0\"?>", None), FileFormat::Xml);
+        // INI section header is not misclassified as a JSON array.
+        assert_eq!(detect_format(b"[section]\nkey=value\n", None), FileFormat::Unknown);
+        assert_eq!(detect_format(b"[1, 2, 3]", None), FileFormat::Json);
+        assert_eq!(detect_format(b"[true, false]", None), FileFormat::Json);
     }
 }
