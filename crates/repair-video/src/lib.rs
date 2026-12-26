@@ -13,16 +13,19 @@ fn build_box(tag: &[u8; 4], payload: &[u8]) -> Vec<u8> {
 
 fn find_child_box<'a>(data: &'a [u8], target: &[u8; 4]) -> Option<&'a [u8]> {
     let mut pos = 0usize;
-    while pos + 8 <= data.len() {
+    while pos.checked_add(8).is_some_and(|e| e <= data.len()) {
         let size = u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
         let tag = &data[pos + 4..pos + 8];
-        if size < 8 || pos + size > data.len() {
+        let Some(end) = pos.checked_add(size) else {
+            break;
+        };
+        if size < 8 || end > data.len() {
             break;
         }
         if tag == target {
-            return Some(&data[pos..pos + size]);
+            return Some(&data[pos..end]);
         }
-        pos += size;
+        pos = end;
     }
     None
 }
@@ -30,16 +33,19 @@ fn find_child_box<'a>(data: &'a [u8], target: &[u8; 4]) -> Option<&'a [u8]> {
 fn find_all_child_boxes<'a>(data: &'a [u8], target: &[u8; 4]) -> Vec<&'a [u8]> {
     let mut out = Vec::new();
     let mut pos = 0usize;
-    while pos + 8 <= data.len() {
+    while pos.checked_add(8).is_some_and(|e| e <= data.len()) {
         let size = u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
         let tag = &data[pos + 4..pos + 8];
-        if size < 8 || pos + size > data.len() {
+        let Some(end) = pos.checked_add(size) else {
+            break;
+        };
+        if size < 8 || end > data.len() {
             break;
         }
         if tag == target {
-            out.push(&data[pos..pos + size]);
+            out.push(&data[pos..end]);
         }
-        pos += size;
+        pos = end;
     }
     out
 }
@@ -524,7 +530,7 @@ fn find_drm_box(data: &[u8]) -> Option<&'static str> {
         let tag = &data[i..i + 4];
         if let Some(found) = DRM_BOX_TAGS.iter().find(|t| t.as_bytes() == tag) {
             let size = u32::from_be_bytes([data[i - 4], data[i - 3], data[i - 2], data[i - 1]]) as usize;
-            if size >= 8 && i - 4 + size <= data.len() {
+            if size >= 8 && (i - 4).checked_add(size).is_some_and(|e| e <= data.len()) {
                 return Some(found);
             }
         }
@@ -566,7 +572,7 @@ enum SampleTableCheck {
 }
 
 fn read_be_u32(b: &[u8], off: usize) -> Option<u32> {
-    let s = b.get(off..off + 4)?;
+    let s = b.get(off..off.checked_add(4)?)?;
     Some(u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
 }
 
@@ -599,14 +605,16 @@ fn verify_sample_tables(data: &[u8]) -> SampleTableCheck {
                 return SampleTableCheck::Inconsistent("truncated `stsz` box".to_string());
             };
             let bytes = if uniform != 0 {
-                uniform as u64 * count as u64
+                (uniform as u64).saturating_mul(count as u64)
             } else {
-                if stsz.len() < 20 + count as usize * 4 {
+                let Some(needed) = (count as usize).checked_mul(4).and_then(|v| v.checked_add(20)) else {
+                    return SampleTableCheck::Inconsistent("`stsz` sample count exceeds its table".to_string());
+                };
+                if stsz.len() < needed {
                     return SampleTableCheck::Inconsistent("`stsz` sample count exceeds its table".to_string());
                 }
                 (0..count as usize)
-                    .map(|i| read_be_u32(stsz, 20 + i * 4).unwrap_or(0) as u64)
-                    .sum()
+                    .fold(0u64, |acc, i| acc.saturating_add(read_be_u32(stsz, 20 + i * 4).unwrap_or(0) as u64))
             };
             (count, bytes)
         } else if let Some(stz2) = find_child_box(stbl, b"stz2") {
@@ -623,13 +631,19 @@ fn verify_sample_tables(data: &[u8]) -> SampleTableCheck {
         let mut offsets: Vec<u64> = Vec::new();
         if let Some(stco) = find_child_box(stbl, b"stco") {
             let n = read_be_u32(stco, 12).unwrap_or(0) as usize;
-            if stco.len() < 16 + n * 4 {
+            let Some(needed) = n.checked_mul(4).and_then(|v| v.checked_add(16)) else {
+                return SampleTableCheck::Inconsistent("`stco` entry count exceeds its table".to_string());
+            };
+            if stco.len() < needed {
                 return SampleTableCheck::Inconsistent("`stco` entry count exceeds its table".to_string());
             }
             offsets.extend((0..n).map(|i| read_be_u32(stco, 16 + i * 4).unwrap_or(0) as u64));
         } else if let Some(co64) = find_child_box(stbl, b"co64") {
             let n = read_be_u32(co64, 12).unwrap_or(0) as usize;
-            if co64.len() < 16 + n * 8 {
+            let Some(needed) = n.checked_mul(8).and_then(|v| v.checked_add(16)) else {
+                return SampleTableCheck::Inconsistent("`co64` entry count exceeds its table".to_string());
+            };
+            if co64.len() < needed {
                 return SampleTableCheck::Inconsistent("`co64` entry count exceeds its table".to_string());
             }
             offsets.extend((0..n).map(|i| {
@@ -651,8 +665,8 @@ fn verify_sample_tables(data: &[u8]) -> SampleTableCheck {
             ));
         }
         tracks_with_samples += 1;
-        total_samples += count as u64;
-        total_sample_bytes += bytes;
+        total_samples = total_samples.saturating_add(count as u64);
+        total_sample_bytes = total_sample_bytes.saturating_add(bytes);
     }
     if tracks_with_samples == 0 {
         return SampleTableCheck::NoSamples;
@@ -880,7 +894,7 @@ fn repair_video_structure(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
             break;
         }
         let step = if size32 == 1 && pos + 16 <= out.len() {
-            u64::from_be_bytes([
+            let large = u64::from_be_bytes([
                 out[pos + 8],
                 out[pos + 9],
                 out[pos + 10],
@@ -889,7 +903,8 @@ fn repair_video_structure(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
                 out[pos + 13],
                 out[pos + 14],
                 out[pos + 15],
-            ]) as usize
+            ]);
+            usize::try_from(large).unwrap_or(usize::MAX)
         } else {
             size32
         };
@@ -1159,7 +1174,7 @@ fn scan_avc_mdat_frames(payload: &[u8]) -> (usize, Vec<ScannedFrame>) {
 
 fn find_mdat_payload(broken_bytes: &[u8]) -> Option<&[u8]> {
     let mut pos = 0usize;
-    while pos + 8 <= broken_bytes.len() {
+    while pos.checked_add(8).is_some_and(|e| e <= broken_bytes.len()) {
         let size32 = u32::from_be_bytes([
             broken_bytes[pos],
             broken_bytes[pos + 1],
@@ -1168,17 +1183,22 @@ fn find_mdat_payload(broken_bytes: &[u8]) -> Option<&[u8]> {
         ]) as usize;
         let tag = &broken_bytes[pos + 4..pos + 8];
         if tag == b"mdat" {
-            let end = if size32 == 0 || pos + size32 > broken_bytes.len() {
+            let end = if size32 == 0 {
                 broken_bytes.len()
             } else {
-                pos + size32
+                pos.checked_add(size32)
+                    .filter(|&e| e <= broken_bytes.len())
+                    .unwrap_or(broken_bytes.len())
             };
             return Some(&broken_bytes[pos + 8..end]);
         }
-        if size32 < 8 || pos + size32 > broken_bytes.len() {
+        let Some(next) = pos.checked_add(size32) else {
+            break;
+        };
+        if size32 < 8 || next > broken_bytes.len() {
             break;
         }
-        pos += size32;
+        pos = next;
     }
     None
 }
