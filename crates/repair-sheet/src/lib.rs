@@ -607,7 +607,21 @@ fn verify_zip_outcome(format: FileFormat, outcome: &mut RepairOutcome) {
     let mut unverified = 0usize;
     let mut decoded_parts: Vec<(String, Option<String>)> = Vec::new();
     let is_ooxml = matches!(format, FileFormat::Docx | FileFormat::Xlsx | FileFormat::Pptx);
+    let main_part_name = match format {
+        FileFormat::Docx => "word/document.xml",
+        FileFormat::Xlsx => "xl/workbook.xml",
+        FileFormat::Pptx => "ppt/presentation.xml",
+        _ => "",
+    };
+    const ZIP_VERIFY_MAX_TOTAL: usize = 128 * 1024 * 1024;
+    let mut total_inflated = 0usize;
     for entry in &entries {
+        if entry.method == 8
+            && total_inflated.saturating_add(entry.uncomp_size) > ZIP_VERIFY_MAX_TOTAL
+        {
+            unverified += 1;
+            continue;
+        }
         let payload = &outcome.data[entry.payload.clone()];
         let Some(decoded) = decode_zip_payload(entry, payload) else {
             unverified += 1;
@@ -616,6 +630,7 @@ fn verify_zip_outcome(format: FileFormat, outcome: &mut RepairOutcome) {
         match decoded {
             Err(()) => crc_failed.push(entry.name.clone()),
             Ok(data) => {
+                total_inflated = total_inflated.saturating_add(data.len());
                 if data.len() != entry.uncomp_size && entry.method == 8 {
                     crc_failed.push(entry.name.clone());
                     continue;
@@ -629,7 +644,13 @@ fn verify_zip_outcome(format: FileFormat, outcome: &mut RepairOutcome) {
                 } else {
                     verified += 1;
                 }
-                if is_ooxml && (entry.name.ends_with(".xml") || entry.name.ends_with(".rels")) {
+                if is_ooxml
+                    && matches!(
+                        entry.name.as_str(),
+                        "[Content_Types].xml" | "_rels/.rels"
+                    )
+                    || (is_ooxml && entry.name == main_part_name)
+                {
                     decoded_parts.push((entry.name.clone(), String::from_utf8(data).ok()));
                 }
             }
@@ -864,9 +885,24 @@ fn repair_zip_container(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
 fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     const ZIP64_EOCD_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x06];
     const ZIP64_LOCATOR_SIG: [u8; 4] = [0x50, 0x4B, 0x06, 0x07];
-    let has_zip64 = bytes
-        .windows(4)
-        .any(|w| w == ZIP64_EOCD_SIG || w == ZIP64_LOCATOR_SIG);
+    let tail_start = bytes.len().saturating_sub(65536 + 22 + 20 + 56);
+    let tail = &bytes[tail_start..];
+    let has_zip64 = tail.windows(4).enumerate().any(|(i, w)| {
+        if w == ZIP64_LOCATOR_SIG && i + 20 <= tail.len() {
+            // Valid ZIP64 EOCD locator sits immediately before the 22-byte EOCD (with optional comment).
+            let after_loc = i + 20;
+            after_loc + 22 <= tail.len() && tail[after_loc..after_loc + 4] == EOCD_SIG
+        } else if w == ZIP64_EOCD_SIG && i + 56 <= tail.len() {
+            // Valid ZIP64 EOCD record declares record size >= 44 bytes.
+            let rec_size = u64::from_le_bytes([
+                tail[i + 4], tail[i + 5], tail[i + 6], tail[i + 7],
+                tail[i + 8], tail[i + 9], tail[i + 10], tail[i + 11],
+            ]);
+            rec_size >= 44 && i.saturating_add(12).saturating_add(rec_size.min(usize::MAX as u64) as usize) <= tail.len()
+        } else {
+            false
+        }
+    });
     if has_zip64 {
         return RepairOutcome {
             report: RepairReport {
@@ -909,6 +945,20 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
     let mut entries = Vec::new();
     let mut pos = 0usize;
 
+    // Pre-index PK signatures once so bit-3 data descriptor resolution stays O(N).
+    let mut local_sigs = Vec::new();
+    let mut cd_sigs = Vec::new();
+    let mut dd_sigs = Vec::new();
+    for (i, w) in bytes.windows(4).enumerate() {
+        if w == LOCAL_FILE_SIG {
+            local_sigs.push(i);
+        } else if w == CENTRAL_DIR_SIG {
+            cd_sigs.push(i);
+        } else if w == DATA_DESC_SIG {
+            dd_sigs.push(i);
+        }
+    }
+
     let mut skipped_entries = 0usize;
     let mut dropped_names: Vec<String> = Vec::new();
     let archive_label = match format {
@@ -918,12 +968,21 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
     };
 
     while pos + 30 <= bytes.len() {
-        let Some(rel) = bytes[pos..].windows(4).position(|w| w == LOCAL_FILE_SIG) else {
+        let local_idx = local_sigs.partition_point(|&o| o < pos);
+        let Some(&found_pos) = local_sigs.get(local_idx) else {
             break;
         };
-        pos += rel;
+        pos = found_pos;
         if pos + 30 > bytes.len() {
             break;
+        }
+        // Reject all-zero stub local headers (`PK\x03\x04` followed by 26 zero bytes).
+        if bytes[pos + 4..pos + 30].iter().all(|&b| b == 0) {
+            skipped_entries += 1;
+            issues.push(format!("Skipped zeroed {archive_label} local header at offset {pos}"));
+            actions.push("Ignored all-zero stub local header".to_string());
+            pos += 4;
+            continue;
         }
 
         let name_len = u16::from_le_bytes([bytes[pos + 26], bytes[pos + 27]]) as usize;
@@ -959,14 +1018,23 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
         let mut resolved_dd = false;
 
         if comp_size == 0 || payload_end > bytes.len() {
+            let next_local = local_sigs
+                .get(local_sigs.partition_point(|&o| o < header_end))
+                .copied();
+            let next_cd = cd_sigs
+                .get(cd_sigs.partition_point(|&o| o < header_end))
+                .copied();
+            let next_pk_abs = match (next_local, next_cd) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+
             // Check for bit-3 Data Descriptor (`PK\x07\x08` + crc32 + comp_size + uncomp_size)
             if has_data_descriptor {
-                if let Some(dd_rel) = bytes[header_end..]
-                    .windows(4)
-                    .position(|w| w == DATA_DESC_SIG)
-                {
-                    let dd_pos = header_end + dd_rel;
-                    if dd_pos + 16 <= bytes.len() {
+                let dd_idx = dd_sigs.partition_point(|&o| o < header_end);
+                if let Some(&dd_pos) = dd_sigs.get(dd_idx) {
+                    let within_entry = next_pk_abs.is_none_or(|p| dd_pos < p);
+                    if within_entry && dd_pos + 16 <= bytes.len() {
                         let dd_crc = &bytes[dd_pos + 4..dd_pos + 8];
                         let dd_comp = u32::from_le_bytes([
                             bytes[dd_pos + 8],
@@ -1003,10 +1071,7 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
 
             if !resolved_dd && comp_size == 0 {
                 // Find next PK header if compressed size is genuinely 0 (e.g. directory or descriptor-less)
-                let next_pk = bytes[header_end..]
-                    .windows(4)
-                    .position(|w| w == LOCAL_FILE_SIG || w == CENTRAL_DIR_SIG);
-                if has_data_descriptor && next_pk.is_none() {
+                if has_data_descriptor && next_pk_abs.is_none() {
                     skipped_entries += 1;
                     dropped_names.push(entry_name.clone());
                     issues.push(format!(
@@ -1017,10 +1082,7 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
                     ));
                     break;
                 }
-                payload_end = match next_pk {
-                    Some(offset) => header_end + offset,
-                    None => bytes.len(),
-                };
+                payload_end = next_pk_abs.unwrap_or(bytes.len());
                 comp_size = (payload_end - header_end) as u32;
                 next_pos = payload_end;
             }
@@ -1693,20 +1755,73 @@ fn parse_pdf_objects(bytes: &[u8]) -> (Vec<(usize, u16, usize)>, Option<usize>) 
     (objs, root_obj)
 }
 
-/// True when the PDF declares an `/Encrypt` dictionary (password-protected / DRM'd PDF).
-/// `/EncryptMetadata` and similar longer names are not matched.
-fn pdf_has_encrypt(bytes: &[u8]) -> bool {
-    const KEY: &[u8] = b"/Encrypt";
-    let mut start = 0usize;
-    while let Some(rel) = bytes[start..].windows(KEY.len()).position(|w| w == KEY) {
-        let pos = start + rel;
-        let next = bytes.get(pos + KEY.len()).copied();
-        if !matches!(next, Some(b) if b.is_ascii_alphanumeric()) {
-            return true;
+/// True when `key` (a PDF name token like `b"/Encrypt"` or `b"/XRef"`) appears outside
+/// `%` comments, balanced `(...)` literal strings, and `stream...endstream` bodies.
+fn pdf_has_name_token(bytes: &[u8], key: &[u8]) -> bool {
+    let mut i = 0usize;
+    let mut paren_depth = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if paren_depth > 0 {
+            if b == b'\\' {
+                i = i.saturating_add(2);
+                continue;
+            }
+            if b == b'(' {
+                paren_depth += 1;
+            } else if b == b')' {
+                paren_depth -= 1;
+            }
+            i += 1;
+            continue;
         }
-        start = pos + 1;
+        if b == b'%' {
+            while i < bytes.len() && bytes[i] != b'\n' && bytes[i] != b'\r' {
+                i += 1;
+            }
+            continue;
+        }
+        if b == b'(' {
+            paren_depth = 1;
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"stream")
+            && (i == 0 || is_pdf_delim_or_ws(bytes[i - 1]))
+            && matches!(bytes.get(i + 6), Some(b'\r' | b'\n'))
+        {
+            let body_start = if bytes.get(i + 6) == Some(&b'\r') && bytes.get(i + 7) == Some(&b'\n')
+            {
+                i + 8
+            } else {
+                i + 7
+            };
+            if let Some(rel) = bytes[body_start..]
+                .windows(9)
+                .position(|w| w == b"endstream")
+            {
+                i = body_start + rel + 9;
+                continue;
+            }
+            return false;
+        }
+        if bytes[i..].starts_with(key) {
+            let next = bytes.get(i + key.len()).copied();
+            if !matches!(next, Some(c) if c.is_ascii_alphanumeric()) {
+                return true;
+            }
+            i += key.len();
+            continue;
+        }
+        i += 1;
     }
     false
+}
+
+/// True when the PDF declares an `/Encrypt` dictionary (password-protected / DRM'd PDF).
+/// `/EncryptMetadata` and occurrences inside strings/comments/streams are not matched.
+fn pdf_has_encrypt(bytes: &[u8]) -> bool {
+    pdf_has_name_token(bytes, b"/Encrypt")
 }
 
 /// Parses an unsigned integer token following `key` (skipping PDF whitespace) inside `body`.
@@ -1831,7 +1946,7 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         header_restored = true;
         issues.push("Zeroed or corrupted `%PDF-` header signature".to_string());
         let mut buf = bytes.to_vec();
-        if buf.len() >= 9 && buf[0..8].iter().all(|&b| b == 0 || b < 0x20) {
+        if buf.len() >= 9 && buf[0..9].iter().all(|&b| b == 0 || b < 0x20) {
             buf[0..9].copy_from_slice(b"%PDF-1.7\n");
             actions.push("Restored `%PDF-1.7` header in place over zeroed leading bytes".to_string());
         } else {
@@ -1845,7 +1960,7 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
     };
 
     // Reject header-only tiny stubs with zero intact `N M obj` objects and no `/XRef` stream.
-    let has_xref_stream = out.windows(5).any(|w| w == b"/XRef");
+    let has_xref_stream = pdf_has_name_token(&out, b"/XRef");
     let (initial_objs, _) = parse_pdf_objects(&out);
     if initial_objs.is_empty() && !has_xref_stream {
         return RepairOutcome {
@@ -1896,9 +2011,22 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    // Only close an unclosed `stream` block if a real `stream` keyword (not `endstream`)
-    // appears after both the last `endstream` and the last `endobj`.
-    let last_stream = find_last_pdf_keyword(&out, b"stream");
+    // Only close an unclosed `stream` block if a real `stream` keyword (preceded by `>>`,
+    // followed by EOL, and not on a `%` comment line) appears after `endstream` and `endobj`.
+    let last_stream = find_last_pdf_keyword(&out, b"stream").filter(|&s_pos| {
+        let line_start = out[..s_pos]
+            .iter()
+            .rposition(|&b| b == b'\n' || b == b'\r')
+            .map_or(0, |p| p + 1);
+        let in_comment = out[line_start..s_pos].contains(&b'%');
+        let eol_after = matches!(out.get(s_pos + 6), Some(b'\r' | b'\n'));
+        let mut back = s_pos;
+        while back > 0 && is_pdf_delim_or_ws(out[back - 1]) {
+            back -= 1;
+        }
+        let after_dict = back >= 2 && &out[back - 2..back] == b">>";
+        !in_comment && eol_after && after_dict
+    });
     let last_endstream = find_last_pdf_keyword(&out, b"endstream");
     let last_endobj = find_last_pdf_keyword(&out, b"endobj");
     if let Some(s_pos) = last_stream {
@@ -1914,7 +2042,7 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
         }
     }
 
-    let has_obj_stm = out.windows(7).any(|w| w == b"/ObjStm");
+    let has_obj_stm = pdf_has_name_token(&out, b"/ObjStm");
     let valid_tail = pdf_has_valid_tail(&out);
     let mut rebuilt_xref = false;
 
@@ -3164,7 +3292,8 @@ mod tests {
         let mut zip64 = vec![0x50, 0x4B, 0x03, 0x04];
         zip64.extend_from_slice(&[0u8; 32]);
         zip64.extend_from_slice(&[0x50, 0x4B, 0x06, 0x06]); // ZIP64 EOCD
-        zip64.extend_from_slice(&[0u8; 48]);
+        zip64.extend_from_slice(&44u64.to_le_bytes()); // size of remaining ZIP64 EOCD record
+        zip64.extend_from_slice(&[0u8; 44]);
         let outcome = repair_sheet(FileFormat::Zip, &zip64);
         assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
         assert!(outcome
@@ -3795,5 +3924,51 @@ mod tests {
         // Fixing the pointer makes it Healthy.
         db[108..110].copy_from_slice(&4000u16.to_be_bytes());
         assert_eq!(repair_sheet(FileFormat::Sqlite, &db).report.status, RepairStatus::Healthy);
+    }
+
+    #[test]
+    fn rejects_all_zero_zip_local_header() {
+        let mut buf = vec![0x50, 0x4B, 0x03, 0x04];
+        buf.resize(40, 0);
+        let outcome = repair_sheet(FileFormat::Zip, &buf);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn literal_pk0606_in_stored_payload_is_not_treated_as_zip64() {
+        let payload = b"literal PK\x06\x06 marker inside user data";
+        let name = b"note.txt";
+        let crc = crc32fast::hash(payload);
+        let mut zip = Vec::new();
+        zip.extend_from_slice(&LOCAL_FILE_SIG);
+        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        zip.extend_from_slice(&0u16.to_le_bytes()); // flags
+        zip.extend_from_slice(&0u16.to_le_bytes()); // method = store
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(name);
+        zip.extend_from_slice(payload);
+        // Truncate EOCD so repair_zip_container_structure runs past the ZIP64 guard
+        let outcome = repair_sheet(FileFormat::Zip, &zip);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+    }
+
+    #[test]
+    fn pdf_name_tokens_ignore_strings_comments_and_streams() {
+        let pdf = b"%PDF-1.4\n\
+            1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+            2 0 obj\n<< /Type /Pages /Count 1 /Kids [] >>\nendobj\n\
+            3 0 obj\n<< /Title (/Encrypt guide and /XRef) >>\nendobj\n\
+            % this stream note\n";
+        assert!(!pdf_has_encrypt(pdf));
+        assert!(!pdf_has_name_token(pdf, b"/XRef"));
+        let outcome = repair_sheet(FileFormat::Pdf, pdf);
+        assert_ne!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(!String::from_utf8_lossy(&outcome.data).contains("endstream\nendobj\n"));
     }
 }

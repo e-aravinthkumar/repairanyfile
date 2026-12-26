@@ -135,6 +135,10 @@ fn repair_wav(bytes: &[u8]) -> RepairOutcome {
                                 | b"inst"
                                 | b"DISP"
                                 | b"CSET"
+                                | b"iXML"
+                                | b"axml"
+                                | b"cart"
+                                | b"FLLR"
                         )
                     }));
             if has_valid_trailing_chunk {
@@ -431,7 +435,10 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
                     locked_params = params;
                     continue;
                 }
-            } else {
+            } else if !needs_consecutive_verify
+                && locked_params == mpeg_stream_params(&bytes[pos..])
+                && valid_frames > 0
+            {
                 issues.push("Truncated final MPEG audio frame".to_string());
                 actions.push("Dropped incomplete trailing MPEG frame".to_string());
                 break;
@@ -805,5 +812,42 @@ mod tests {
         // Three clean frames are Healthy.
         let three = [frame.clone(), frame.clone(), frame].concat();
         assert_eq!(repair_audio(FileFormat::Mp3, &three).report.status, RepairStatus::Healthy);
+    }
+
+    #[test]
+    fn wav_preserves_trailing_ixml_chunk_size() {
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&0u32.to_le_bytes()); // placeholder
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&4u32.to_le_bytes());
+        wav.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]);
+        wav.extend_from_slice(b"iXML");
+        wav.extend_from_slice(&4u32.to_le_bytes());
+        wav.extend_from_slice(b"<x/>");
+        let total = (wav.len() - 8) as u32;
+        wav[4..8].copy_from_slice(&total.to_le_bytes());
+
+        let outcome = repair_audio(FileFormat::Wav, &wav);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        // data chunk size must stay 4 (not swallow iXML)
+        assert_eq!(u32::from_le_bytes(outcome.data[40..44].try_into().unwrap()), 4);
+    }
+
+    #[test]
+    fn mp3_false_sync_near_garbage_does_not_drop_following_frames() {
+        let mut frame = vec![0xFF, 0xFB, 0x90, 0x00]; // 128 kbps 44.1 kHz, 417 B
+        frame.resize(417, 0x22);
+        // A false frame header claiming 1441 bytes (320 kbps 32 kHz) extends past EOF
+        let mut mp3 = vec![0xFF, 0xFB, 0xE8, 0x00];
+        mp3.extend_from_slice(&frame);
+        mp3.extend_from_slice(&frame);
+        mp3.extend_from_slice(&frame);
+        let outcome = repair_audio(FileFormat::Mp3, &mp3);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.data.len(), 3 * 417);
     }
 }

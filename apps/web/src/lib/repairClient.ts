@@ -15,13 +15,39 @@ import { resolveVerificationStatus } from "@/lib/repairStatus";
 export type { ClientRepairResult };
 
 let workerInstance: Worker | null = null;
+const pendingRejectors = new Map<string, (err: Error) => void>();
+
+function resetWorker(worker: Worker, error: Error) {
+  if (workerInstance === worker) {
+    worker.terminate();
+    workerInstance = null;
+  }
+  const rejectors = Array.from(pendingRejectors.values());
+  pendingRejectors.clear();
+  for (const reject of rejectors) {
+    reject(error);
+  }
+}
 
 function getWorker(): Worker {
   if (!workerInstance) {
-    workerInstance = new Worker(
+    const worker = new Worker(
       new URL("../workers/repair.worker.ts", import.meta.url),
       { type: "module" },
     );
+    worker.addEventListener("error", (event: ErrorEvent) => {
+      resetWorker(
+        worker,
+        new Error(event.message || "Worker execution failed"),
+      );
+    });
+    worker.addEventListener("messageerror", () => {
+      resetWorker(
+        worker,
+        new Error("Worker message deserialization failed"),
+      );
+    });
+    workerInstance = worker;
   }
   return workerInstance;
 }
@@ -58,19 +84,28 @@ export async function repairFileLocally(
     durationMs: number;
     engineVersion: string;
   }>((resolve, reject) => {
+    const cleanup = () => {
+      worker.removeEventListener("message", handleMessage);
+      pendingRejectors.delete(id);
+    };
+
+    const fail = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+
     const handleMessage = (event: MessageEvent<RepairWorkerResponse>) => {
       if (event.data.id !== id) return;
-      worker.removeEventListener("message", handleMessage);
-      worker.removeEventListener("error", handleError);
-
       if (!event.data.ok) {
-        reject(new Error(event.data.error));
+        fail(new Error(event.data.error));
         return;
       }
       if (event.data.mode && event.data.mode !== "repair") {
+        fail(new Error(`Unexpected worker response mode: ${event.data.mode}`));
         return;
       }
 
+      cleanup();
       resolve({
         report: event.data.report,
         repairedBlob: event.data.repairedBlob,
@@ -79,18 +114,8 @@ export async function repairFileLocally(
       });
     };
 
-    const handleError = (event: ErrorEvent) => {
-      worker.removeEventListener("message", handleMessage);
-      worker.removeEventListener("error", handleError);
-      if (workerInstance === worker) {
-        worker.terminate();
-        workerInstance = null;
-      }
-      reject(new Error(event.message || "Worker execution failed"));
-    };
-
+    pendingRejectors.set(id, fail);
     worker.addEventListener("message", handleMessage);
-    worker.addEventListener("error", handleError);
 
     const request: RepairWorkerRequest = {
       id,
@@ -98,7 +123,11 @@ export async function repairFileLocally(
       referenceFile,
       maxInMemoryBytes,
     };
-    worker.postMessage(request);
+    try {
+      worker.postMessage(request);
+    } catch (err) {
+      fail(err instanceof Error ? err : new Error("Failed to post message to worker"));
+    }
   });
 
   const [beforeProbe, afterProbe] = await Promise.all([
@@ -131,33 +160,33 @@ async function runWorkerMode<T>(
   const maxInMemoryBytes = getSafeInMemoryCapBytes();
 
   return new Promise<T>((resolve, reject) => {
+    const cleanup = () => {
+      worker.removeEventListener("message", handleMessage);
+      pendingRejectors.delete(id);
+    };
+
+    const fail = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+
     const handleMessage = (event: MessageEvent<RepairWorkerResponse>) => {
       if (event.data.id !== id) return;
-      worker.removeEventListener("message", handleMessage);
-      worker.removeEventListener("error", handleError);
-
       if (!event.data.ok) {
-        reject(new Error(event.data.error));
+        fail(new Error(event.data.error));
         return;
       }
       const value = extract(event.data);
-      if (value !== undefined) {
-        resolve(value);
+      if (value === undefined) {
+        fail(new Error(`Unexpected worker response for mode: ${mode}`));
+        return;
       }
+      cleanup();
+      resolve(value);
     };
 
-    const handleError = (event: ErrorEvent) => {
-      worker.removeEventListener("message", handleMessage);
-      worker.removeEventListener("error", handleError);
-      if (workerInstance === worker) {
-        worker.terminate();
-        workerInstance = null;
-      }
-      reject(new Error(event.message || "Worker task failed"));
-    };
-
+    pendingRejectors.set(id, fail);
     worker.addEventListener("message", handleMessage);
-    worker.addEventListener("error", handleError);
 
     const request: RepairWorkerRequest = {
       id,
@@ -165,7 +194,11 @@ async function runWorkerMode<T>(
       file,
       maxInMemoryBytes,
     };
-    worker.postMessage(request);
+    try {
+      worker.postMessage(request);
+    } catch (err) {
+      fail(err instanceof Error ? err : new Error("Failed to post message to worker"));
+    }
   });
 }
 
