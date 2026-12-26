@@ -165,7 +165,7 @@ pub fn plan_stream_patch(
     total_size: f64,
     filename_hint: Option<String>,
 ) -> Result<WasmStreamPatch, JsValue> {
-    if total_size <= 0.0 || head.is_empty() {
+    if !total_size.is_finite() || total_size <= 0.0 || head.is_empty() {
         return Err(JsValue::from_str(&RepairError::EmptyFile.to_string()));
     }
 
@@ -501,7 +501,7 @@ fn compute_stream_patch(
                         "Restored GIF header or end trailer via streaming mode.".to_string()
                     },
                     original_size: total_size,
-                    repaired_size: total_size + tail_append.len(),
+                    repaired_size: total_size.saturating_add(tail_append.len()),
                     issues_found: issues,
                     actions_taken: actions,
                     notes,
@@ -574,7 +574,7 @@ fn compute_stream_patch(
                         "Trimmed leading garbage or restored the PDF end marker via streaming mode.".to_string()
                     },
                     original_size: total_size,
-                    repaired_size: total_size - pdf_start + tail_append.len(),
+                    repaired_size: total_size.saturating_sub(pdf_start).saturating_add(tail_append.len()),
                     issues_found: issues,
                     actions_taken: actions,
                     notes,
@@ -785,16 +785,18 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }));
             }
             let mut pos = 8usize;
-            while pos + 8 <= bytes.len() && entries.len() < 128 {
+            while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) && entries.len() < 128 {
                 let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
                 let tag = String::from_utf8_lossy(&bytes[pos + 4..pos + 8]).to_string();
-                let end = pos + 12 + len;
-                let detail = if end <= bytes.len() {
-                    format!("Complete chunk ({len} B payload)")
-                } else {
-                    format!("Truncated chunk (declared {len} B)")
+                let end_opt = pos.checked_add(12).and_then(|v| v.checked_add(len));
+                let detail = match end_opt {
+                    Some(end) if end <= bytes.len() => format!("Complete chunk ({len} B payload)"),
+                    _ => format!("Truncated chunk (declared {len} B)"),
                 };
                 entries.push(serde_json::json!({ "offset": pos, "kind": tag, "length": len, "detail": detail }));
+                let Some(end) = end_opt else {
+                    break;
+                };
                 if end > bytes.len() || &bytes[pos + 4..pos + 8] == b"IEND" {
                     break;
                 }
@@ -833,16 +835,20 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                 }
                 if pos + 3 < bytes.len() {
                     let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+                    let valid = pos.checked_add(2).and_then(|v| v.checked_add(seg_len)).is_some_and(|e| e <= bytes.len());
                     entries.push(serde_json::json!({
                         "offset": pos,
                         "kind": name,
                         "length": seg_len + 2,
-                        "detail": if pos + 2 + seg_len <= bytes.len() { "Valid segment" } else { "Truncated segment" }
+                        "detail": if valid { "Valid segment" } else { "Truncated segment" }
                     }));
                     if marker == 0xDA {
                         break;
                     }
-                    pos += 2 + seg_len.max(2);
+                    let Some(next) = pos.checked_add(2).and_then(|v| v.checked_add(seg_len.max(2))) else {
+                        break;
+                    };
+                    pos = next;
                 } else {
                     break;
                 }
@@ -857,48 +863,61 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                     "detail": format!("Form: {}", String::from_utf8_lossy(&bytes[8..12]))
                 }));
                 let mut pos = 12usize;
-                while pos + 8 <= bytes.len() && entries.len() < 128 {
+                while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) && entries.len() < 128 {
                     let tag = String::from_utf8_lossy(&bytes[pos..pos + 4]).to_string();
                     let size = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
-                    let padded = size + (size % 2);
+                    let end_opt = pos.checked_add(8).and_then(|v| v.checked_add(size));
+                    let padded_end_opt = size
+                        .checked_add(size & 1)
+                        .and_then(|p| pos.checked_add(8).and_then(|v| v.checked_add(p)));
                     entries.push(serde_json::json!({
                         "offset": pos,
                         "kind": tag,
                         "length": size,
-                        "detail": if pos + 8 + size <= bytes.len() { "RIFF chunk" } else { "Truncated chunk" }
+                        "detail": if end_opt.is_some_and(|e| e <= bytes.len()) { "RIFF chunk" } else { "Truncated chunk" }
                     }));
-                    if pos + 8 + padded > bytes.len() {
+                    let Some(next) = padded_end_opt else {
+                        break;
+                    };
+                    if next > bytes.len() {
                         break;
                     }
-                    pos += 8 + padded;
+                    pos = next;
                 }
             }
         }
         FileFormat::Mp4 | FileFormat::Mov | FileFormat::M4a | FileFormat::Heic => {
             let mut pos = 0usize;
-            while pos + 8 <= bytes.len() && entries.len() < 128 {
+            while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) && entries.len() < 128 {
                 let size = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
                 let tag = String::from_utf8_lossy(&bytes[pos + 4..pos + 8]).to_string();
+                let end_opt = pos.checked_add(size);
                 entries.push(serde_json::json!({
                     "offset": pos,
                     "kind": tag,
                     "length": size,
-                    "detail": if size == 0 { "Zeroed atom size" } else if pos + size <= bytes.len() { "ISOBMFF box" } else { "Truncated box" }
+                    "detail": if size == 0 { "Zeroed atom size" } else if end_opt.is_some_and(|e| e <= bytes.len()) { "ISOBMFF box" } else { "Truncated box" }
                 }));
-                if size < 8 || pos + size > bytes.len() {
+                let Some(next) = end_opt else {
+                    break;
+                };
+                if size < 8 || next > bytes.len() {
                     break;
                 }
-                pos += size;
+                pos = next;
             }
         }
         FileFormat::Zip | FileFormat::Xlsx | FileFormat::Docx | FileFormat::Pptx | FileFormat::Epub => {
             let mut pos = 0usize;
-            while pos + 30 <= bytes.len() && entries.len() < 128 {
+            while pos.checked_add(30).is_some_and(|e| e <= bytes.len()) && entries.len() < 128 {
                 if bytes[pos..pos + 4] == [0x50, 0x4B, 0x03, 0x04] {
                     let comp_size = u32::from_le_bytes([bytes[pos + 18], bytes[pos + 19], bytes[pos + 20], bytes[pos + 21]]) as usize;
                     let name_len = u16::from_le_bytes([bytes[pos + 26], bytes[pos + 27]]) as usize;
                     let extra_len = u16::from_le_bytes([bytes[pos + 28], bytes[pos + 29]]) as usize;
-                    let name_end = (pos + 30 + name_len).min(bytes.len());
+                    let name_end = pos
+                        .saturating_add(30)
+                        .saturating_add(name_len)
+                        .min(bytes.len());
                     let name = String::from_utf8_lossy(&bytes[pos + 30..name_end]).to_string();
                     entries.push(serde_json::json!({
                         "offset": pos,
@@ -906,7 +925,15 @@ fn inspect_entries(format: FileFormat, bytes: &[u8]) -> Vec<serde_json::Value> {
                         "length": comp_size,
                         "detail": name
                     }));
-                    pos = (pos + 30 + name_len + extra_len + comp_size).max(pos + 4);
+                    let next_opt = pos
+                        .checked_add(30)
+                        .and_then(|v| v.checked_add(name_len))
+                        .and_then(|v| v.checked_add(extra_len))
+                        .and_then(|v| v.checked_add(comp_size));
+                    pos = match next_opt {
+                        Some(next) => next.max(pos.saturating_add(4)),
+                        None => bytes.len(),
+                    };
                 } else if bytes[pos..pos + 4] == [0x50, 0x4B, 0x05, 0x06] {
                     entries.push(serde_json::json!({
                         "offset": pos,
@@ -981,7 +1008,7 @@ pub fn inspect_file_structure(
 }
 
 fn read_u16_endian(bytes: &[u8], off: usize, le: bool) -> Option<u16> {
-    let slice: [u8; 2] = bytes.get(off..off + 2)?.try_into().ok()?;
+    let slice: [u8; 2] = bytes.get(off..off.checked_add(2)?)?.try_into().ok()?;
     Some(if le {
         u16::from_le_bytes(slice)
     } else {
@@ -990,7 +1017,7 @@ fn read_u16_endian(bytes: &[u8], off: usize, le: bool) -> Option<u16> {
 }
 
 fn read_u32_endian(bytes: &[u8], off: usize, le: bool) -> Option<u32> {
-    let slice: [u8; 4] = bytes.get(off..off + 4)?.try_into().ok()?;
+    let slice: [u8; 4] = bytes.get(off..off.checked_add(4)?)?.try_into().ok()?;
     Some(if le {
         u32::from_le_bytes(slice)
     } else {
@@ -1031,6 +1058,9 @@ fn exif_tag_name(tag: u16, is_gps: bool) -> &'static str {
     }
 }
 
+const MAX_EXIF_ITEMS: usize = 256;
+
+#[allow(clippy::too_many_arguments)]
 fn parse_exif_ifd(
     tiff: &[u8],
     ifd_off: usize,
@@ -1038,16 +1068,26 @@ fn parse_exif_ifd(
     group: &str,
     is_gps: bool,
     items: &mut Vec<serde_json::Value>,
+    visited: &mut std::collections::HashSet<usize>,
     depth: u8,
 ) {
-    if depth > 2 || ifd_off + 2 > tiff.len() {
+    if depth > 2
+        || items.len() >= MAX_EXIF_ITEMS
+        || ifd_off.checked_add(2).is_none_or(|e| e > tiff.len())
+        || !visited.insert(ifd_off)
+    {
         return;
     }
     let count = read_u16_endian(tiff, ifd_off, le).unwrap_or(0) as usize;
     let max_entries = count.min(64);
     for i in 0..max_entries {
-        let e = ifd_off + 2 + i * 12;
-        if e + 12 > tiff.len() {
+        if items.len() >= MAX_EXIF_ITEMS {
+            break;
+        }
+        let Some(e) = ifd_off.checked_add(2).and_then(|b| b.checked_add(i.saturating_mul(12))) else {
+            break;
+        };
+        if e.checked_add(12).is_none_or(|end| end > tiff.len()) {
             break;
         }
         let tag = read_u16_endian(tiff, e, le).unwrap_or(0);
@@ -1056,11 +1096,11 @@ fn parse_exif_ifd(
         let val_off_raw = read_u32_endian(tiff, e + 8, le).unwrap_or(0) as usize;
 
         if tag == 0x8769 && !is_gps {
-            parse_exif_ifd(tiff, val_off_raw, le, "EXIF", false, items, depth + 1);
+            parse_exif_ifd(tiff, val_off_raw, le, "EXIF", false, items, visited, depth + 1);
             continue;
         }
         if tag == 0x8825 && !is_gps {
-            parse_exif_ifd(tiff, val_off_raw, le, "GPS", true, items, depth + 1);
+            parse_exif_ifd(tiff, val_off_raw, le, "GPS", true, items, visited, depth + 1);
             continue;
         }
 
@@ -1075,7 +1115,7 @@ fn parse_exif_ifd(
                 let raw = if cnt <= 4 {
                     tiff.get(e + 8..e + 8 + cnt)
                 } else {
-                    tiff.get(val_off_raw..val_off_raw.saturating_add(cnt))
+                    val_off_raw.checked_add(cnt).and_then(|end| tiff.get(val_off_raw..end))
                 };
                 raw.map(|s| {
                     String::from_utf8_lossy(s)
@@ -1094,7 +1134,7 @@ fn parse_exif_ifd(
             5 if cnt == 1 => {
                 if let (Some(n), Some(d)) = (
                     read_u32_endian(tiff, val_off_raw, le),
-                    read_u32_endian(tiff, val_off_raw + 4, le),
+                    val_off_raw.checked_add(4).and_then(|o| read_u32_endian(tiff, o, le)),
                 ) {
                     if d > 0 {
                         Some(format!("{:.2}", n as f64 / d as f64))
@@ -1107,11 +1147,13 @@ fn parse_exif_ifd(
             }
             5 if is_gps && cnt == 3 => {
                 let mut parts = Vec::new();
-                for k in 0..3 {
-                    let off = val_off_raw + k * 8;
+                for k in 0..3usize {
+                    let Some(off) = val_off_raw.checked_add(k * 8) else {
+                        break;
+                    };
                     if let (Some(n), Some(d)) = (
                         read_u32_endian(tiff, off, le),
-                        read_u32_endian(tiff, off + 4, le),
+                        off.checked_add(4).and_then(|o| read_u32_endian(tiff, o, le)),
                     ) {
                         if d > 0 {
                             parts.push(n as f64 / d as f64);
@@ -1157,10 +1199,13 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                     continue;
                 }
                 let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
-                if seg_len < 2 || pos + 2 + seg_len > bytes.len() {
+                let Some(seg_end) = pos.checked_add(2).and_then(|v| v.checked_add(seg_len)) else {
+                    break;
+                };
+                if seg_len < 2 || seg_end > bytes.len() {
                     break;
                 }
-                let payload = &bytes[pos + 4..pos + 2 + seg_len];
+                let payload = &bytes[pos + 4..seg_end];
                 if marker == 0xE1 {
                     strippable_segments += 1;
                     if payload.starts_with(b"Exif\0\0") && payload.len() > 14 {
@@ -1168,7 +1213,8 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                         let le = tiff.starts_with(b"II");
                         if (le || tiff.starts_with(b"MM")) && tiff.len() >= 8 {
                             if let Some(ifd0) = read_u32_endian(tiff, 4, le) {
-                                parse_exif_ifd(tiff, ifd0 as usize, le, "Camera", false, &mut items, 0);
+                                let mut visited = std::collections::HashSet::new();
+                                parse_exif_ifd(tiff, ifd0 as usize, le, "Camera", false, &mut items, &mut visited, 0);
                             }
                         }
                     } else if payload.starts_with(b"http://ns.adobe.com/xap/1.0/\0") {
@@ -1195,15 +1241,18 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                         }));
                     }
                 }
-                pos += 2 + seg_len;
+                pos = seg_end;
             }
         }
         FileFormat::Png => {
             let mut pos = 8usize;
-            while pos + 12 <= bytes.len() {
+            while pos.checked_add(12).is_some_and(|e| e <= bytes.len()) {
                 let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
                 let ctype = &bytes[pos + 4..pos + 8];
-                if pos + 12 + len > bytes.len() {
+                let Some(next) = pos.checked_add(12).and_then(|v| v.checked_add(len)) else {
+                    break;
+                };
+                if next > bytes.len() {
                     break;
                 }
                 let payload = &bytes[pos + 8..pos + 8 + len];
@@ -1230,7 +1279,8 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                         let le = payload.starts_with(b"II");
                         if le || payload.starts_with(b"MM") {
                             if let Some(ifd0) = read_u32_endian(payload, 4, le) {
-                                parse_exif_ifd(payload, ifd0 as usize, le, "EXIF", false, &mut items, 0);
+                                let mut visited = std::collections::HashSet::new();
+                                parse_exif_ifd(payload, ifd0 as usize, le, "EXIF", false, &mut items, &mut visited, 0);
                             }
                         }
                     } else {
@@ -1244,26 +1294,29 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                 if ctype == b"IEND" {
                     break;
                 }
-                pos += 12 + len;
+                pos = next;
             }
         }
         FileFormat::Webp => {
             let mut pos = 12usize;
-            while pos + 8 <= bytes.len() {
+            while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) {
                 let id = &bytes[pos..pos + 4];
                 let len = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
-                let padded = len + (len & 1);
-                if pos + 8 + len > bytes.len() {
+                let Some(payload_end) = pos.checked_add(8).and_then(|v| v.checked_add(len)) else {
+                    break;
+                };
+                if payload_end > bytes.len() {
                     break;
                 }
-                let payload = &bytes[pos + 8..pos + 8 + len];
+                let payload = &bytes[pos + 8..payload_end];
                 if id == b"EXIF" {
                     strippable_segments += 1;
                     let tiff = if payload.starts_with(b"Exif\0\0") { &payload[6..] } else { payload };
                     let le = tiff.starts_with(b"II");
                     if (le || tiff.starts_with(b"MM")) && tiff.len() >= 8 {
                         if let Some(ifd0) = read_u32_endian(tiff, 4, le) {
-                            parse_exif_ifd(tiff, ifd0 as usize, le, "EXIF", false, &mut items, 0);
+                            let mut visited = std::collections::HashSet::new();
+                            parse_exif_ifd(tiff, ifd0 as usize, le, "EXIF", false, &mut items, &mut visited, 0);
                         }
                     }
                     if items.is_empty() {
@@ -1281,7 +1334,10 @@ fn collect_metadata_items(format: FileFormat, bytes: &[u8]) -> (Vec<serde_json::
                         "value": format!("{} bytes", len)
                     }));
                 }
-                pos += 8 + padded;
+                let Some(next) = payload_end.checked_add(len & 1) else {
+                    break;
+                };
+                pos = next;
             }
         }
         _ => {}
@@ -1347,7 +1403,7 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
                     break;
                 }
                 let seg_len = u16::from_be_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
-                let end = (pos + 2 + seg_len).min(bytes.len());
+                let end = pos.saturating_add(2).saturating_add(seg_len).min(bytes.len());
                 if marker == 0xE1 || marker == 0xED || marker == 0xFE {
                     removed += 1;
                 } else {
@@ -1362,10 +1418,14 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
             }
             out.extend_from_slice(&bytes[..8]);
             let mut pos = 8usize;
-            while pos + 12 <= bytes.len() {
+            while pos.checked_add(12).is_some_and(|e| e <= bytes.len()) {
                 let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as usize;
                 let ctype = &bytes[pos + 4..pos + 8];
-                let end = (pos + 12 + len).min(bytes.len());
+                let end = pos
+                    .checked_add(12)
+                    .and_then(|v| v.checked_add(len))
+                    .map(|v| v.min(bytes.len()))
+                    .unwrap_or(bytes.len());
                 if ctype == b"tEXt" || ctype == b"zTXt" || ctype == b"iTXt" || ctype == b"eXIf" || ctype == b"tIME" {
                     removed += 1;
                 } else {
@@ -1383,11 +1443,14 @@ pub fn strip_metadata(bytes: &[u8], filename_hint: Option<String>) -> Result<Was
             }
             out.extend_from_slice(&bytes[..12]);
             let mut pos = 12usize;
-            while pos + 8 <= bytes.len() {
+            while pos.checked_add(8).is_some_and(|e| e <= bytes.len()) {
                 let id = &bytes[pos..pos + 4];
                 let len = u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]]) as usize;
-                let padded = len + (len & 1);
-                let end = (pos + 8 + padded).min(bytes.len());
+                let end = len
+                    .checked_add(len & 1)
+                    .and_then(|p| pos.checked_add(8).and_then(|v| v.checked_add(p)))
+                    .map(|v| v.min(bytes.len()))
+                    .unwrap_or(bytes.len());
                 if id == b"EXIF" || id == b"XMP " {
                     removed += 1;
                 } else {
@@ -1743,5 +1806,46 @@ mod tests {
             u32::from_be_bytes(patch.head[36..40].try_into().unwrap()),
             4000
         );
+    }
+
+    #[test]
+    fn stream_patch_extreme_total_size_does_not_overflow() {
+        let gif = b"GIF89a\x01\x00\x01\x00\x00\x00\x00";
+        let patch = compute_stream_patch(FileFormat::Gif, gif, &[], usize::MAX).unwrap();
+        assert_eq!(patch.report.repaired_size, usize::MAX);
+
+        let pdf = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n";
+        let patch = compute_stream_patch(FileFormat::Pdf, pdf, &[], usize::MAX).unwrap();
+        assert_eq!(patch.report.repaired_size, usize::MAX);
+    }
+
+    #[test]
+    fn exif_ifd_expansion_bomb_is_capped() {
+        // Construct a TIFF with IFD0 pointing 64 times to IFD1 (same offset) and IFD1 containing Make="X"
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II*\0");
+        tiff.extend_from_slice(&8u32.to_le_bytes()); // IFD0 at offset 8
+        let ifd0_count = 64u16;
+        let ifd1_off = 8 + 2 + (ifd0_count as usize) * 12 + 4;
+        tiff.extend_from_slice(&ifd0_count.to_le_bytes());
+        for _ in 0..ifd0_count {
+            tiff.extend_from_slice(&0x8769u16.to_le_bytes()); // ExifIFDPointer
+            tiff.extend_from_slice(&4u16.to_le_bytes()); // LONG
+            tiff.extend_from_slice(&1u32.to_le_bytes());
+            tiff.extend_from_slice(&(ifd1_off as u32).to_le_bytes());
+        }
+        tiff.extend_from_slice(&0u32.to_le_bytes()); // next IFD
+        assert_eq!(tiff.len(), ifd1_off);
+        tiff.extend_from_slice(&1u16.to_le_bytes()); // 1 entry
+        tiff.extend_from_slice(&0x010Fu16.to_le_bytes()); // Make
+        tiff.extend_from_slice(&2u16.to_le_bytes()); // ASCII
+        tiff.extend_from_slice(&2u32.to_le_bytes());
+        tiff.extend_from_slice(b"X\0\0\0");
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+
+        let mut items = Vec::new();
+        let mut visited = std::collections::HashSet::new();
+        parse_exif_ifd(&tiff, 8, true, "Camera", false, &mut items, &mut visited, 0);
+        assert_eq!(items.len(), 1, "visited-set should prevent duplicate IFD expansion");
     }
 }

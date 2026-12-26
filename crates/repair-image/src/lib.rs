@@ -550,7 +550,7 @@ fn repair_psd(bytes: &[u8]) -> RepairOutcome {
             break;
         }
         let avail = out.len() - (pos + len_size);
-        let declared = if len_size == 8 {
+        let declared_u64 = if len_size == 8 {
             u64::from_be_bytes([
                 out[pos],
                 out[pos + 1],
@@ -560,23 +560,23 @@ fn repair_psd(bytes: &[u8]) -> RepairOutcome {
                 out[pos + 5],
                 out[pos + 6],
                 out[pos + 7],
-            ]) as usize
+            ])
         } else {
-            u32::from_be_bytes([out[pos], out[pos + 1], out[pos + 2], out[pos + 3]]) as usize
+            u32::from_be_bytes([out[pos], out[pos + 1], out[pos + 2], out[pos + 3]]) as u64
         };
-        if declared > avail {
+        if declared_u64 > avail as u64 {
             if len_size == 8 {
                 out[pos..pos + 8].copy_from_slice(&(avail as u64).to_be_bytes());
             } else {
                 out[pos..pos + 4].copy_from_slice(&(avail as u32).to_be_bytes());
             }
             issues.push(format!(
-                "`{name}` section length overflow (header={declared}, available={avail})"
+                "`{name}` section length overflow (header={declared_u64}, available={avail})"
             ));
             actions.push(format!("Clamped `{name}` length to {avail} bytes"));
             pos = out.len();
         } else {
-            pos += len_size + declared;
+            pos += len_size + (declared_u64 as usize);
         }
     }
 
@@ -1802,9 +1802,16 @@ fn bmp_infer_pixel_offset(bytes: &[u8], dib_size: u32) -> Option<usize> {
     if palette_entries > 256 {
         return None;
     }
-    let offset = 14 + dib_size as u64 + masks + palette_entries * 4;
+    let offset = 14u64
+        .checked_add(dib_size as u64)?
+        .checked_add(masks)?
+        .checked_add(palette_entries.checked_mul(4)?)?;
     let payload = match compression {
-        0 | 3 | 6 => (width * bpp).div_ceil(32) * 4 * height,
+        0 | 3 | 6 => {
+            let row_bits = width.checked_mul(bpp)?;
+            let row_bytes = row_bits.div_ceil(32).checked_mul(4)?;
+            row_bytes.checked_mul(height)?
+        }
         _ if size_image > 0 => size_image,
         _ => return None,
     };
@@ -2017,7 +2024,7 @@ fn repair_tiff(bytes: &[u8]) -> RepairOutcome {
     }
 
     let ifd_offset = read_u32(&out[4..8]) as usize;
-    if ifd_offset < 8 || ifd_offset + 6 > out.len() {
+    if ifd_offset < 8 || ifd_offset.checked_add(6).is_none_or(|e| e > out.len()) {
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Tiff,
@@ -2066,9 +2073,9 @@ fn repair_tiff(bytes: &[u8]) -> RepairOutcome {
     };
 
     let next_ifd_pos = ifd_offset + 2 + entry_count * 12;
-    if next_ifd_pos + 4 <= out.len() {
+    if next_ifd_pos.checked_add(4).is_some_and(|e| e <= out.len()) {
         let next_ifd = read_u32(&out[next_ifd_pos..next_ifd_pos + 4]) as usize;
-        if next_ifd != 0 && (next_ifd < 8 || next_ifd + 6 > out.len()) {
+        if next_ifd != 0 && (next_ifd < 8 || next_ifd.checked_add(6).is_none_or(|e| e > out.len())) {
             write_u32(&mut out[next_ifd_pos..next_ifd_pos + 4], 0);
             issues.push("TIFF next-IFD pointer pointed past EOF".to_string());
             actions.push("Terminated IFD chain with 0x00000000".to_string());

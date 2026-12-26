@@ -343,3 +343,109 @@ fn header_only_stubs_are_unrecoverable() {
     }
     assert_no_failures(failures);
 }
+
+#[test]
+fn pdf_startxref_past_itself_does_not_panic() {
+    let data = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\nstartxref\n115\nxref\n%%EOF\n";
+    let _ = dispatch_repair(FileFormat::Pdf, data);
+}
+
+#[test]
+fn pdf_sparse_high_object_number_stays_compact_and_safe() {
+    let sparse = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n1000000 0 obj\n<<>>\nendobj\n";
+    let out = dispatch_repair(FileFormat::Pdf, sparse).expect("dispatch failed");
+    assert!(
+        out.data.len() < 4096,
+        "sparse xref bloated output to {} bytes",
+        out.data.len()
+    );
+    let text = String::from_utf8_lossy(&out.data);
+    assert!(text.contains("0 2\n"), "expected compact subsection 0 2");
+    assert!(
+        text.contains("1000000 1\n"),
+        "expected sparse subsection 1000000 1"
+    );
+
+    let overflow = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n18446744073709551615 0 obj\n<<>>\nendobj\n";
+    let out_ovf = dispatch_repair(FileFormat::Pdf, overflow).expect("dispatch failed");
+    assert_eq!(out_ovf.report.status, RepairStatus::Unrecoverable);
+}
+
+#[test]
+fn mp3_short_xing_frame_does_not_overwrite_audio_frames() {
+    // MPEG-1 Layer III, 32 kbps, 48 kHz => frame_len = 96 bytes; Xing offset = 36 => 60 bytes left (< 100 TOC)
+    let mut mp3 = Vec::new();
+    let mut xing = vec![0u8; 96];
+    xing[0..4].copy_from_slice(&[0xFF, 0xFB, 0x14, 0x00]); // 32kbps, 48kHz, stereo
+    xing[36..40].copy_from_slice(b"Xing");
+    xing[40..44].copy_from_slice(&7u32.to_be_bytes()); // frames | bytes | toc
+    xing[44..48].copy_from_slice(&999u32.to_be_bytes()); // stale frame count
+    xing[48..52].copy_from_slice(&12345u32.to_be_bytes()); // stale byte count
+    mp3.extend_from_slice(&xing);
+    let mut frame1 = vec![0xAAu8; 96];
+    frame1[0..4].copy_from_slice(&[0xFF, 0xFB, 0x14, 0x00]);
+    mp3.extend_from_slice(&frame1);
+    let mut frame2 = vec![0xBBu8; 96];
+    frame2[0..4].copy_from_slice(&[0xFF, 0xFB, 0x14, 0x00]);
+    mp3.extend_from_slice(&frame2);
+
+    let out = dispatch_repair(FileFormat::Mp3, &mp3).expect("dispatch failed");
+    assert_eq!(&out.data[96..100], &[0xFF, 0xFB, 0x14, 0x00], "Xing TOC overwrote frame 1 header");
+    assert_eq!(&out.data[192..196], &[0xFF, 0xFB, 0x14, 0x00], "Xing TOC overwrote frame 2 header");
+}
+
+#[test]
+fn mp4_total_sample_bytes_overflow_is_inconsistent() {
+    fn mk_box(tag: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(8 + payload.len());
+        b.extend_from_slice(&((8 + payload.len()) as u32).to_be_bytes());
+        b.extend_from_slice(tag);
+        b.extend_from_slice(payload);
+        b
+    }
+    let ftyp = mk_box(b"ftyp", b"isom\0\0\x02\0isom");
+    let mdat_off = ftyp.len() as u32;
+    let mdat = mk_box(b"mdat", b"\x01\x02\x03\x04");
+    let mut stsz_p = vec![0u8; 12];
+    stsz_p[4..8].copy_from_slice(&0x8000_0000u32.to_be_bytes()); // uniform
+    stsz_p[8..12].copy_from_slice(&0x8000_0000u32.to_be_bytes()); // count
+    let mut stco_p = vec![0u8; 12];
+    stco_p[4..8].copy_from_slice(&1u32.to_be_bytes());
+    stco_p[8..12].copy_from_slice(&(mdat_off + 8).to_be_bytes());
+    let mut stbl_p = mk_box(b"stsz", &stsz_p);
+    stbl_p.extend_from_slice(&mk_box(b"stco", &stco_p));
+    let trak = mk_box(b"trak", &mk_box(b"mdia", &mk_box(b"minf", &mk_box(b"stbl", &stbl_p))));
+    let mut moov_p = Vec::new();
+    for _ in 0..4 {
+        moov_p.extend_from_slice(&trak);
+    }
+    let moov = mk_box(b"moov", &moov_p);
+    let mut mp4 = ftyp;
+    mp4.extend_from_slice(&mdat);
+    mp4.extend_from_slice(&moov);
+
+    let out = dispatch_repair(FileFormat::Mp4, &mp4).expect("dispatch failed");
+    assert_ne!(out.report.status, RepairStatus::Healthy);
+    assert_ne!(out.report.verification_status, VerificationStatus::VerifiedDecodable);
+}
+
+#[test]
+fn bmp_extreme_negative_dimensions_do_not_panic() {
+    let mut bmp = vec![0u8; 55];
+    bmp[0..2].copy_from_slice(b"BM");
+    bmp[10..14].copy_from_slice(&0u32.to_le_bytes()); // bfOffBits = 0
+    bmp[14..18].copy_from_slice(&40u32.to_le_bytes()); // dib_size = 40
+    bmp[18..22].copy_from_slice(&i32::MIN.to_le_bytes());
+    bmp[22..26].copy_from_slice(&i32::MIN.to_le_bytes());
+    bmp[26..28].copy_from_slice(&1u16.to_le_bytes());
+    bmp[28..30].copy_from_slice(&32u16.to_le_bytes());
+    let _ = dispatch_repair(FileFormat::Bmp, &bmp);
+}
+
+#[test]
+fn tiff_max_u32_ifd_offset_does_not_panic() {
+    let tiff = b"II*\0\xFF\xFF\xFF\xFF\x00\x00\x00\x00\x00\x00";
+    let out = dispatch_repair(FileFormat::Tiff, tiff).expect("dispatch failed");
+    assert_eq!(out.report.status, RepairStatus::Unrecoverable);
+}
+

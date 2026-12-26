@@ -370,7 +370,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     let audio_start = out.len();
     let mut valid_frames = 0usize;
     let mut audio_frame_offsets: Vec<usize> = Vec::new();
-    let mut xing_frame_info: Option<(usize, usize)> = None; // (tag_offset_in_out, frame_len)
+    let mut xing_frame_info: Option<(usize, usize, usize)> = None; // (tag_offset_in_out, frame_start_in_out, frame_len)
     let mut skipped_bytes = 0usize;
     let mut needs_consecutive_verify = true;
     let mut locked_params: Option<(u8, u8, u8)> = None;
@@ -418,7 +418,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
                         let rel_offset = out.len() - audio_start;
                         if valid_frames == 0 && has_xing_magic {
                             if let Some(off) = tag_rel {
-                                xing_frame_info = Some((out.len() + off, frame_len));
+                                xing_frame_info = Some((out.len() + off, out.len(), frame_len));
                             }
                         } else {
                             audio_frame_offsets.push(rel_offset);
@@ -452,10 +452,11 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     }
 
     // Validate and rebuild stale Xing/Info VBR frame count, byte count, and seek TOC.
-    if let Some((tag_pos, _xing_len)) = xing_frame_info {
+    if let Some((tag_pos, frame_start, xing_len)) = xing_frame_info {
+        let xing_frame_end = frame_start.saturating_add(xing_len).min(out.len());
         let actual_audio_frames = audio_frame_offsets.len();
         let actual_total_bytes = out.len().saturating_sub(audio_start);
-        if actual_audio_frames > 0 && tag_pos + 8 <= out.len() {
+        if actual_audio_frames > 0 && tag_pos.saturating_add(8) <= xing_frame_end {
             let flags = u32::from_be_bytes([
                 out[tag_pos + 4],
                 out[tag_pos + 5],
@@ -465,7 +466,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
             let mut cursor = tag_pos + 8;
             let mut patched_xing = false;
 
-            if (flags & 0x01) != 0 && cursor + 4 <= out.len() {
+            if (flags & 0x01) != 0 && cursor.saturating_add(4) <= xing_frame_end {
                 let stored_frames = u32::from_be_bytes([
                     out[cursor],
                     out[cursor + 1],
@@ -484,7 +485,7 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
                 cursor += 4;
             }
 
-            if (flags & 0x02) != 0 && cursor + 4 <= out.len() {
+            if (flags & 0x02) != 0 && cursor.saturating_add(4) <= xing_frame_end {
                 let stored_bytes = u32::from_be_bytes([
                     out[cursor],
                     out[cursor + 1],
@@ -503,7 +504,11 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
                 cursor += 4;
             }
 
-            if (flags & 0x04) != 0 && patched_xing && cursor + 100 <= out.len() && actual_total_bytes > 0 {
+            if (flags & 0x04) != 0
+                && patched_xing
+                && cursor.saturating_add(100) <= xing_frame_end
+                && actual_total_bytes > 0
+            {
                 for i in 0..100usize {
                     let frame_idx = (i * actual_audio_frames) / 100;
                     let byte_off = audio_frame_offsets[frame_idx];

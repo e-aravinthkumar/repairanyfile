@@ -351,7 +351,10 @@ fn has_valid_eocd(bytes: &[u8]) -> bool {
                 bytes[cursor + 44],
                 bytes[cursor + 45],
             ]) as usize;
-            if local_off + 30 > bytes.len() || bytes[local_off..local_off + 4] != LOCAL_FILE_SIG {
+            let Some(local_hdr_end) = local_off.checked_add(30) else {
+                return false;
+            };
+            if local_hdr_end > bytes.len() || bytes[local_off..local_off + 4] != LOCAL_FILE_SIG {
                 return false;
             }
             let local_flags = bytes[local_off + 6];
@@ -388,33 +391,39 @@ struct CdEntry {
 fn read_central_directory(bytes: &[u8]) -> Option<Vec<CdEntry>> {
     let eocd_pos = bytes.windows(4).rposition(|w| w == EOCD_SIG)?;
     let rd16 = |o: usize| -> Option<usize> {
-        Some(u16::from_le_bytes([*bytes.get(o)?, *bytes.get(o + 1)?]) as usize)
+        Some(u16::from_le_bytes([*bytes.get(o)?, *bytes.get(o.checked_add(1)?)?]) as usize)
     };
     let rd32 = |o: usize| -> Option<usize> {
-        let s = bytes.get(o..o + 4)?;
+        let s = bytes.get(o..o.checked_add(4)?)?;
         Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize)
     };
-    let total = rd16(eocd_pos + 10)?;
-    let mut cursor = rd32(eocd_pos + 16)?;
+    let total = rd16(eocd_pos.checked_add(10)?)?;
+    let mut cursor = rd32(eocd_pos.checked_add(16)?)?;
     let mut entries = Vec::with_capacity(total);
     for _ in 0..total {
-        if bytes.get(cursor..cursor + 4)? != CENTRAL_DIR_SIG {
+        let sig_end = cursor.checked_add(4)?;
+        if bytes.get(cursor..sig_end)? != CENTRAL_DIR_SIG {
             return None;
         }
-        let flags = rd16(cursor + 8)? as u16;
-        let method = rd16(cursor + 10)? as u16;
-        let crc32 = rd32(cursor + 16)? as u32;
-        let comp = rd32(cursor + 20)?;
-        let uncomp = rd32(cursor + 24)?;
-        let nlen = rd16(cursor + 28)?;
-        let elen = rd16(cursor + 30)?;
-        let clen = rd16(cursor + 32)?;
-        let local = rd32(cursor + 42)?;
-        let name = String::from_utf8_lossy(bytes.get(cursor + 46..cursor + 46 + nlen)?).into_owned();
-        if bytes.get(local..local + 4)? != LOCAL_FILE_SIG {
+        let flags = rd16(cursor.checked_add(8)?)? as u16;
+        let method = rd16(cursor.checked_add(10)?)? as u16;
+        let crc32 = rd32(cursor.checked_add(16)?)? as u32;
+        let comp = rd32(cursor.checked_add(20)?)?;
+        let uncomp = rd32(cursor.checked_add(24)?)?;
+        let nlen = rd16(cursor.checked_add(28)?)?;
+        let elen = rd16(cursor.checked_add(30)?)?;
+        let clen = rd16(cursor.checked_add(32)?)?;
+        let local = rd32(cursor.checked_add(42)?)?;
+        let name_start = cursor.checked_add(46)?;
+        let name_end = name_start.checked_add(nlen)?;
+        let name = String::from_utf8_lossy(bytes.get(name_start..name_end)?).into_owned();
+        if bytes.get(local..local.checked_add(4)?)? != LOCAL_FILE_SIG {
             return None;
         }
-        let start = local + 30 + rd16(local + 26)? + rd16(local + 28)?;
+        let start = local
+            .checked_add(30)?
+            .checked_add(rd16(local.checked_add(26)?)?)?
+            .checked_add(rd16(local.checked_add(28)?)?)?;
         let end = start.checked_add(comp)?;
         if end > bytes.len() {
             return None;
@@ -427,7 +436,7 @@ fn read_central_directory(bytes: &[u8]) -> Option<Vec<CdEntry>> {
             uncomp_size: uncomp,
             payload: start..end,
         });
-        cursor = cursor + 46 + nlen + elen + clen;
+        cursor = name_end.checked_add(elen)?.checked_add(clen)?;
     }
     Some(entries)
 }
@@ -1531,6 +1540,9 @@ fn pdf_has_valid_tail(bytes: &[u8]) -> bool {
         return false;
     }
     let abs_sxref = tail_start + sxref_rel;
+    if xref_off >= abs_sxref {
+        return false;
+    }
     if bytes[xref_off..].starts_with(b"xref") {
         let between = &bytes[xref_off..abs_sxref];
         let Some(trailer_rel) = between.windows(7).position(|w| w == b"trailer") else {
@@ -1949,32 +1961,63 @@ fn repair_pdf(bytes: &[u8]) -> RepairOutcome {
             let (objs, root_obj) = parse_pdf_objects(&out);
             if !objs.is_empty() {
                 if let Some(root) = root_obj {
-                    let max_obj = objs.iter().map(|(n, _, _)| *n).max().unwrap_or(0);
+                    let mut obj_map = std::collections::BTreeMap::<usize, (usize, u16)>::new();
+                    for (num, gen, off) in &objs {
+                        if *num > 0 {
+                            obj_map.insert(*num, (*off, *gen));
+                        }
+                    }
+                    let max_obj = obj_map.keys().next_back().copied().unwrap_or(0);
+                    let Some(xref_size) = max_obj.checked_add(1) else {
+                        notes.push("The PDF contains an object number that overflows xref `/Size`.".to_string());
+                        return RepairOutcome {
+                            report: RepairReport {
+                                detected_format: FileFormat::Pdf,
+                                status: RepairStatus::Unrecoverable,
+                                verification_status: VerificationStatus::Unreadable,
+                                plain_summary: "PDF object numbering is corrupted and cannot be safely indexed.".to_string(),
+                                original_size: bytes.len(),
+                                repaired_size: bytes.len(),
+                                issues_found: vec!["PDF indirect object number overflows xref table size".to_string()],
+                                actions_taken: Vec::new(),
+                                notes,
+                                recovered_percentage: None,
+                            },
+                            data: bytes.to_vec(),
+                        };
+                    };
                     if !out.ends_with(b"\n") {
                         out.push(b'\n');
                     }
                     let xref_offset = out.len();
-                    let mut xref_text = format!("xref\n0 {}\n0000000000 65535 f \n", max_obj + 1);
-                    let mut offset_map = vec![None; max_obj + 1];
-                    for (num, gen, off) in &objs {
-                        if *num <= max_obj {
-                            offset_map[*num] = Some((*off, *gen));
+                    // Build sparse xref subsections so huge gaps (e.g. `1000000 0 obj`) never allocate gigabytes.
+                    let mut xref_text = String::from("xref\n");
+                    let mut run_start = 0usize;
+                    let mut run_entries = vec!["0000000000 65535 f \n".to_string()];
+                    let mut prev_num = 0usize;
+                    for (&num, &(off, gen)) in &obj_map {
+                        if num == prev_num + 1 {
+                            run_entries.push(format!("{off:010} {gen:05} n \n"));
+                        } else {
+                            xref_text.push_str(&format!("{run_start} {}\n", run_entries.len()));
+                            for line in run_entries.drain(..) {
+                                xref_text.push_str(&line);
+                            }
+                            run_start = num;
+                            run_entries.push(format!("{off:010} {gen:05} n \n"));
                         }
+                        prev_num = num;
                     }
-                    for (idx, entry) in offset_map.iter().enumerate().skip(1) {
-                        if let Some((off, gen)) = entry {
-                            xref_text.push_str(&format!("{off:010} {gen:05} n \n"));
-                        } else if idx > 0 {
-                            xref_text.push_str("0000000000 65535 f \n");
-                        }
+                    xref_text.push_str(&format!("{run_start} {}\n", run_entries.len()));
+                    for line in run_entries {
+                        xref_text.push_str(&line);
                     }
                     let info_entry = saved_info_ref
                         .as_deref()
                         .map(|r| format!(" /Info {r}"))
                         .unwrap_or_default();
                     xref_text.push_str(&format!(
-                        "trailer\n<< /Size {} /Root {root} 0 R{info_entry} >>\nstartxref\n{xref_offset}\n%%EOF\n",
-                        max_obj + 1
+                        "trailer\n<< /Size {xref_size} /Root {root} 0 R{info_entry} >>\nstartxref\n{xref_offset}\n%%EOF\n"
                     ));
                     out.extend_from_slice(xref_text.as_bytes());
                     rebuilt_xref = true;
