@@ -91,7 +91,11 @@ export function Header() {
             <GitHubIcon className="h-4 w-4" />
           </a>
 
-          <ThemeToggle />
+          {/* On phones and tablets the theme switch lives in the navigation drawer,
+              so the header keeps only menu, logo, search, and one utility icon. */}
+          <div className="hidden lg:flex">
+            <ThemeToggle />
+          </div>
           <SupportButton />
         </nav>
       </div>

@@ -6,6 +6,8 @@ export interface RecoveryScenarioEntry {
   metaTitle: string;
   metaDescription: string;
   situation: string;
+  /** One punchy sentence for the home page Recovery Guide card. */
+  cardSummary: string;
   intro: string;
   howWeFixIt: string;
   primaryFormatSlug: string;
@@ -28,6 +30,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Recover Corrupted GoPro & DJI MP4s - RepairAnyFile",
     metaDescription:
       "Fix unplayable GoPro and DJI drone MP4/MOV clips after battery loss or crash locally in your browser. Repairs mdat lengths and rebuilds missing moov atoms.",
+    cardSummary: "Battery died mid-flight? Rebuild the missing index so the clip plays again.",
     situation:
       "Your GoPro, DJI Mini/Mavic, or action camera lost battery mid-flight or crashed before stopping the recording, leaving a huge `.mp4` or `.mov` file that won't play.",
     intro:
@@ -98,6 +101,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Fix Crashed OBS MP4 Recordings - RepairAnyFile",
     metaDescription:
       "Recover OBS Studio MP4 or MOV recordings that won't open after a PC crash or power loss. Repairs mdat lengths and rebuilds missing moov atoms in-browser.",
+    cardSummary: "OBS crashed before you hit Stop? Get the recording playing again.",
     situation:
       "OBS Studio crashed, Windows froze, or power went out while recording directly to `.mp4` or `.mov`, leaving an unplayable video file.",
     intro:
@@ -173,6 +177,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Repair Corrupted SD Card Photos - RepairAnyFile",
     metaDescription:
       "Fix half-gray, unreadable, or invalid-marker JPEG, PNG, and WebP photos recovered from formatted or corrupted SD cards 100% locally in your browser.",
+    cardSummary: "Fix photos that won’t open after rescue from a failing SD card or USB drive.",
     situation:
       "You recovered photos from a failing SD card or USB stick, but half of them won't open in Windows Photos/Photoshop or show 'invalid JPEG marker'.",
     intro:
@@ -249,6 +254,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Fix Interrupted Download Files - RepairAnyFile",
     metaDescription:
       "Salvage truncated ZIP archives, PDFs, Office files, and images from interrupted Chrome, Edge, or Safari downloads 100% locally in your browser.",
+    cardSummary: "Salvage ZIPs, PDFs, and media cut off by a dropped download.",
     situation:
       "Your Wi-Fi dropped at 95% while downloading a `.zip`, `.pdf`, `.xlsx`, or `.mp4`, leaving an incomplete file or `.crdownload`/`.part` artifact that refuses to open in Windows Explorer, Archive Utility, or Adobe Reader.",
     intro:
@@ -319,6 +325,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Fix Corrupted WhatsApp & Telegram Media - RepairAnyFile",
     metaDescription:
       "Fix JPEG, WebP, MP4, and PDF files received via WhatsApp or Telegram that show unsupported format, invalid marker, or won't open—100% locally.",
+    cardSummary: "Fix chat photos, videos, and PDFs that arrived broken.",
     situation:
       "A photo, sticker, PDF, or video downloaded from WhatsApp, Telegram, or email shows 'unsupported format', won't open in Photoshop or Windows Photos, or fails to preview even though the file size looks normal.",
     intro:
@@ -390,6 +397,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Recover CHKDSK .chk & FOUND.000 Files - RepairAnyFile",
     metaDescription:
       "Identify unknown FILE0000.CHK files from Windows CHKDSK FOUND.000 folders using magic bytes, restore real extensions, and repair truncated headers locally.",
+    cardSummary: "Find out what those FOUND.000 `.chk` files really are and restore them.",
     situation:
       "Windows CHKDSK created a `FOUND.000` folder full of `FILE0000.CHK` files after a drive error, power outage, or unsafe USB removal, and you don't know which files are photos, PDFs, or spreadsheets.",
     intro:
@@ -465,6 +473,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Recover Files After a Power Outage - RepairAnyFile",
     metaDescription:
       "Repair corrupted DOCX, XLSX, PPTX, PDF, and SQLite files after a sudden power outage or PC crash locally in your browser.",
+    cardSummary: "Rescue Office files, PDFs, and databases hit by a power cut mid-save.",
     situation:
       "A power outage, laptop battery drain, or OS crash hit while saving a Word document, Excel workbook, PowerPoint deck, PDF export, or SQLite database, leaving a file that refuses to open.",
     intro:
@@ -541,6 +550,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenarioEntry[] = [
     metaTitle: "Fix Corrupted iPhone MOV & Android MP4 Video - RepairAnyFile",
     metaDescription:
       "Repair iPhone MOV and Android MP4 videos that won't play after camera crash, storage full, or AirDrop/transfer failure locally in your browser.",
+    cardSummary: "Phone video stopped mid-record and won’t play? Rebuild it locally.",
     situation:
       "An iPhone `.mov` or Android `.mp4` video fails to play in Photos, QuickTime, or Gallery after your phone froze, ran out of storage, or failed mid-transfer—showing a black screen or 0:00 duration.",
     intro:

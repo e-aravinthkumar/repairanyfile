@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileWarning,
+  HardDrive,
   Heart,
   Image as ImageIcon,
   Info,
@@ -104,6 +105,9 @@ function formatDecodeBadge(result: ClientRepairResult): {
   return { label: "Decoder check failed", tone: "bad" };
 }
 
+/** Window event that asks the page's RepairDropzone to open its file picker. */
+export const OPEN_FILE_PICKER_EVENT = "raf-open-file-picker";
+
 interface RepairDropzoneProps {
   targetFormatName?: string;
   accept?: string;
@@ -154,6 +158,15 @@ export function RepairDropzone({
   useEffect(() => {
     queueRef.current = queue;
   }, [queue]);
+
+  // Lets a CTA outside the drop zone (the home hero "Select Corrupted File"
+  // button) open this picker directly. The event is dispatched synchronously
+  // inside the click handler, so the browser still treats it as a user gesture.
+  useEffect(() => {
+    const openPicker = () => fileInputRef.current?.click();
+    window.addEventListener(OPEN_FILE_PICKER_EVENT, openPicker);
+    return () => window.removeEventListener(OPEN_FILE_PICKER_EVENT, openPicker);
+  }, []);
 
   async function processQueueSequentially() {
     if (isRunningRef.current) return;
@@ -392,37 +405,50 @@ export function RepairDropzone({
           setIsDragging(false);
         }}
         onDrop={onDrop}
-        className={`relative rounded-md border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
+        className={`relative rounded-md border-2 border-dashed p-4 sm:p-10 text-center transition-colors ${
           isDragging
             ? "border-emerald-500 bg-emerald-500/10 ring-4 ring-emerald-500/20"
             : "border-zinc-300 bg-white shadow-xs hover:border-emerald-500/60 dark:border-zinc-700 dark:bg-[#111113]"
         }`}
       >
 
-        <div className="mx-auto mb-3 sm:mb-4 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+        <div className="mx-auto mb-2 sm:mb-4 flex h-10 w-10 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
           {isAnyProcessing ? (
-            <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            <Loader2 className="h-5 w-5 sm:h-7 sm:w-7 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
-            <UploadCloud className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
+            // Local-only repair: a hard drive, not a cloud, because nothing is uploaded.
+            <HardDrive className="h-5 w-5 sm:h-7 sm:w-7" aria-hidden="true" />
           )}
         </div>
 
-        <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
+        <h2 className="text-base sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
           {isAnyProcessing
             ? "Repairing files locally..."
             : targetFormatName
               ? `Select or drop ${targetFormatName} files`
               : "Select or drop corrupted files"}
         </h2>
-        <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-          {targetFormatName && accept
-            ? `Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`
-            : supportedFormatsLabel
-              ? `${supportedFormatsLabel}.`
-              : "Any supported image, audio, video, document, or archive format."}
-        </p>
+        {targetFormatName && accept ? (
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            {`Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`}
+          </p>
+        ) : supportedFormatsLabel ? (
+          <>
+            {/* The full format list wraps to many lines on phones; keep it for larger screens. */}
+            <p className="mt-1 text-xs text-slate-600 sm:hidden dark:text-slate-400">
+              Any supported image, audio, video, document, or archive format.
+            </p>
+            <p className="mt-2 hidden text-sm text-slate-600 sm:block dark:text-slate-400">
+              {`${supportedFormatsLabel}.`}
+            </p>
+          </>
+        ) : (
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            Any supported image, audio, video, document, or archive format.
+          </p>
+        )}
 
-        <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-3 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
           <div className="relative inline-flex w-full sm:w-auto">
             <input
               ref={fileInputRef}
@@ -444,8 +470,8 @@ export function RepairDropzone({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-          <span className="w-full sm:w-auto">
+        <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+          <span className="w-full text-[11px] text-zinc-500 sm:w-auto sm:text-xs dark:text-zinc-400">
             {targetFormatName && defaultSample
               ? `No ${targetFormatName} file handy? Try a broken sample:`
               : "No file handy? Try a broken sample:"}
@@ -468,13 +494,14 @@ export function RepairDropzone({
                 type="button"
                 disabled={loadingSample}
                 onClick={() => void enqueueSample(kind)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[36px] sm:py-1 ${
+                data-sample-chip={kind}
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[30px] sm:text-xs ${
                   defaultSample === kind
                     ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+                    : "border-zinc-200 bg-transparent text-zinc-700 hover:border-emerald-500 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
                 }`}
               >
-                <SampleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <SampleIcon className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 {SAMPLE_LABELS[kind]}
               </button>
             );
@@ -507,16 +534,24 @@ export function RepairDropzone({
           </div>
         )}
 
-        <div className="mt-5 flex flex-col items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>0 bytes uploaded • Zero server storage</span>
+        <div className="mt-4 sm:mt-5 flex flex-col items-center gap-1.5">
+          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-medium text-slate-700 sm:px-3.5 sm:py-1.5 sm:text-xs dark:text-slate-300">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4 dark:text-emerald-400" aria-hidden="true" />
+            <span>Rust + WebAssembly • 0 bytes uploaded</span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            WAV, WebP, BMP, GIF &amp; PDF stream via{" "}
-            <code className="font-mono">File.slice()</code> for large files;
-            other formats load in browser RAM (avoid &gt;150 MB on mobile).
+            Large files over 150 MB may run slowly on mobile.
           </p>
+          <details className="group text-[11px] text-slate-500 dark:text-slate-400">
+            <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-slate-700 dark:hover:text-slate-200">
+              How large files are handled
+            </summary>
+            <p className="mt-1 max-w-sm">
+              WAV, WebP, BMP, GIF &amp; PDF files are streamed in chunks with{" "}
+              <code className="font-mono">File.slice()</code>; other formats are
+              loaded fully into browser memory.
+            </p>
+          </details>
         </div>
       </m.div>
 

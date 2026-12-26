@@ -9,6 +9,7 @@ import {
   Film,
   Image as ImageIcon,
   Search,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { IconTile, type IconTileTone } from "@/components/IconTile";
@@ -29,9 +30,18 @@ export interface HubFormatItem {
   categoryLabel: string;
 }
 
+export interface HubToolItem {
+  label: string;
+  href: string;
+  hint: string;
+  categoryId: string;
+}
+
 interface ProblemFormatHubProps {
   problems: HubProblemItem[];
   formats: HubFormatItem[];
+  /** Browser tools shown as extra tiles in the formats grid. */
+  tools?: HubToolItem[];
 }
 
 const TABS = [
@@ -79,7 +89,7 @@ function mapFormatCategoryToTab(catId: string, slug?: string): string {
   return "archives";
 }
 
-export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
+export function ProblemFormatHub({ problems, formats, tools = [] }: ProblemFormatHubProps) {
   const [activeTab, setActiveTab] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -144,9 +154,23 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
     );
   }, [formats, activeTab, normalizedQuery]);
 
-  return (
-    <div className="space-y-8">
-      {/* Sliding-pill tabs + Instant Search */}
+  const matchingTools = useMemo(() => {
+    return new Set(
+      tools
+        .filter((t) => {
+          const tabMatch = activeTab === "all" || t.categoryId === activeTab;
+          const queryMatch =
+            !normalizedQuery ||
+            t.label.toLowerCase().includes(normalizedQuery) ||
+            t.hint.toLowerCase().includes(normalizedQuery) ||
+            t.href.toLowerCase().includes(normalizedQuery);
+          return tabMatch && queryMatch;
+        })
+        .map((t) => t.href),
+    );
+  }, [tools, activeTab, normalizedQuery]);
+
+  const filterBar = (
       <div className="flex flex-col gap-3 rounded-md border border-zinc-300 bg-white p-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-[#111113]">
         <div
           role="tablist"
@@ -191,11 +215,88 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search error code or file format"
-            placeholder="Search error or format (e.g. 0xc00d36c4, moov, xlsx)..."
+            placeholder="Search error or format (e.g. moov, xlsx)"
             className="min-h-[38px] w-full rounded border border-zinc-300 bg-zinc-50 pl-9 pr-3 text-xs text-zinc-950 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:focus:border-zinc-500"
           />
         </div>
       </div>
+  );
+
+  return (
+    <div className="space-y-8">
+
+      {/* Formats + tools grid with the search/filter bar directly above it (all links stay in DOM for crawlers) */}
+      <section aria-labelledby="supported-formats" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2
+            id="supported-formats"
+            className="scroll-mt-20 text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
+          >
+            All {formats.length} Supported Formats
+          </h2>
+          <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+            {matchingFormats.size} shown
+          </span>
+        </div>
+
+        {filterBar}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {formats.map((f) => {
+            const visible = matchingFormats.has(f.slug);
+            return (
+              <Link
+                key={f.slug}
+                href={`/repair/${f.slug}`}
+                className={`${
+                  visible ? "flex" : "hidden"
+                } group flex-col justify-between gap-1.5 press-card p-3`}
+              >
+                <span className="flex items-center gap-2">
+                  <IconTile
+                    {...tabVisual(mapFormatCategoryToTab(f.categoryId, f.slug))}
+                    size="sm"
+                  />
+                  <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
+                    {f.name}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {f.extensions.join(" ")}
+                </span>
+              </Link>
+            );
+          })}
+          {tools.map((t) => {
+            const visible = matchingTools.has(t.href);
+            return (
+              <Link
+                key={t.href}
+                href={t.href}
+                className={`${
+                  visible ? "flex" : "hidden"
+                } group flex-col justify-between gap-1.5 press-card p-3`}
+              >
+                <span className="flex items-center gap-2">
+                  <IconTile icon={Wrench} tone="zinc" size="sm" />
+                  <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
+                    {t.label}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {t.hint}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {matchingFormats.size === 0 && matchingTools.size === 0 && (
+          <p className="rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+            No formats matched &ldquo;{query}&rdquo;. Try another name or extension, or check the error guides below.
+          </p>
+        )}
+      </section>
 
       {/* Problem Cards (all links remain in DOM for Googlebot) */}
       <section aria-labelledby="error-guides" className="space-y-4">
@@ -242,49 +343,6 @@ export function ProblemFormatHub({ problems, formats }: ProblemFormatHubProps) {
             No error guides matched &ldquo;{query}&rdquo;. Try clearing the filter or drop your file directly into the repair box above.
           </p>
         )}
-      </section>
-
-      {/* 28 Supported Formats Grid (all links remain in DOM for Googlebot) */}
-      <section aria-labelledby="supported-formats" className="space-y-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            id="supported-formats"
-            className="text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
-          >
-            All {formats.length} Supported Formats
-          </h2>
-          <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
-            {matchingFormats.size} shown
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {formats.map((f) => {
-            const visible = matchingFormats.has(f.slug);
-            return (
-              <Link
-                key={f.slug}
-                href={`/repair/${f.slug}`}
-                className={`${
-                  visible ? "flex" : "hidden"
-                } group flex-col justify-between gap-1.5 press-card p-3`}
-              >
-                <span className="flex items-center gap-2">
-                  <IconTile
-                    {...tabVisual(mapFormatCategoryToTab(f.categoryId, f.slug))}
-                    size="sm"
-                  />
-                  <span className="text-sm font-bold text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
-                    {f.name}
-                  </span>
-                </span>
-                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {f.extensions.join(" ")}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
       </section>
     </div>
   );
