@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Copy, ShieldCheck, ShieldX } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { crc32 } from "@/lib/zipBundle";
@@ -27,18 +27,23 @@ export function HashCheckerTool() {
   const [result, setResult] = useState<HashResult | null>(null);
   const [expected, setExpected] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (file: File) => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
+    setResult(null);
     const start = performance.now();
     try {
       const buf = await file.arrayBuffer();
+      if (reqId !== requestIdRef.current) return;
       const [sha256, sha1, sha512] = await Promise.all([
         crypto.subtle.digest("SHA-256", buf),
         crypto.subtle.digest("SHA-1", buf),
         crypto.subtle.digest("SHA-512", buf),
       ]);
+      if (reqId !== requestIdRef.current) return;
       const crc = crc32(new Uint8Array(buf)).toString(16).padStart(8, "0");
       setResult({
         filename: file.name,
@@ -50,9 +55,12 @@ export function HashCheckerTool() {
         durationMs: Math.round(performance.now() - start),
       });
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not compute file checksums.");
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -66,9 +74,13 @@ export function HashCheckerTool() {
 
   const copyHash = async (key: string, value: string) => {
     if (!navigator.clipboard?.writeText) return;
-    await navigator.clipboard.writeText(value);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 1800);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      setError("Could not copy checksum to clipboard.");
+    }
   };
 
   return (

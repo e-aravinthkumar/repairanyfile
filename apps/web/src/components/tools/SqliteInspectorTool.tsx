@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Database } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
@@ -10,6 +10,8 @@ interface SqliteHealth {
   size: number;
   magicOk: boolean;
   pageSize: number;
+  rawPageSize: number;
+  pageSizeValid: boolean;
   storedPages: number;
   actualPages: number;
   trailingBytes: number;
@@ -19,7 +21,12 @@ interface SqliteHealth {
   encoding: string;
   sampledPages: number;
   validBtreePages: number;
+  zeroedPages: number;
   suspectPages: number;
+}
+
+function shellSingleQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
 function inspectSqlite(filename: string, bytes: Uint8Array): SqliteHealth {
@@ -27,7 +34,9 @@ function inspectSqlite(filename: string, bytes: Uint8Array): SqliteHealth {
   const magic = new TextDecoder("latin1").decode(bytes.slice(0, 16));
   const magicOk = magic === "SQLite format 3\0";
   const rawPageSize = view.getUint16(16, false);
-  const pageSize = rawPageSize === 1 ? 65536 : rawPageSize >= 512 && (rawPageSize & (rawPageSize - 1)) === 0 ? rawPageSize : 4096;
+  const pageSizeValid =
+    rawPageSize === 1 || (rawPageSize >= 512 && (rawPageSize & (rawPageSize - 1)) === 0);
+  const pageSize = rawPageSize === 1 ? 65536 : pageSizeValid ? rawPageSize : 4096;
   const writeVer = bytes[18];
   const readVer = bytes[19];
   const walMode = writeVer === 2 || readVer === 2;
@@ -42,12 +51,15 @@ function inspectSqlite(filename: string, bytes: Uint8Array): SqliteHealth {
 
   const sampledPages = Math.min(actualPages, 256);
   let validBtreePages = 0;
+  let zeroedPages = 0;
   let suspectPages = 0;
   for (let i = 0; i < sampledPages; i++) {
     const off = i === 0 ? 100 : i * pageSize;
     const ptype = bytes[off];
-    if (ptype === 0x00 || ptype === 0x02 || ptype === 0x05 || ptype === 0x0a || ptype === 0x0d) {
+    if (ptype === 0x02 || ptype === 0x05 || ptype === 0x0a || ptype === 0x0d) {
       validBtreePages++;
+    } else if (ptype === 0x00) {
+      zeroedPages++;
     } else {
       suspectPages++;
     }
@@ -58,6 +70,8 @@ function inspectSqlite(filename: string, bytes: Uint8Array): SqliteHealth {
     size: bytes.length,
     magicOk,
     pageSize,
+    rawPageSize,
+    pageSizeValid,
     storedPages,
     actualPages,
     trailingBytes,
@@ -67,6 +81,7 @@ function inspectSqlite(filename: string, bytes: Uint8Array): SqliteHealth {
     encoding,
     sampledPages,
     validBtreePages,
+    zeroedPages,
     suspectPages,
   };
 }
@@ -76,8 +91,10 @@ export function SqliteInspectorTool() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (file: File) => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     setHealth(null);
@@ -88,27 +105,35 @@ export function SqliteInspectorTool() {
       // Read up to 4 MB locally to inspect header + first 256 pages
       const slice = file.slice(0, Math.min(file.size, 4 * 1024 * 1024));
       const head = new Uint8Array(await slice.arrayBuffer());
+      if (reqId !== requestIdRef.current) return;
       const parsed = inspectSqlite(file.name, head);
       parsed.size = file.size;
       parsed.actualPages = Math.floor(file.size / parsed.pageSize);
       parsed.trailingBytes = file.size % parsed.pageSize;
       setHealth(parsed);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not inspect SQLite file.");
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   const recoverCmd = health
-    ? `sqlite3 "${health.filename}" ".recover" | sqlite3 "recovered_${health.filename}"`
+    ? `sqlite3 ${shellSingleQuote(health.filename)} '.recover' | sqlite3 ${shellSingleQuote(`recovered_${health.filename}`)}`
     : "";
 
   const copyCmd = async () => {
-    if (!recoverCmd) return;
-    await navigator.clipboard.writeText(recoverCmd);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    if (!recoverCmd || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(recoverCmd);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Could not copy command to clipboard.");
+    }
   };
 
   const healthPct = health && health.sampledPages > 0 ? Math.round((health.validBtreePages / health.sampledPages) * 100) : 0;
@@ -132,7 +157,11 @@ export function SqliteInspectorTool() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">{health.filename}</h2>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {(health.size / 1024).toFixed(1)} KB • {health.pageSize}-byte pages • {health.encoding}
+                  {(health.size / 1024).toFixed(1)} KB •{" "}
+                  {health.pageSizeValid
+                    ? `${health.pageSize}-byte pages`
+                    : `Invalid page size (${health.rawPageSize}, assuming ${health.pageSize})`}
+                  {" "}• {health.encoding}
                 </p>
               </div>
             </div>
@@ -174,13 +203,14 @@ export function SqliteInspectorTool() {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                Sampled B-Tree Page Health ({health.validBtreePages} / {health.sampledPages} valid)
+                Sampled B-Tree Page Health ({health.validBtreePages} / {health.sampledPages} valid
+                {health.zeroedPages > 0 ? `, ${health.zeroedPages} zeroed` : ""})
               </span>
               <span className="font-mono text-slate-600 dark:text-slate-400">{healthPct}%</span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
               <div
-                className={`h-full rounded-full ${health.suspectPages === 0 ? "bg-emerald-600" : "bg-amber-500"}`}
+                className={`h-full rounded-full ${health.suspectPages === 0 && health.zeroedPages === 0 ? "bg-emerald-600" : "bg-amber-500"}`}
                 style={{ width: `${healthPct}%` }}
               />
             </div>

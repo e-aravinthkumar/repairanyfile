@@ -16,20 +16,20 @@ interface ScanRow {
   suggestedHref?: string;
 }
 
-const SIGNATURES: { ext: string[]; match: (b: Uint8Array) => boolean; repairHref: string; label: string }[] = [
-  { ext: ["jpg", "jpeg"], match: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff, repairHref: "/repair/jpeg", label: "JPEG" },
-  { ext: ["png"], match: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47, repairHref: "/repair/png", label: "PNG" },
-  { ext: ["gif"], match: (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38, repairHref: "/repair/gif", label: "GIF" },
-  { ext: ["bmp"], match: (b) => b[0] === 0x42 && b[1] === 0x4d, repairHref: "/repair/bmp", label: "BMP" },
-  { ext: ["pdf"], match: (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46, repairHref: "/repair/pdf", label: "PDF" },
-  { ext: ["zip", "docx", "xlsx", "pptx", "epub"], match: (b) => b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05), repairHref: "/repair/zip", label: "ZIP/OOXML" },
-  { ext: ["webp"], match: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45, repairHref: "/repair/webp", label: "WebP" },
-  { ext: ["wav"], match: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41, repairHref: "/repair/wav", label: "WAV" },
-  { ext: ["avi"], match: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x41 && b[9] === 0x56, repairHref: "/repair/avi", label: "AVI" },
-  { ext: ["mp4", "mov", "m4a", "heic"], match: (b) => b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70, repairHref: "/repair/mp4", label: "ISOBMFF" },
-  { ext: ["sqlite", "db", "sqlite3"], match: (b) => new TextDecoder().decode(b.slice(0, 15)) === "SQLite format 3", repairHref: "/repair/sqlite", label: "SQLite" },
-  { ext: ["tif", "tiff", "dng"], match: (b) => (b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2a) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 0x2a), repairHref: "/repair/tiff", label: "TIFF/DNG" },
-  { ext: ["psd"], match: (b) => b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b[3] === 0x53, repairHref: "/repair/psd", label: "PSD" },
+const SIGNATURES: { ext: string[]; minBytes: number; match: (b: Uint8Array) => boolean; repairHref: string; label: string }[] = [
+  { ext: ["jpg", "jpeg"], minBytes: 3, match: (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff, repairHref: "/repair/jpeg", label: "JPEG" },
+  { ext: ["png"], minBytes: 8, match: (b) => b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a, repairHref: "/repair/png", label: "PNG" },
+  { ext: ["gif"], minBytes: 6, match: (b) => b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61, repairHref: "/repair/gif", label: "GIF" },
+  { ext: ["bmp"], minBytes: 2, match: (b) => b.length >= 2 && b[0] === 0x42 && b[1] === 0x4d, repairHref: "/repair/bmp", label: "BMP" },
+  { ext: ["pdf"], minBytes: 5, match: (b) => b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d, repairHref: "/repair/pdf", label: "PDF" },
+  { ext: ["zip", "docx", "xlsx", "pptx", "epub"], minBytes: 4, match: (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 0x03 && b[3] === 0x04) || (b[2] === 0x05 && b[3] === 0x06) || (b[2] === 0x07 && b[3] === 0x08)), repairHref: "/repair/zip", label: "ZIP/OOXML" },
+  { ext: ["webp"], minBytes: 12, match: (b) => b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50, repairHref: "/repair/webp", label: "WebP" },
+  { ext: ["wav"], minBytes: 12, match: (b) => b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45, repairHref: "/repair/wav", label: "WAV" },
+  { ext: ["avi"], minBytes: 12, match: (b) => b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x41 && b[9] === 0x56 && b[10] === 0x49 && b[11] === 0x20, repairHref: "/repair/avi", label: "AVI" },
+  { ext: ["mp4", "mov", "m4a", "heic"], minBytes: 8, match: (b) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70, repairHref: "/repair/mp4", label: "ISOBMFF" },
+  { ext: ["sqlite", "db", "sqlite3"], minBytes: 16, match: (b) => b.length >= 16 && new TextDecoder().decode(b.slice(0, 16)) === "SQLite format 3\0", repairHref: "/repair/sqlite", label: "SQLite" },
+  { ext: ["tif", "tiff", "dng"], minBytes: 4, match: (b) => b.length >= 4 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2a && b[3] === 0x00) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0x00 && b[3] === 0x2a)), repairHref: "/repair/tiff", label: "TIFF/DNG" },
+  { ext: ["psd"], minBytes: 4, match: (b) => b.length >= 4 && b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b[3] === 0x53, repairHref: "/repair/psd", label: "PSD" },
 ];
 
 function formatBytes(bytes: number): string {
@@ -40,7 +40,30 @@ function formatBytes(bytes: number): string {
 
 function getExt(name: string): string {
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  return dot >= 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
+}
+
+function csvCell(raw: string): string {
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+function hasValidEocd(tail: Uint8Array): boolean {
+  if (tail.length < 22) return false;
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (
+      tail[i] === 0x50 &&
+      tail[i + 1] === 0x4b &&
+      tail[i + 2] === 0x05 &&
+      tail[i + 3] === 0x06
+    ) {
+      const commentLen = tail[i + 20] | (tail[i + 21] << 8);
+      if (i + 22 + commentLen === tail.length) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 async function scanFile(file: File): Promise<ScanRow> {
@@ -57,27 +80,39 @@ async function scanFile(file: File): Promise<ScanRow> {
   }
 
   const SLICE = 64 * 1024;
-  const head = new Uint8Array(await file.slice(0, Math.min(file.size, SLICE)).arrayBuffer());
-  const tailStart = Math.max(0, file.size - Math.min(file.size, SLICE));
-  const tail =
-    tailStart === 0
-      ? head
-      : new Uint8Array(await file.slice(tailStart).arrayBuffer());
-  const midStart = Math.floor(Math.max(0, file.size - SLICE) / 2);
-  const mid =
-    file.size <= SLICE * 2
+  const headEnd = Math.min(file.size, SLICE);
+  const head = new Uint8Array(await file.slice(0, headEnd).arrayBuffer());
+
+  // Avoid double-counting overlapping regions for small files.
+  const tailStart = Math.max(headEnd, file.size - SLICE);
+  const tailSlice =
+    tailStart >= file.size
       ? new Uint8Array(0)
-      : new Uint8Array(await file.slice(midStart, Math.min(file.size, midStart + SLICE)).arrayBuffer());
+      : new Uint8Array(await file.slice(tailStart).arrayBuffer());
+  const tailForChecks = tailSlice.length > 0 ? tailSlice : head;
+
+  const midStart = Math.floor(Math.max(0, file.size - SLICE) / 2);
+  const midClampedStart = Math.max(headEnd, midStart);
+  const midClampedEnd = Math.min(tailStart, midStart + SLICE);
+  const mid =
+    midClampedEnd > midClampedStart
+      ? new Uint8Array(await file.slice(midClampedStart, midClampedEnd).arrayBuffer())
+      : new Uint8Array(0);
 
   let sampled = 0;
   let zeros = 0;
-  for (const chunk of [head, mid, tail]) {
+  for (const chunk of [head, mid, tailSlice]) {
     sampled += chunk.length;
     for (let i = 0; i < chunk.length; i++) {
       if (chunk[i] === 0) zeros++;
     }
   }
-  const zeroPercent = sampled > 0 ? Math.round((zeros / sampled) * 100) : 0;
+  const zeroPercent =
+    sampled > 0
+      ? zeros === sampled
+        ? 100
+        : Math.min(99, Math.round((zeros / sampled) * 100))
+      : 0;
 
   if (zeros === sampled) {
     return {
@@ -92,7 +127,7 @@ async function scanFile(file: File): Promise<ScanRow> {
 
   const ext = getExt(file.name);
   const expected = SIGNATURES.find((s) => s.ext.includes(ext));
-  if (expected && head.length >= 16 && !expected.match(head)) {
+  if (expected && !expected.match(head)) {
     return {
       id,
       name: file.name,
@@ -108,25 +143,32 @@ async function scanFile(file: File): Promise<ScanRow> {
   if (zeroPercent >= 75) {
     warnings.push(`${zeroPercent}% zero bytes in sampled slices`);
   }
-  if (ext === "pdf" && !new TextDecoder().decode(tail.slice(-1024)).includes("%%EOF")) {
+  if (ext === "pdf" && !new TextDecoder().decode(tailForChecks.slice(-1024)).includes("%%EOF")) {
     warnings.push("missing trailing %%EOF marker");
   }
-  if ((ext === "jpg" || ext === "jpeg") && !(tail[tail.length - 2] === 0xff && tail[tail.length - 1] === 0xd9)) {
+  if (
+    (ext === "jpg" || ext === "jpeg") &&
+    !(
+      tailForChecks.length >= 2 &&
+      tailForChecks[tailForChecks.length - 2] === 0xff &&
+      tailForChecks[tailForChecks.length - 1] === 0xd9
+    )
+  ) {
     warnings.push("missing JPEG EOI (FF D9) end marker");
   }
-  if (ext === "png" && !new TextDecoder("latin1").decode(tail.slice(-32)).includes("IEND")) {
+  if (ext === "png" && !new TextDecoder("latin1").decode(tailForChecks.slice(-32)).includes("IEND")) {
     warnings.push("missing PNG IEND trailer");
   }
   if (["zip", "docx", "xlsx", "pptx", "epub"].includes(ext)) {
-    const hasEocd = tail.some(
-      (_, i) =>
-        i + 3 < tail.length &&
-        tail[i] === 0x50 &&
-        tail[i + 1] === 0x4b &&
-        tail[i + 2] === 0x05 &&
-        tail[i + 3] === 0x06,
-    );
-    if (!hasEocd) {
+    // Valid EOCD + 65,535-byte max comment can sit up to 65,557 bytes from EOF.
+    const eocdTailStart = Math.max(0, file.size - 65_557);
+    const eocdBuf =
+      eocdTailStart >= tailStart && tailSlice.length > 0
+        ? tailSlice
+        : eocdTailStart === 0
+          ? head
+          : new Uint8Array(await file.slice(eocdTailStart).arrayBuffer());
+    if (!hasValidEocd(eocdBuf)) {
       warnings.push("missing ZIP End of Central Directory (PK\\x05\\x06) trailer");
     }
   }
@@ -167,7 +209,28 @@ export function CorruptionScannerTool() {
     if (!files.length) return;
     setScanning(true);
     try {
-      const results = await Promise.all(files.map((f) => scanFile(f)));
+      const results: ScanRow[] = [];
+      const BATCH = 6;
+      for (let i = 0; i < files.length; i += BATCH) {
+        const chunk = files.slice(i, i + BATCH);
+        const settled = await Promise.all(
+          chunk.map(async (f): Promise<ScanRow> => {
+            try {
+              return await scanFile(f);
+            } catch (err) {
+              return {
+                id: `${f.name}-${f.size}-${f.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
+                name: f.name,
+                size: f.size,
+                verdict: "corrupt",
+                summary: err instanceof Error ? `Could not read file: ${err.message}` : "Could not read file.",
+                zeroPercent: 0,
+              };
+            }
+          }),
+        );
+        results.push(...settled);
+      }
       setRows((prev) => [...results, ...prev]);
     } finally {
       setScanning(false);
@@ -178,6 +241,7 @@ export function CorruptionScannerTool() {
     e.preventDefault();
     e.stopPropagation();
     setDragging(false);
+    if (scanning) return;
     if (e.dataTransfer.files?.length) {
       void handleFiles(e.dataTransfer.files);
     }
@@ -188,7 +252,7 @@ export function CorruptionScannerTool() {
     const body = rows
       .map(
         (r) =>
-          `"${r.name.replace(/"/g, '""')}",${r.size},${r.verdict},${r.zeroPercent},"${r.summary.replace(/"/g, '""')}"`,
+          `${csvCell(r.name)},${r.size},${r.verdict},${r.zeroPercent},${csvCell(r.summary)}`,
       )
       .join("\n");
     const blob = new Blob([header + body], { type: "text/csv;charset=utf-8" });

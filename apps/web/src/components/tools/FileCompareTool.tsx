@@ -140,6 +140,7 @@ export function FileCompareTool() {
             onChange={(e) => {
               setFileA(e.target.files?.[0] ?? null);
               setResult(null);
+              e.target.value = "";
             }}
           />
           <label
@@ -165,6 +166,7 @@ export function FileCompareTool() {
             onChange={(e) => {
               setFileB(e.target.files?.[0] ?? null);
               setResult(null);
+              e.target.value = "";
             }}
           />
           <label

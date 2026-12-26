@@ -50,6 +50,7 @@ export function ToolDropzone({
     e.preventDefault();
     e.stopPropagation();
     setDragging(false);
+    if (loading) return;
     const file = e.dataTransfer.files?.[0];
     if (file) onFileSelected(file);
   };

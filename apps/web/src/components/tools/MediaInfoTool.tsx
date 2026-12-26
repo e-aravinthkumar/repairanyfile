@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 
@@ -165,18 +165,25 @@ export function MediaInfoTool() {
   const [info, setInfo] = useState<MediaSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (file: File) => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     setInfo(null);
     try {
       if (file.size === 0) throw new Error("Selected file is empty.");
-      setInfo(await probeMedia(file));
+      const probed = await probeMedia(file);
+      if (reqId !== requestIdRef.current) return;
+      setInfo(probed);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not read media container.");
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 

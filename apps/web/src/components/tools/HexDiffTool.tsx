@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GitCompare } from "lucide-react";
 import { ToolDropzone } from "@/components/tools/ToolDropzone";
 import { diffRepairLocally } from "@/lib/repairClient";
@@ -18,19 +18,26 @@ export function HexDiffTool() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [diff, setDiff] = useState<RepairDiffResult | null>(null);
+  const requestIdRef = useRef(0);
 
   const handleFile = async (target: File) => {
+    const reqId = ++requestIdRef.current;
     setFile(target);
     setLoading(true);
     setError(null);
+    setDiff(null);
     try {
       const res = await diffRepairLocally(target);
+      if (reqId !== requestIdRef.current) return;
       setDiff(res);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err instanceof Error ? err.message : "Could not generate byte diff.");
       setDiff(null);
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
