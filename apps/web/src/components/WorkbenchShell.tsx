@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ThemeToggleRow } from "@/components/ThemeToggle";
 import { useLocalWorkspace } from "@/hooks/useLocalWorkspace";
 
 interface SidebarCounts {
@@ -107,6 +108,8 @@ interface SidebarContentProps {
   onSelectCategory: (tabId: string) => void;
   onNavigate?: () => void;
   trailingAction: ReactNode;
+  /** Show the theme switch (mobile drawer only; desktop keeps it in the header). */
+  showThemeToggle?: boolean;
 }
 
 function SidebarContent({
@@ -117,6 +120,7 @@ function SidebarContent({
   onSelectCategory,
   onNavigate,
   trailingAction,
+  showThemeToggle = false,
 }: SidebarContentProps) {
   const { recent, favorites, hydrated } = useLocalWorkspace();
 
@@ -350,6 +354,7 @@ function SidebarContent({
 
       {/* Footer Utility Links */}
       <div className="shrink-0 border-t border-zinc-200 px-3 py-2.5 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+        {showThemeToggle && <ThemeToggleRow />}
         <div className="flex items-center justify-between px-2 py-1">
           <Link
             href="/benchmark"
@@ -521,6 +526,7 @@ export function WorkbenchShell({ children, counts }: WorkbenchShellProps) {
             onSearch={openSearch}
             onSelectCategory={handleSelectCategory}
             onNavigate={closeMobileNav}
+            showThemeToggle
             trailingAction={
               <button
                 type="button"

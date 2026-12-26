@@ -129,6 +129,7 @@ name = "repair-image"
 version = "0.3.0"
 dependencies = [
  "crc32fast",
+ "miniz_oxide",
  "repair-core",
 ]
 

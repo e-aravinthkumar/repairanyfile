@@ -1,0 +1,345 @@
+//! Cross-format negative regression suite.
+//!
+//! Feeds junk, wrong-format swaps, encrypted containers and header-only stubs
+//! through the same dispatch the WASM `repair_file` export uses, and asserts the
+//! engine never claims `Repaired`/`Healthy` for any of them.
+//!
+//! Every case is run twice: with the format forced (as if the user picked the type)
+//! and via `detect_format` with a matching filename hint (as `repair_file` does).
+//! Note: `repair_file` itself rejects 0-byte input with an `EmptyFile` error before
+//! dispatch; the 0-byte case here exercises each format repairer directly.
+//! No format needed an exception: plain-text formats (CSV/JSON/XML/SVG) also reject
+//! 4 KB of "AAAA" (single row, no delimiter / not JSON / no tags).
+
+use super::dispatch_repair;
+use repair_core::{detect_format, FileFormat, RepairStatus, VerificationStatus};
+
+/// Every concrete format the engine dispatches, with a representative extension.
+const ALL_FORMATS: &[(FileFormat, &str)] = &[
+    (FileFormat::Jpeg, "jpg"),
+    (FileFormat::Png, "png"),
+    (FileFormat::Webp, "webp"),
+    (FileFormat::Gif, "gif"),
+    (FileFormat::Bmp, "bmp"),
+    (FileFormat::Tiff, "tiff"),
+    (FileFormat::Ico, "ico"),
+    (FileFormat::Wav, "wav"),
+    (FileFormat::Mp3, "mp3"),
+    (FileFormat::Mp4, "mp4"),
+    (FileFormat::Mov, "mov"),
+    (FileFormat::Avi, "avi"),
+    (FileFormat::M4a, "m4a"),
+    (FileFormat::Xlsx, "xlsx"),
+    (FileFormat::Docx, "docx"),
+    (FileFormat::Pptx, "pptx"),
+    (FileFormat::Epub, "epub"),
+    (FileFormat::Pdf, "pdf"),
+    (FileFormat::Csv, "csv"),
+    (FileFormat::Json, "json"),
+    (FileFormat::Xml, "xml"),
+    (FileFormat::Svg, "svg"),
+    (FileFormat::Heic, "heic"),
+    (FileFormat::Psd, "psd"),
+    (FileFormat::Dng, "dng"),
+    (FileFormat::Ai, "ai"),
+    (FileFormat::Zip, "zip"),
+    (FileFormat::Sqlite, "sqlite"),
+];
+
+const HTML_404: &[u8] = b"<!DOCTYPE html><html><body>404 Not Found</body></html>";
+
+/// Run one case both with the format forced (as if the user picked the type) and
+/// through `detect_format` with a filename hint (as the web app does). Returns a
+/// description of the failure, if any.
+fn check_case(label: &str, format: FileFormat, ext: &str, bytes: &[u8]) -> Option<String> {
+    let mut failures = Vec::new();
+    let forced = dispatch_repair(format, bytes).expect("known format dispatches");
+    if forced.report.status != RepairStatus::Unrecoverable {
+        failures.push(format!(
+            "{label} forced as {format:?}: got {:?}",
+            forced.report.status
+        ));
+    }
+    let detected = detect_format(bytes, Some(&format!("sample.{ext}")));
+    if detected != FileFormat::Unknown {
+        let out = dispatch_repair(detected, bytes).expect("known format dispatches");
+        if out.report.status != RepairStatus::Unrecoverable {
+            failures.push(format!(
+                "{label} as .{ext} (detected {detected:?}): got {:?}",
+                out.report.status
+            ));
+        }
+    }
+    if failures.is_empty() {
+        None
+    } else {
+        Some(failures.join("; "))
+    }
+}
+
+fn assert_no_failures(failures: Vec<String>) {
+    assert!(
+        failures.is_empty(),
+        "{} negative case(s) were not Unrecoverable:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+fn junk_inputs() -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("0-byte", Vec::new()),
+        ("1-byte", vec![0x00]),
+        ("4KB 0xFF", vec![0xFF; 4096]),
+        ("4KB FF E0", [0xFF, 0xE0].repeat(2048)),
+        ("4KB AAAA", vec![b'A'; 4096]),
+    ]
+}
+
+#[test]
+fn junk_inputs_are_unrecoverable_for_every_format() {
+    let mut failures = Vec::new();
+    for (format, ext) in ALL_FORMATS {
+        for (label, bytes) in junk_inputs() {
+            if let Some(f) = check_case(label, *format, ext, &bytes) {
+                failures.push(f);
+            }
+        }
+    }
+    assert_no_failures(failures);
+}
+
+#[test]
+fn html_404_page_is_unrecoverable_for_common_formats() {
+    let targets: &[(FileFormat, &str)] = &[
+        (FileFormat::Pdf, "pdf"),
+        (FileFormat::Jpeg, "jpg"),
+        (FileFormat::Png, "png"),
+        (FileFormat::Zip, "zip"),
+        (FileFormat::Docx, "docx"),
+        (FileFormat::Csv, "csv"),
+        (FileFormat::Json, "json"),
+        (FileFormat::Svg, "svg"),
+        (FileFormat::Mp4, "mp4"),
+        (FileFormat::Mp3, "mp3"),
+    ];
+    let mut failures = Vec::new();
+    for (format, ext) in targets {
+        if let Some(f) = check_case("HTML 404", *format, ext, HTML_404) {
+            failures.push(f);
+        }
+    }
+    // Extra: the same page under every other format must at least never be Repaired/Healthy.
+    for (format, _) in ALL_FORMATS {
+        let out = dispatch_repair(*format, HTML_404).unwrap();
+        if matches!(out.report.status, RepairStatus::Repaired | RepairStatus::Healthy) {
+            failures.push(format!("HTML 404 forced as {format:?}: got {:?}", out.report.status));
+        }
+    }
+    assert_no_failures(failures);
+}
+
+// ---------- fixture builders (neutral sample data only) ----------
+
+fn adler32(data: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in data {
+        a = (a + x as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], payload: &[u8]) {
+    out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    out.extend_from_slice(tag);
+    out.extend_from_slice(payload);
+    let mut h = crc32fast::Hasher::new();
+    h.update(tag);
+    h.update(payload);
+    out.extend_from_slice(&h.finalize().to_be_bytes());
+}
+
+/// A valid 2x2 8-bit greyscale PNG using a stored (uncompressed) deflate block.
+fn valid_png() -> Vec<u8> {
+    let mut png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&2u32.to_be_bytes());
+    ihdr.extend_from_slice(&2u32.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 0, 0, 0, 0]);
+    png_chunk(&mut png, b"IHDR", &ihdr);
+    let raw = [0u8, 0x10, 0x20, 0u8, 0x30, 0x40];
+    let mut z = vec![0x78, 0x01, 0x01];
+    z.extend_from_slice(&(raw.len() as u16).to_le_bytes());
+    z.extend_from_slice(&(!(raw.len() as u16)).to_le_bytes());
+    z.extend_from_slice(&raw);
+    z.extend_from_slice(&adler32(&raw).to_be_bytes());
+    png_chunk(&mut png, b"IDAT", &z);
+    png_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+/// A valid stored-entry ZIP with the given entries and general-purpose flags.
+fn build_zip(entries: &[(&str, &[u8])], gp_flags: u16) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for (name, data) in entries {
+        let crc = crc32fast::hash(data);
+        let offset = out.len() as u32;
+        out.extend_from_slice(&[0x50, 0x4B, 0x03, 0x04]);
+        out.extend_from_slice(&20u16.to_le_bytes());
+        out.extend_from_slice(&gp_flags.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // stored
+        out.extend_from_slice(&[0u8; 4]); // time/date
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(data);
+
+        central.extend_from_slice(&[0x50, 0x4B, 0x01, 0x02]);
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&gp_flags.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&[0u8; 4]);
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        central.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        central.extend_from_slice(&[0u8; 8]); // extra, comment, disk, int attr
+        central.extend_from_slice(&0u32.to_le_bytes()); // ext attr
+        central.extend_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(name.as_bytes());
+    }
+    let cd_offset = out.len() as u32;
+    let cd_size = central.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(&[0x50, 0x4B, 0x05, 0x06]);
+    out.extend_from_slice(&[0u8; 4]);
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&cd_size.to_le_bytes());
+    out.extend_from_slice(&cd_offset.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out
+}
+
+/// Minimal well-formed PDF that declares an /Encrypt dictionary in its trailer.
+fn encrypted_pdf() -> Vec<u8> {
+    let objs: [&[u8]; 4] = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>\nendobj\n",
+        b"4 0 obj\n<< /Filter /Standard /V 2 /R 3 /Length 128 /P -4 /O (0123456789abcdef0123456789abcdef) /U (0123456789abcdef0123456789abcdef) >>\nendobj\n",
+    ];
+    let mut pdf = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for o in objs {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(o);
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(b"xref\n0 5\n0000000000 65535 f \n");
+    for off in offsets {
+        pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!("trailer\n<< /Size 5 /Root 1 0 R /Encrypt 4 0 R /ID [<00112233><00112233>] >>\nstartxref\n{xref}\n%%EOF\n")
+            .as_bytes(),
+    );
+    pdf
+}
+
+#[test]
+fn wrong_format_swaps_are_unrecoverable() {
+    let mut failures = Vec::new();
+    // Fixture sanity: the PNG is genuinely valid when handled as a PNG.
+    let png_ok = dispatch_repair(FileFormat::Png, &valid_png()).unwrap();
+    assert_eq!(png_ok.report.status, RepairStatus::Healthy, "fixture sanity: PNG must be healthy");
+    assert_eq!(png_ok.report.verification_status, VerificationStatus::VerifiedDecodable);
+    // Valid PNG handed to the JPEG repairer.
+    let out = dispatch_repair(FileFormat::Jpeg, &valid_png()).unwrap();
+    if out.report.status != RepairStatus::Unrecoverable {
+        failures.push(format!("PNG as Jpeg: got {:?}", out.report.status));
+    }
+    // Valid plain ZIP (no OOXML parts) handed to the DOCX repairer, forced and via .docx hint.
+    let plain_zip = build_zip(&[("notes.txt", b"sample text\n"), ("data.bin", &[1, 2, 3, 4])], 0);
+    assert_eq!(
+        dispatch_repair(FileFormat::Zip, &plain_zip).unwrap().report.status,
+        RepairStatus::Healthy,
+        "fixture sanity: plain zip must be healthy as Zip"
+    );
+    if let Some(f) = check_case("plain ZIP", FileFormat::Docx, "docx", &plain_zip) {
+        failures.push(f);
+    }
+    // Valid HTML document handed to the SVG repairer.
+    let html = b"<html><head><title>Sample</title></head><body><p>Sample page</p></body></html>";
+    if let Some(f) = check_case("HTML doc", FileFormat::Svg, "svg", html) {
+        failures.push(f);
+    }
+    assert_no_failures(failures);
+}
+
+#[test]
+fn encrypted_containers_are_unrecoverable() {
+    let mut failures = Vec::new();
+    let pdf = encrypted_pdf();
+    if let Some(f) = check_case("encrypted PDF", FileFormat::Pdf, "pdf", &pdf) {
+        failures.push(f);
+    }
+    let out = dispatch_repair(FileFormat::Pdf, &pdf).unwrap();
+    if !out
+        .report
+        .notes
+        .iter()
+        .chain(out.report.issues_found.iter())
+        .any(|n| n.to_ascii_lowercase().contains("password"))
+    {
+        failures.push("encrypted PDF: no password-protected note".to_string());
+    }
+    let zip = build_zip(&[("secret.txt", b"0123456789abcdef")], 0x0001);
+    for (format, ext) in [(FileFormat::Zip, "zip"), (FileFormat::Docx, "docx")] {
+        if let Some(f) = check_case("encrypted ZIP", format, ext, &zip) {
+            failures.push(f);
+        }
+    }
+    let out = dispatch_repair(FileFormat::Zip, &zip).unwrap();
+    if !out
+        .report
+        .notes
+        .iter()
+        .chain(out.report.issues_found.iter())
+        .any(|n| n.to_ascii_lowercase().contains("encrypt"))
+    {
+        failures.push("encrypted ZIP: no encryption note".to_string());
+    }
+    assert_no_failures(failures);
+}
+
+#[test]
+fn header_only_stubs_are_unrecoverable() {
+    let mut ftyp = Vec::new();
+    ftyp.extend_from_slice(&20u32.to_be_bytes());
+    ftyp.extend_from_slice(b"ftypisom");
+    ftyp.extend_from_slice(&0u32.to_be_bytes());
+    ftyp.extend_from_slice(b"isom");
+    let stubs: Vec<(&str, FileFormat, &str, Vec<u8>)> = vec![
+        ("PDF stub", FileFormat::Pdf, "pdf", b"%PDF-1.7\n".to_vec()),
+        ("ZIP stub", FileFormat::Zip, "zip", b"PK\x03\x04".to_vec()),
+        ("DOCX stub", FileFormat::Docx, "docx", b"PK\x03\x04".to_vec()),
+        ("JPEG stub", FileFormat::Jpeg, "jpg", vec![0xFF, 0xD8, 0xFF, 0xD9]),
+        ("MP4 stub", FileFormat::Mp4, "mp4", ftyp),
+        ("WAV stub", FileFormat::Wav, "wav", b"RIFF\x00\x00\x00\x00WAVEfmt ".to_vec()),
+        ("SQLite stub", FileFormat::Sqlite, "sqlite", b"SQLite format 3\0".to_vec()),
+    ];
+    let mut failures = Vec::new();
+    for (label, format, ext, bytes) in stubs {
+        if let Some(f) = check_case(label, format, ext, &bytes) {
+            failures.push(f);
+        }
+    }
+    assert_no_failures(failures);
+}

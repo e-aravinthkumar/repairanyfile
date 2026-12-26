@@ -67,6 +67,13 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
     let mut found_meta = false;
     let mut found_mdat_or_idat = false;
     let mut meta_children: Vec<String> = Vec::new();
+    // Bytes the `iloc` extents declare vs. bytes actually present in the file.
+    let mut iloc_declared: u64 = 0;
+    let mut iloc_present: u64 = 0;
+    let mut extents_clamped = 0usize;
+    // `mdat` bytes declared by its header vs. bytes present after truncation.
+    let mut mdat_declared: u64 = 0;
+    let mut mdat_present: u64 = 0;
 
     let is_known_top = |tag: &[u8]| {
         matches!(
@@ -86,6 +93,11 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
 
         let box_size = if raw_size == 0 || raw_size < 8 || pos.saturating_add(raw_size) > out.len() {
             let fixed = out.len() - pos;
+            if &tag == b"mdat" && raw_size >= 8 && pos.saturating_add(raw_size) > out.len() {
+                // The header promised more media data than the file holds: it was cut off.
+                mdat_declared += raw_size as u64;
+                mdat_present += fixed as u64;
+            }
             out[pos..pos + 4].copy_from_slice(&(fixed as u32).to_be_bytes());
             let tag_str = String::from_utf8_lossy(&tag);
             issues.push(format!(
@@ -192,6 +204,16 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
                             if cur + offset_size + length_size > mpos + msize {
                                 break;
                             }
+                            let orig_off = if offset_size == 4 {
+                                u32::from_be_bytes([
+                                    out[cur],
+                                    out[cur + 1],
+                                    out[cur + 2],
+                                    out[cur + 3],
+                                ]) as u64
+                            } else {
+                                0
+                            };
                             if offset_size == 4 {
                                 let ext_off = u32::from_be_bytes([
                                     out[cur],
@@ -224,6 +246,13 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
                                     out[cur + 3],
                                 ]) as u64;
                                 let start = base_offset.saturating_add(eff_off);
+                                let orig_start = base_offset.saturating_add(orig_off);
+                                if ext_len > 0 {
+                                    iloc_declared += ext_len;
+                                    iloc_present += file_len
+                                        .saturating_sub(orig_start.min(file_len))
+                                        .min(ext_len);
+                                }
                                 if start.saturating_add(ext_len) > file_len {
                                     let safe_len = file_len.saturating_sub(start) as u32;
                                     out[cur..cur + 4].copy_from_slice(&safe_len.to_be_bytes());
@@ -233,6 +262,7 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
                             cur += length_size;
                         }
                     }
+                    extents_clamped += clamped;
                     if clamped > 0 {
                         issues.push(format!(
                             "Found {clamped} out-of-bounds `iloc` offset/length value(s)"
@@ -266,8 +296,37 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
         issues.push("Missing `mdat` or `idat` image data box in HEIC container".to_string());
     }
 
+    // How much of the image data is really there. Prefer the `iloc` accounting (it names
+    // exactly the bytes each image item needs); fall back to the `mdat` header otherwise.
+    let data_missing = extents_clamped > 0 || mdat_present < mdat_declared;
+    let present_pct: Option<f32> = if iloc_declared > 0 && iloc_present < iloc_declared {
+        Some((iloc_present as f64 / iloc_declared as f64 * 100.0) as f32)
+    } else if mdat_declared > 0 && mdat_present < mdat_declared {
+        Some((mdat_present as f64 / mdat_declared as f64 * 100.0) as f32)
+    } else if data_missing {
+        Some(0.0)
+    } else {
+        None
+    };
+    let mut notes = Vec::new();
+    if data_missing {
+        if mdat_present < mdat_declared {
+            issues.push(format!(
+                "`mdat` media box is truncated ({mdat_present} of {mdat_declared} declared bytes present)"
+            ));
+        }
+        if iloc_declared > 0 && iloc_present < iloc_declared {
+            issues.push(format!(
+                "Image items reference {iloc_declared} bytes but only {iloc_present} are present in the file"
+            ));
+        }
+        notes.push("The file was cut off inside the image data. Missing compressed tiles cannot be reconstructed, so the photo may open with grey or missing areas, or some viewers may refuse it.".to_string());
+    }
+
     let status = if issues.is_empty() {
         RepairStatus::Healthy
+    } else if data_missing {
+        RepairStatus::PartiallyRepaired
     } else if found_meta && found_mdat_or_idat {
         RepairStatus::Repaired
     } else {
@@ -287,6 +346,11 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
 
     let plain_summary = if status == RepairStatus::Healthy {
         "HEIC container structure verified (`ftyp`, `meta`, and image data boxes are intact). Download to open in Apple Photos or the Windows HEIF extension.".to_string()
+    } else if data_missing {
+        let pct = present_pct.unwrap_or(0.0);
+        format!(
+            "Rebuilt the HEIC container structure, but the file is incomplete: only {pct:.0}% of the declared image data is present, so part of the photo is missing."
+        )
     } else if status == RepairStatus::Repaired {
         let fix_word = if actions.len() == 1 { "fix" } else { "fixes" };
         format!(
@@ -307,10 +371,13 @@ fn repair_heic(bytes: &[u8]) -> RepairOutcome {
             repaired_size: out.len(),
             issues_found: issues,
             actions_taken: actions,
-            notes: vec![
-                "Chrome and Firefox cannot display HEIC inside `<img>` tags. Download the repaired file to verify in Apple Photos, Preview, or the Windows HEIF Image Extension.".to_string(),
-            ],
-            recovered_percentage: if found_meta && found_mdat_or_idat {
+            notes: {
+                notes.push("Chrome and Firefox cannot display HEIC inside `<img>` tags. Download the repaired file to verify in Apple Photos, Preview, or the Windows HEIF Image Extension.".to_string());
+                notes
+            },
+            recovered_percentage: if let Some(pct) = present_pct {
+                Some(pct)
+            } else if found_meta && found_mdat_or_idat {
                 Some(100.0)
             } else {
                 None
@@ -617,6 +684,7 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
     let mut has_sof = false;
     let mut has_sos = false;
     let mut has_eoi = false;
+    let mut entropy_bytes = 0usize;
 
     while pos + 1 < bytes.len() {
         if bytes[pos] != 0xFF {
@@ -728,6 +796,9 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                     } else if next == 0x00 || (0xD0..=0xD7).contains(&next) || next == 0xFF {
                         out.push(0xFF);
                         out.push(next);
+                        if next == 0x00 {
+                            entropy_bytes += 1;
+                        }
                         i += 2;
                         continue;
                     } else if matches!(next, 0xC4 | 0xDB | 0xDD | 0xDA | 0xE0..=0xEF | 0xFE)
@@ -745,6 +816,7 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                     out.push(0xFF);
                     out.push(0x00);
                     stuffed_ff += 1;
+                    entropy_bytes += 1;
                     i += 1;
                     continue;
                 }
@@ -754,6 +826,7 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
                     break;
                 }
                 out.push(bytes[i]);
+                entropy_bytes += 1;
                 i += 1;
             }
             if stuffed_ff > 0 {
@@ -790,7 +863,15 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         notes.push("Cannot decode DCT coefficients without quantization tables.".to_string());
     }
 
-    let status = if !has_sof || !has_dqt || !has_sos {
+    if has_sos && entropy_bytes == 0 {
+        issues.push("JPEG Start-of-Scan (SOS) has no entropy-coded image data before EOI".to_string());
+        notes.push("The file contains JPEG headers but no compressed pixel data.".to_string());
+    }
+    if !has_sos {
+        issues.push("Missing JPEG Start-of-Scan (SOS) marker".to_string());
+    }
+
+    let status = if !has_sof || !has_dqt || !has_sos || entropy_bytes == 0 {
         notes.push("Critical JPEG structural headers are missing; container repair alone cannot make this file decodable.".to_string());
         RepairStatus::Unrecoverable
     } else if issues.is_empty() {
@@ -838,6 +919,199 @@ fn repair_jpeg(bytes: &[u8]) -> RepairOutcome {
         },
         data: out,
     }
+}
+
+const PNG_MAX_DIMENSION: u32 = 1 << 20;
+const PNG_MAX_PIXELS: u64 = 1 << 30;
+/// Largest inflated PNG pixel stream verified in memory (keeps WASM memory bounded).
+const PNG_MAX_VERIFY_BYTES: usize = 64 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy)]
+struct PngIhdr {
+    width: u32,
+    height: u32,
+    bit_depth: u8,
+    color_type: u8,
+    interlaced: bool,
+}
+
+impl PngIhdr {
+    fn bits_per_pixel(&self) -> Option<u64> {
+        let channels = match self.color_type {
+            0 | 3 => 1,
+            2 => 3,
+            4 => 2,
+            6 => 4,
+            _ => return None,
+        };
+        if !matches!(self.bit_depth, 1 | 2 | 4 | 8 | 16) {
+            return None;
+        }
+        Some(channels * self.bit_depth as u64)
+    }
+
+    /// Bytes per scanline including the leading filter byte.
+    fn row_bytes(&self, width: u64) -> Option<u64> {
+        let bpp = self.bits_per_pixel()?;
+        Some((width * bpp).div_ceil(8) + 1)
+    }
+
+    /// Adam7 pass sub-image sizes (or the single full image when not interlaced).
+    fn passes(&self) -> Vec<(u64, u64)> {
+        let (w, h) = (self.width as u64, self.height as u64);
+        if !self.interlaced {
+            return vec![(w, h)];
+        }
+        const ADAM7: [(u64, u64, u64, u64); 7] = [
+            (0, 0, 8, 8),
+            (4, 0, 8, 8),
+            (0, 4, 4, 8),
+            (2, 0, 4, 4),
+            (0, 2, 2, 4),
+            (1, 0, 2, 2),
+            (0, 1, 1, 2),
+        ];
+        ADAM7
+            .iter()
+            .map(|&(x0, y0, dx, dy)| {
+                let pw = if w > x0 { (w - x0).div_ceil(dx) } else { 0 };
+                let ph = if h > y0 { (h - y0).div_ceil(dy) } else { 0 };
+                (pw, ph)
+            })
+            .collect()
+    }
+
+    /// Number of inflated bytes a valid PNG pixel stream must contain (filter byte + scanline
+    /// per row, summed over the seven Adam7 passes when interlaced).
+    fn expected_raw_len(&self) -> Option<usize> {
+        let mut total = 0u64;
+        for (pw, ph) in self.passes() {
+            if pw == 0 || ph == 0 {
+                continue;
+            }
+            total = total.checked_add(self.row_bytes(pw)?.checked_mul(ph)?)?;
+        }
+        // Guard against absurd IHDR values; 1 GiB of raw scanlines is far beyond any real upload.
+        if total == 0 || total > (1u64 << 30) {
+            return None;
+        }
+        usize::try_from(total).ok()
+    }
+
+    /// Number of fully decoded rows and the recovered percentage.
+    fn recovered_rows(&self, decoded: usize, expected: usize) -> (u32, f32) {
+        if !self.interlaced {
+            let row = self.row_bytes(self.width as u64).unwrap_or(1).max(1);
+            let rows = ((decoded as u64) / row).min(self.height as u64) as u32;
+            let pct = rows as f32 / self.height as f32 * 100.0;
+            return (rows, pct);
+        }
+        // Interlaced rows are spread across seven passes, so approximate by byte share.
+        let frac = decoded as f64 / expected.max(1) as f64;
+        let rows = (frac * self.height as f64).floor() as u32;
+        (rows.min(self.height), (frac * 100.0) as f32)
+    }
+}
+
+enum PngPixelCheck {
+    /// Stream inflates cleanly (zlib header, Adler-32) to exactly the IHDR-implied length.
+    Verified,
+    /// Too large to verify in memory, or more data than IHDR implies.
+    Skipped,
+    /// The stream ends or breaks before the IHDR-implied length: `decoded` of `expected`
+    /// raw scanline bytes survived (truncated file or mid-stream damage).
+    Short {
+        decoded: usize,
+        expected: usize,
+        reason: String,
+    },
+    /// Structurally invalid stream (bad zlib header, Adler-32 mismatch at full length,
+    /// invalid filter bytes).
+    Failed(String),
+}
+
+/// Single inflate pass over the concatenated IDAT stream: validates the zlib header,
+/// Adler-32 and scanline filter bytes, and measures how much pixel data actually decodes.
+fn verify_png_pixels(info: &PngIhdr, idat: &[u8]) -> PngPixelCheck {
+    if idat.len() < 2 {
+        return PngPixelCheck::Failed("IDAT stream too short for a zlib header".to_string());
+    }
+    let (cmf, flg) = (idat[0], idat[1]);
+    if (cmf & 0x0F) != 8 || (cmf >> 4) > 7 || !((cmf as u16) * 256 + flg as u16).is_multiple_of(31) {
+        return PngPixelCheck::Failed("invalid zlib CMF/FLG header".to_string());
+    }
+    if flg & 0x20 != 0 {
+        return PngPixelCheck::Failed("zlib preset dictionary is not allowed in PNG".to_string());
+    }
+    let Some(expected) = info.expected_raw_len() else {
+        return PngPixelCheck::Skipped;
+    };
+    if expected > PNG_MAX_VERIFY_BYTES {
+        return PngPixelCheck::Skipped;
+    }
+    let (status, raw) = png_inflate(idat, expected);
+    use miniz_oxide::inflate::TINFLStatus;
+    if raw.len() > expected || status == TINFLStatus::HasMoreOutput {
+        // More data than IHDR implies: most decoders ignore the excess, so do not fail it,
+        // but it is not strictly verified either.
+        return PngPixelCheck::Skipped;
+    }
+    if raw.len() < expected {
+        let reason = if status == TINFLStatus::Done {
+            "zlib stream ended cleanly but holds fewer scanlines than IHDR implies".to_string()
+        } else {
+            format!("zlib stream does not inflate cleanly ({status:?})")
+        };
+        return PngPixelCheck::Short {
+            decoded: raw.len(),
+            expected,
+            reason,
+        };
+    }
+    if status != TINFLStatus::Done {
+        return PngPixelCheck::Failed(format!(
+            "zlib stream does not inflate cleanly ({status:?}; {} of {expected} bytes recovered)",
+            raw.len()
+        ));
+    }
+    if !info.interlaced {
+        let stride = info
+            .row_bytes(info.width as u64)
+            .and_then(|s| usize::try_from(s).ok())
+            .unwrap_or(1)
+            .max(1);
+        if raw.chunks(stride).any(|row| row[0] > 4) {
+            return PngPixelCheck::Failed("invalid scanline filter type byte".to_string());
+        }
+    }
+    PngPixelCheck::Verified
+}
+
+/// Inflate a PNG zlib stream (concatenated IDAT payloads) in one pass, with Adler-32 checked.
+/// Returns the final inflate status and the bytes decoded before the stream ended or broke,
+/// capped at `expected + 1` (one extra byte reveals a stream longer than IHDR implies).
+fn png_inflate(stream: &[u8], expected: usize) -> (miniz_oxide::inflate::TINFLStatus, Vec<u8>) {
+    use miniz_oxide::inflate::core::{decompress, inflate_flags, DecompressorOxide};
+    use miniz_oxide::inflate::TINFLStatus;
+
+    let mut decomp = Box::<DecompressorOxide>::default();
+    let mut out = vec![0u8; expected.saturating_add(1)];
+    let mut in_pos = 0usize;
+    let mut out_pos = 0usize;
+    let flags = inflate_flags::TINFL_FLAG_PARSE_ZLIB_HEADER
+        | inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+    let status = loop {
+        let (status, consumed, written) =
+            decompress(&mut decomp, &stream[in_pos..], &mut out, out_pos, flags);
+        in_pos += consumed;
+        out_pos += written;
+        match status {
+            TINFLStatus::NeedsMoreInput if in_pos < stream.len() && (consumed > 0 || written > 0) => {}
+            other => break other,
+        }
+    };
+    out.truncate(out_pos);
+    (status, out)
 }
 
 fn repair_png(bytes: &[u8]) -> RepairOutcome {
@@ -891,10 +1165,13 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
 
     let mut has_ihdr = false;
     let mut valid_ihdr_dims = false;
+    let mut ihdr_info: Option<PngIhdr> = None;
+    let mut idat_stream: Vec<u8> = Vec::new();
     let mut has_idat = false;
     let mut fixed_zlib_header = false;
     let mut has_iend = false;
     let mut crc_fixed = 0usize;
+    let mut clamped_chunk = false;
 
     while pos + 8 <= bytes.len() {
         let declared_len =
@@ -921,6 +1198,7 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
                 "Clamped truncated {} chunk length",
                 String::from_utf8_lossy(chunk_type)
             ));
+            clamped_chunk = true;
             available
         };
 
@@ -942,10 +1220,37 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
                     raw_chunk_data[6],
                     raw_chunk_data[7],
                 ]);
-                if width > 0 && height > 0 {
-                    valid_ihdr_dims = true;
-                } else {
+                let bit_depth = raw_chunk_data.get(8).copied().unwrap_or(0);
+                let color_type = raw_chunk_data.get(9).copied().unwrap_or(0xFF);
+                let interlace = raw_chunk_data.get(12).copied().unwrap_or(0xFF);
+                let depth_ok = match color_type {
+                    0 => matches!(bit_depth, 1 | 2 | 4 | 8 | 16),
+                    3 => matches!(bit_depth, 1 | 2 | 4 | 8),
+                    2 | 4 | 6 => matches!(bit_depth, 8 | 16),
+                    _ => false,
+                };
+                if width == 0 || height == 0 {
                     issues.push(format!("Invalid PNG IHDR dimensions ({width}x{height})"));
+                } else if width > PNG_MAX_DIMENSION
+                    || height > PNG_MAX_DIMENSION
+                    || (width as u64) * (height as u64) > PNG_MAX_PIXELS
+                {
+                    issues.push(format!(
+                        "Implausible PNG IHDR dimensions ({width}x{height}) exceed sane limits"
+                    ));
+                } else if actual_len < 13 || !depth_ok || interlace > 1 {
+                    issues.push(format!(
+                        "Invalid PNG IHDR fields (bit depth {bit_depth}, color type {color_type}, interlace {interlace})"
+                    ));
+                } else {
+                    valid_ihdr_dims = true;
+                    ihdr_info = Some(PngIhdr {
+                        width,
+                        height,
+                        bit_depth,
+                        color_type,
+                        interlaced: interlace == 1,
+                    });
                 }
             } else {
                 issues.push("Truncated PNG IHDR chunk".to_string());
@@ -970,6 +1275,9 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         }
 
         let chunk_data = chunk_buf.as_deref().unwrap_or(raw_chunk_data);
+        if chunk_type == b"IDAT" {
+            idat_stream.extend_from_slice(chunk_data);
+        }
         let mut hasher = crc32fast::Hasher::new();
         hasher.update(chunk_type);
         hasher.update(chunk_data);
@@ -1019,6 +1327,11 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         out.extend_from_slice(&PNG_IEND);
     }
 
+    if has_idat && idat_stream.is_empty() {
+        has_idat = false;
+        issues.push("PNG IDAT chunks are empty (no compressed pixel data)".to_string());
+    }
+
     let mut notes = Vec::new();
     if !has_ihdr {
         issues.push("Missing PNG IHDR header chunk".to_string());
@@ -1033,8 +1346,47 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
         notes.push("Patched the IDAT zlib header; if decoding still fails, the compressed DEFLATE stream itself is corrupted.".to_string());
     }
 
+    // Strict pixel-stream check, one inflate pass: verifies the zlib header and Adler-32,
+    // compares against the scanline length implied by IHDR, and measures how many rows
+    // survive when the stream ends early (a clamped IDAT or missing IEND usually means the
+    // file was cut off mid-stream).
+    let mut pixel_check = PngPixelCheck::Skipped;
+    let mut partial_rows: Option<(u32, u32, f32)> = None;
+    if let (Some(info), true) = (ihdr_info.as_ref(), has_ihdr && valid_ihdr_dims && has_idat) {
+        pixel_check = verify_png_pixels(info, &idat_stream);
+        match &pixel_check {
+            PngPixelCheck::Short {
+                decoded,
+                expected,
+                reason,
+            } => {
+                let (rows, pct) = info.recovered_rows(*decoded, *expected);
+                partial_rows = Some((rows, info.height, pct));
+                issues.push(format!(
+                    "PNG pixel data ends early: decoded {decoded} of {expected} expected scanline bytes ({reason})"
+                ));
+                notes.push(format!(
+                    "The compressed pixel data ended early, so only {rows} of {} image rows could be recovered. The bottom of the image will be blank (transparent or black, depending on the viewer).",
+                    info.height
+                ));
+            }
+            PngPixelCheck::Failed(reason) => {
+                issues.push(format!("PNG pixel data failed strict decode check: {reason}"));
+                notes.push("The compressed pixel stream (IDAT) is damaged; part or all of the image may not render.".to_string());
+            }
+            PngPixelCheck::Verified | PngPixelCheck::Skipped => {}
+        }
+    }
+    let pixel_failed = matches!(
+        pixel_check,
+        PngPixelCheck::Failed(_) | PngPixelCheck::Short { .. }
+    );
+    let truncated = clamped_chunk || !has_iend;
+
     let status = if !has_ihdr || !valid_ihdr_dims || !has_idat {
         RepairStatus::Unrecoverable
+    } else if pixel_failed {
+        RepairStatus::PartiallyRepaired
     } else if issues.is_empty() {
         actions.push("Verified PNG signature, IHDR, IDAT, chunk CRCs, and IEND".to_string());
         notes.push("All PNG chunks and CRC32 checksums are already valid. If the image still looks visually broken, the zlib pixel stream inside IDAT may be corrupted.".to_string());
@@ -1049,11 +1401,35 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             "Required PNG image headers or pixel data chunks are missing.".to_string(),
         ),
         RepairStatus::Healthy => (
-            VerificationStatus::ContainerOnly,
+            if matches!(pixel_check, PngPixelCheck::Verified) {
+                VerificationStatus::VerifiedDecodable
+            } else {
+                VerificationStatus::ContainerOnly
+            },
             "All PNG chunks and checksums are already valid; no structural changes were needed.".to_string(),
         ),
-        _ => (
+        RepairStatus::PartiallyRepaired => (
             VerificationStatus::ContainerOnly,
+            if let Some((rows, height, _)) = partial_rows {
+                let cause = if truncated {
+                    "the file was cut off inside the pixel data"
+                } else {
+                    "the compressed pixel data stops early"
+                };
+                format!(
+                    "Rebuilt the PNG container ({}), but {cause}: only {rows} of {height} rows survive and the bottom of the image will be blank.",
+                    actions.join("; ")
+                )
+            } else {
+                "Repaired PNG chunk structure, but the compressed pixel data is damaged and may not fully render.".to_string()
+            },
+        ),
+        _ => (
+            if matches!(pixel_check, PngPixelCheck::Verified) {
+                VerificationStatus::VerifiedDecodable
+            } else {
+                VerificationStatus::ContainerOnly
+            },
             if actions.is_empty() {
                 "Repaired PNG container metadata.".to_string()
             } else {
@@ -1073,7 +1449,7 @@ fn repair_png(bytes: &[u8]) -> RepairOutcome {
             issues_found: issues,
             actions_taken: actions,
             notes,
-            recovered_percentage: None,
+            recovered_percentage: partial_rows.map(|(_, _, pct)| pct),
         },
         data: out,
     }
@@ -1395,6 +1771,49 @@ fn repair_gif(bytes: &[u8]) -> RepairOutcome {
     }
 }
 
+/// Recompute `bfOffBits` for a BITMAPINFOHEADER-family DIB (>= 40 bytes): file header +
+/// DIB header + bitfield masks + palette. Returns it only when the uncompressed pixel
+/// payload it implies (or the declared `biSizeImage`) fits inside the file.
+fn bmp_infer_pixel_offset(bytes: &[u8], dib_size: u32) -> Option<usize> {
+    if dib_size < 40 || bytes.len() < 54 {
+        return None;
+    }
+    let width = i32::from_le_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]).unsigned_abs() as u64;
+    let height = i32::from_le_bytes([bytes[22], bytes[23], bytes[24], bytes[25]]).unsigned_abs() as u64;
+    let bpp = u16::from_le_bytes([bytes[28], bytes[29]]) as u64;
+    let compression = u32::from_le_bytes([bytes[30], bytes[31], bytes[32], bytes[33]]);
+    let size_image = u32::from_le_bytes([bytes[34], bytes[35], bytes[36], bytes[37]]) as u64;
+    let clr_used = u32::from_le_bytes([bytes[46], bytes[47], bytes[48], bytes[49]]) as u64;
+    if !matches!(bpp, 1 | 4 | 8 | 16 | 24 | 32) {
+        return None;
+    }
+    let masks = match (dib_size, compression) {
+        (40, 3) => 12,
+        (40, 6) => 16,
+        _ => 0,
+    };
+    let palette_entries = if clr_used > 0 {
+        clr_used
+    } else if bpp <= 8 {
+        1 << bpp
+    } else {
+        0
+    };
+    if palette_entries > 256 {
+        return None;
+    }
+    let offset = 14 + dib_size as u64 + masks + palette_entries * 4;
+    let payload = match compression {
+        0 | 3 | 6 => (width * bpp).div_ceil(32) * 4 * height,
+        _ if size_image > 0 => size_image,
+        _ => return None,
+    };
+    if payload == 0 || offset.checked_add(payload)? > bytes.len() as u64 {
+        return None;
+    }
+    usize::try_from(offset).ok()
+}
+
 fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
     if bytes.len() < 26 {
         return RepairOutcome {
@@ -1418,7 +1837,8 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
     let data_offset = u32::from_le_bytes([bytes[10], bytes[11], bytes[12], bytes[13]]) as usize;
     let valid_dib_size = matches!(dib_size, 12 | 40 | 52 | 56 | 108 | 124);
     let min_header_end = 14usize.saturating_add(dib_size as usize);
-    let valid_offset = valid_dib_size && data_offset >= min_header_end && data_offset < bytes.len();
+    let stored_offset_ok =
+        valid_dib_size && data_offset >= min_header_end && data_offset < bytes.len();
     let valid_planes = if dib_size >= 40 && bytes.len() >= 28 {
         u16::from_le_bytes([bytes[26], bytes[27]]) == 1
     } else {
@@ -1430,6 +1850,16 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
     } else {
         true
     };
+    // A zeroed/out-of-range bfOffBits on an otherwise valid BITMAPINFOHEADER can be
+    // recomputed from the DIB header, palette and bitfield masks, but only when the pixel
+    // payload that offset implies is actually present.
+    let inferred_offset = if !stored_offset_ok && valid_dib_size && valid_planes && valid_dims {
+        bmp_infer_pixel_offset(bytes, dib_size)
+    } else {
+        None
+    };
+    let data_offset = inferred_offset.unwrap_or(data_offset);
+    let valid_offset = stored_offset_ok || inferred_offset.is_some();
 
     if !valid_dib_size || !valid_offset || !valid_planes || !valid_dims {
         return RepairOutcome {
@@ -1457,6 +1887,15 @@ fn repair_bmp(bytes: &[u8]) -> RepairOutcome {
         out[0..2].copy_from_slice(b"BM");
         issues.push("Corrupted BMP `BM` signature".to_string());
         actions.push("Restored BMP `BM` signature".to_string());
+    }
+
+    if let Some(offset) = inferred_offset {
+        let stored = u32::from_le_bytes([out[10], out[11], out[12], out[13]]);
+        out[10..14].copy_from_slice(&(offset as u32).to_le_bytes());
+        issues.push(format!("Invalid BMP pixel data offset (bfOffBits={stored})"));
+        actions.push(format!(
+            "Recalculated BMP `bfOffBits` to {offset} from the DIB header and palette size"
+        ));
     }
 
     let expected_size = out.len() as u32;
@@ -1977,6 +2416,83 @@ fn repair_ico(bytes: &[u8]) -> RepairOutcome {
 mod tests {
     use super::*;
 
+    /// zlib stream (default level, header 0x78 0x9C) for one 8-bit RGB pixel row.
+    fn valid_rgb_1x1_idat() -> Vec<u8> {
+        let idat = miniz_oxide::deflate::compress_to_vec_zlib(&[0, 0x10, 0x20, 0x30], 6);
+        assert_eq!(&idat[..2], &[0x78, 0x9C]);
+        idat
+    }
+
+    fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], payload: &[u8]) {
+        out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        out.extend_from_slice(tag);
+        out.extend_from_slice(payload);
+        let mut h = crc32fast::Hasher::new();
+        h.update(tag);
+        h.update(payload);
+        out.extend_from_slice(&h.finalize().to_be_bytes());
+    }
+
+    fn build_png(width: u32, height: u32, idat: &[u8]) -> Vec<u8> {
+        let mut png = PNG_SIG.to_vec();
+        let mut ihdr = width.to_be_bytes().to_vec();
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        png_chunk(&mut png, b"IHDR", &ihdr);
+        png_chunk(&mut png, b"IDAT", idat);
+        png.extend_from_slice(&PNG_IEND);
+        png
+    }
+
+    #[test]
+    fn healthy_png_is_verified_decodable() {
+        let png = build_png(1, 1, &valid_rgb_1x1_idat());
+        let out = repair_image(FileFormat::Png, &png);
+        assert_eq!(out.report.status, RepairStatus::Healthy);
+        assert_eq!(out.report.verification_status, VerificationStatus::VerifiedDecodable);
+        assert_eq!(out.data, png);
+    }
+
+    #[test]
+    fn png_with_corrupt_pixel_stream_is_not_healthy_or_repaired() {
+        // Adler-32 trailer corrupted.
+        let mut idat = valid_rgb_1x1_idat();
+        let n = idat.len();
+        idat[n - 1] ^= 0xFF;
+        let out = repair_image(FileFormat::Png, &build_png(1, 1, &idat));
+        assert_eq!(out.report.status, RepairStatus::PartiallyRepaired);
+        assert_ne!(out.report.verification_status, VerificationStatus::VerifiedDecodable);
+
+        // Valid zlib stream, but far fewer scanline bytes than IHDR (64x64) implies.
+        let out = repair_image(FileFormat::Png, &build_png(64, 64, &valid_rgb_1x1_idat()));
+        assert_eq!(out.report.status, RepairStatus::PartiallyRepaired);
+
+        // Empty IDAT / absurd dimensions are unrecoverable.
+        let out = repair_image(FileFormat::Png, &build_png(1, 1, &[]));
+        assert_eq!(out.report.status, RepairStatus::Unrecoverable);
+        let out = repair_image(FileFormat::Png, &build_png(u32::MAX, 1, &valid_rgb_1x1_idat()));
+        assert_eq!(out.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn jpeg_header_stubs_and_scanless_files_are_unrecoverable() {
+        let stub = repair_image(FileFormat::Jpeg, &[0xFF, 0xD8, 0xFF, 0xD9]);
+        assert_eq!(stub.report.status, RepairStatus::Unrecoverable);
+
+        // DQT + SOF0 + DHT + SOS header but no entropy-coded bytes before EOI.
+        let mut jpg = vec![0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x43, 0x00];
+        jpg.extend_from_slice(&[16u8; 64]);
+        jpg.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00]);
+        jpg.extend_from_slice(STANDARD_JPEG_DHT);
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xFF, 0xD9]);
+        let out = repair_image(FileFormat::Jpeg, &jpg);
+        assert_eq!(out.report.status, RepairStatus::Unrecoverable);
+
+        // A valid PNG handed to the JPEG repairer.
+        let png = build_png(1, 1, &valid_rgb_1x1_idat());
+        assert_eq!(repair_image(FileFormat::Jpeg, &png).report.status, RepairStatus::Unrecoverable);
+    }
+
     #[test]
     fn repairs_jpeg_missing_soi_dht_and_eoi() {
         // Minimal DQT + SOF0 + SOS without SOI, DHT, or EOI
@@ -2015,6 +2531,25 @@ mod tests {
     }
 
     #[test]
+    fn bmp_with_zeroed_pixel_offset_is_repaired_but_header_stub_is_not() {
+        // 2x2 24-bit BITMAPINFOHEADER BMP: 14 + 40 header bytes, 2 rows x 8 padded bytes.
+        let mut bmp = vec![0u8; 54 + 16];
+        bmp[0..2].copy_from_slice(b"BM");
+        bmp[14] = 40;
+        bmp[18] = 2;
+        bmp[22] = 2;
+        bmp[26] = 1;
+        bmp[28] = 24;
+        let outcome = repair_image(FileFormat::Bmp, &bmp);
+        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(u32::from_le_bytes(outcome.data[10..14].try_into().unwrap()), 54);
+
+        // Same header with the pixel payload missing stays unrecoverable.
+        let stub = repair_image(FileFormat::Bmp, &bmp[..54]);
+        assert_eq!(stub.report.status, RepairStatus::Unrecoverable);
+    }
+
+    #[test]
     fn repairs_bmp_signature_and_size() {
         let mut bmp = vec![0u8; 30];
         bmp[10] = 26; // data offset
@@ -2045,6 +2580,94 @@ mod tests {
         assert_eq!(outcome.data, prog);
     }
 
+    /// A 64x64 RGB PNG with noisy (poorly compressible) pixels so truncation hits the IDAT.
+    fn build_noisy_png(width: u32, height: u32) -> Vec<u8> {
+        let mut raw = Vec::new();
+        let mut seed: u32 = 0x1234_5678;
+        for _ in 0..height {
+            raw.push(0); // filter: none
+            for _ in 0..width * 3 {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                raw.push((seed & 0xFF) as u8);
+            }
+        }
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&width.to_be_bytes());
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        let mut png = PNG_SIG.to_vec();
+        png_chunk(&mut png, b"IHDR", &ihdr);
+        png_chunk(
+            &mut png,
+            b"IDAT",
+            &miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6),
+        );
+        png.extend_from_slice(&PNG_IEND);
+        png
+    }
+
+    #[test]
+    fn healthy_noisy_png_is_healthy() {
+        let png = build_noisy_png(64, 64);
+        let outcome = repair_image(FileFormat::Png, &png);
+        assert_eq!(outcome.report.status, RepairStatus::Healthy);
+        assert_eq!(outcome.report.recovered_percentage, None);
+    }
+
+    #[test]
+    fn png_truncated_by_20_percent_is_partially_repaired() {
+        let png = build_noisy_png(64, 64);
+        let cut = png.len() - png.len() / 5;
+        let outcome = repair_image(FileFormat::Png, &png[..cut]);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        let pct = outcome.report.recovered_percentage.expect("percentage reported");
+        assert!(pct < 100.0 && pct > 50.0, "unexpected percentage {pct}");
+        assert!(outcome.data.ends_with(&PNG_IEND));
+        assert!(outcome.report.notes.iter().any(|n| n.contains("bottom of the image")));
+        assert!(!outcome.report.plain_summary.contains("Container verified"));
+    }
+
+    #[test]
+    fn heic_truncated_by_15_percent_is_partially_repaired() {
+        // mdat payload of 1000 bytes referenced by one iloc extent.
+        let ftyp = build_box(b"ftyp", b"heic\x00\x00\x00\x00mif1heic");
+        let payload_len = 1000u32;
+        let build = |ext_off: u32| {
+            let hdlr = build_box(b"hdlr", b"\x00\x00\x00\x00\x00\x00\x00\x00pict");
+            let pitm = build_box(b"pitm", &[0, 0, 0, 0, 0, 1]);
+            let mut iloc_p = vec![0, 0, 0, 0, 0x44, 0x00];
+            iloc_p.extend_from_slice(&1u16.to_be_bytes());
+            iloc_p.extend_from_slice(&1u16.to_be_bytes());
+            iloc_p.extend_from_slice(&0u16.to_be_bytes());
+            iloc_p.extend_from_slice(&1u16.to_be_bytes());
+            iloc_p.extend_from_slice(&ext_off.to_be_bytes());
+            iloc_p.extend_from_slice(&payload_len.to_be_bytes());
+            let mut meta_p = vec![0u8; 4];
+            meta_p.extend_from_slice(&hdlr);
+            meta_p.extend_from_slice(&pitm);
+            meta_p.extend_from_slice(&build_box(b"iloc", &iloc_p));
+            build_box(b"meta", &meta_p)
+        };
+        // First pass to learn where the mdat payload starts, then build for real.
+        let meta_len = build(0).len() as u32;
+        let ext_off = ftyp.len() as u32 + meta_len + 8;
+        let mut heic = ftyp.clone();
+        heic.extend_from_slice(&build(ext_off));
+        heic.extend_from_slice(&build_box(b"mdat", &vec![0xAB; payload_len as usize]));
+
+        let healthy = repair_image(FileFormat::Heic, &heic);
+        assert_eq!(healthy.report.status, RepairStatus::Healthy);
+
+        let cut = heic.len() - heic.len() * 15 / 100;
+        let outcome = repair_image(FileFormat::Heic, &heic[..cut]);
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        let pct = outcome.report.recovered_percentage.expect("percentage reported");
+        assert!(pct < 100.0 && pct > 50.0, "unexpected percentage {pct}");
+        assert!(!outcome.report.plain_summary.contains("Container verified"));
+    }
+
     #[test]
     fn repairs_png_bad_crc_and_missing_iend() {
         let mut png = Vec::new();
@@ -2055,9 +2678,10 @@ mod tests {
         png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0, 0, 0, 0]);
         // Minimal IDAT chunk
-        png.extend_from_slice(&4u32.to_be_bytes());
+        let idat = valid_rgb_1x1_idat();
+        png.extend_from_slice(&(idat.len() as u32).to_be_bytes());
         png.extend_from_slice(b"IDAT");
-        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
+        png.extend_from_slice(&idat);
         png.extend_from_slice(&[0, 0, 0, 0]);
 
         let outcome = repair_image(FileFormat::Png, &png);
@@ -2125,9 +2749,10 @@ mod tests {
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0, 0, 0, 0]);
-        png.extend_from_slice(&4u32.to_be_bytes());
+        let idat = valid_rgb_1x1_idat();
+        png.extend_from_slice(&(idat.len() as u32).to_be_bytes());
         png.extend_from_slice(b"IDAT");
-        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
+        png.extend_from_slice(&idat);
         png.extend_from_slice(&[0, 0, 0, 0]);
 
         let outcome = repair_image(FileFormat::Png, &png);
@@ -2183,9 +2808,12 @@ mod tests {
         png.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0, 0, 0, 0]);
         // IDAT with corrupted zlib header (0x00, 0x00 instead of 0x78, 0x9C)
-        png.extend_from_slice(&4u32.to_be_bytes());
+        let mut idat = valid_rgb_1x1_idat();
+        idat[0] = 0x00;
+        idat[1] = 0x00;
+        png.extend_from_slice(&(idat.len() as u32).to_be_bytes());
         png.extend_from_slice(b"IDAT");
-        png.extend_from_slice(&[0x00, 0x00, 0x03, 0x00]);
+        png.extend_from_slice(&idat);
         png.extend_from_slice(&[0, 0, 0, 0]);
         png.extend_from_slice(&PNG_IEND);
         // Trailing garbage after IEND
@@ -2211,9 +2839,10 @@ mod tests {
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&[0u8; 13]);
         png.extend_from_slice(&[0, 0, 0, 0]);
-        png.extend_from_slice(&4u32.to_be_bytes());
+        let idat = valid_rgb_1x1_idat();
+        png.extend_from_slice(&(idat.len() as u32).to_be_bytes());
         png.extend_from_slice(b"IDAT");
-        png.extend_from_slice(&[0x78, 0x9C, 0x03, 0x00]);
+        png.extend_from_slice(&idat);
         png.extend_from_slice(&[0, 0, 0, 0]);
         png.extend_from_slice(&PNG_IEND);
 
@@ -2323,7 +2952,9 @@ mod tests {
     fn clamps_heic_out_of_bounds_iloc() {
         let heic = build_sample_heic(99999, 99999);
         let outcome = repair_image(FileFormat::Heic, &heic);
-        assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        // The extents point past the end of the file, so the image data is missing.
+        assert_eq!(outcome.report.status, RepairStatus::PartiallyRepaired);
+        assert!(outcome.report.recovered_percentage.unwrap_or(100.0) < 100.0);
         assert!(outcome
             .report
             .issues_found
@@ -2465,8 +3096,10 @@ mod tests {
         png.extend_from_slice(&1u32.to_be_bytes()); // height 1
         png.extend_from_slice(&[8, 2, 0, 0, 0]);
         png.extend_from_slice(&[0; 4]); // crc (will be fixed)
-        png.extend_from_slice(&0u32.to_be_bytes());
+        let idat = valid_rgb_1x1_idat();
+        png.extend_from_slice(&(idat.len() as u32).to_be_bytes());
         png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&idat);
         png.extend_from_slice(&[0; 4]);
         let png_out = repair_image(FileFormat::Png, &png);
         assert_eq!(png_out.report.status, RepairStatus::Repaired);

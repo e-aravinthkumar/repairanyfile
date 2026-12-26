@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bug, FileText, Heart, Mail, Shield } from "lucide-react";
+import { Bug, FileText, Mail, Shield } from "lucide-react";
 import { GitHubIcon } from "@/components/GitHubIcon";
 import { SUPPORT_EMAIL } from "@/config/site";
 import { GITHUB_REPO_URL } from "@/lib/structuredData";
@@ -13,7 +13,7 @@ export function Footer() {
             <p className="font-semibold text-zinc-950 dark:text-zinc-50">
               RepairAnyFile
             </p>
-            <p className="inline-flex flex-wrap items-center gap-1.5 text-xs leading-relaxed">
+            <p className="text-xs leading-relaxed">
               Built by{" "}
               <a
                 href="https://aravinthkumar.in/"
@@ -22,7 +22,6 @@ export function Footer() {
                 Aravinth Kumar
               </a>{" "}
               • MIT License • 0 bytes uploaded
-              <Heart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
             </p>
           </div>
 

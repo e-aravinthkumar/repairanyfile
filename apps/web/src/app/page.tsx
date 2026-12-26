@@ -7,7 +7,7 @@ import {
   Download,
   LifeBuoy,
   ShieldCheck,
-  UploadCloud,
+  FolderOpen,
   XCircle,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
@@ -17,6 +17,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { IconTile } from "@/components/IconTile";
 import { ProblemFormatHub } from "@/components/ProblemFormatHub";
 import { RepairDropzone } from "@/components/RepairDropzone";
+import { SelectFileButton } from "@/components/SelectFileButton";
 import {
   FileAnatomyDiagram,
   WhereFileGoesDiagram,
@@ -41,22 +42,22 @@ export const metadata: Metadata = pageMetadata({
   path: "/",
 });
 
-const QUICK_ACTIONS = [
-  { label: "JPEG Repair", href: "/repair/jpeg", dot: "bg-emerald-500" },
-  { label: "BMP Repair", href: "/repair/bmp", dot: "bg-emerald-500" },
-  { label: "TIFF Repair", href: "/repair/tiff", dot: "bg-emerald-500" },
-  { label: "PNG Repair", href: "/repair/png", dot: "bg-emerald-500" },
-  { label: "HEIC Repair", href: "/repair/heic", dot: "bg-emerald-500" },
-  { label: "MP4 Repair", href: "/repair/mp4", dot: "bg-blue-500" },
-  { label: "WAV Repair", href: "/repair/wav", dot: "bg-blue-500" },
-  { label: "MP3 Repair", href: "/repair/mp3", dot: "bg-blue-500" },
-  { label: "DOCX Repair", href: "/repair/docx", dot: "bg-amber-500" },
-  { label: "XLSX Repair", href: "/repair/xlsx", dot: "bg-amber-500" },
-  { label: "PDF Repair", href: "/repair/pdf", dot: "bg-amber-500" },
-  { label: "ZIP Repair", href: "/repair/zip", dot: "bg-zinc-400" },
-  { label: "File Identifier", href: "/tools/file-identifier", dot: "bg-zinc-400" },
-  { label: "ZIP Salvage", href: "/tools/zip-salvage", dot: "bg-zinc-400" },
-] as const;
+// Browser tools that used to sit in the "Quick actions" strip. They now live in
+// the same filterable grid as the format repair pages.
+const HUB_TOOLS = [
+  {
+    label: "File Identifier",
+    href: "/tools/file-identifier",
+    hint: "Unknown file type",
+    categoryId: "archives",
+  },
+  {
+    label: "ZIP Salvage",
+    href: "/tools/zip-salvage",
+    hint: "Extract from broken ZIPs",
+    categoryId: "archives",
+  },
+];
 
 const COMMON_ERRORS = [
   { label: "moov atom not found", href: "/fix/mp4-moov-atom-not-found" },
@@ -95,11 +96,11 @@ export default function HomePage() {
       <Header />
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        {/* 2-Column Workbench Hero */}
-        <section className="border-b border-zinc-200 bg-dot-grid px-4 py-8 sm:px-6 lg:py-10 dark:border-zinc-800">
-          <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[1.02fr_1fr]">
+        {/* 2-Column Workbench Hero (mobile-first: drop zone sits in the first viewport) */}
+        <section className="border-b border-zinc-200 bg-dot-grid px-4 pb-6 pt-4 sm:px-6 sm:py-8 lg:py-10 dark:border-zinc-800">
+          <div className="mx-auto grid max-w-5xl items-center gap-4 sm:gap-8 lg:grid-cols-[1.02fr_1fr]">
             <div className="text-left">
-              <div className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+              <div className="mb-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-800 sm:mb-3 sm:px-3 sm:py-1 sm:text-[11px] dark:text-emerald-300">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {FORMAT_SEO_PAGES.length} Formats · Free Forever
@@ -111,7 +112,7 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <h1 className="text-3xl font-bold leading-[1.12] tracking-tight text-zinc-950 sm:text-4xl lg:text-[2.65rem] dark:text-zinc-50">
+              <h1 className="text-[1.6rem] font-bold leading-[1.15] tracking-tight text-zinc-950 sm:text-4xl lg:text-[2.65rem] dark:text-zinc-50">
                 Repair Corrupted Files{" "}
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                   Without Uploading
@@ -119,31 +120,37 @@ export default function HomePage() {
                 Them
               </h1>
 
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-600 sm:text-base dark:text-zinc-400">
+              <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-zinc-600 sm:mt-3 sm:text-base dark:text-zinc-400">
                 Client-side file recovery powered by Rust and WebAssembly. Your
                 photos, audio, video, PDFs, and Office files are repaired directly
                 in browser memory—nothing leaves your device.
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5">
+                <SelectFileButton />
                 <Link
                   href="/#supported-formats"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-800 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-[2px_2px_0_0_#064e3b] transition-all hover:bg-emerald-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-[13px] font-medium text-zinc-800 sm:gap-1.5 sm:px-3.5 sm:text-sm transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
                 >
                   Browse {FORMAT_SEO_PAGES.length} formats
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-zinc-600 sm:mt-3 dark:text-zinc-400">
                 <Link
                   href="/verify"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition-all hover:border-zinc-900 hover:text-zinc-950 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-zinc-500 dark:hover:text-zinc-50 dark:hover:shadow-[2px_2px_0_0_#27272a]"
+                  className="inline-flex items-center gap-1 underline-offset-2 hover:text-zinc-950 hover:underline dark:hover:text-zinc-50"
                 >
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   Verify 0 uploads
                 </Link>
+                <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">|</span>
                 <a
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+                  className="inline-flex items-center gap-1 underline-offset-2 hover:text-zinc-950 hover:underline dark:hover:text-zinc-50"
                 >
                   <GitHubIcon className="h-3.5 w-3.5" />
                   MIT Open-Source
@@ -160,33 +167,6 @@ export default function HomePage() {
         </section>
 
         <div className="space-y-12 px-4 py-8 sm:px-6 sm:py-10">
-          {/* Quick Actions Pill Cloud */}
-          <section aria-labelledby="quick-actions-heading" className="mx-auto max-w-5xl">
-            <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                id="quick-actions-heading"
-                className="text-sm font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
-              >
-                Quick actions
-              </h2>
-              <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                100% Free · Instant Launch · Zero Uploads
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {QUICK_ACTIONS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="inline-flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-all hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-zinc-900 hover:shadow-[2px_2px_0_0_#18181b] active:translate-x-0 active:translate-y-0 active:shadow-none dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200 dark:hover:border-zinc-500 dark:hover:shadow-[2px_2px_0_0_#27272a]"
-                >
-                  <span className={`h-2 w-2 rounded-[2px] ${item.dot}`} aria-hidden="true" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </section>
-
           {/* Common Error Strings Pill Cloud */}
           <section aria-labelledby="common-errors-heading" className="mx-auto max-w-5xl">
             <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
@@ -221,7 +201,7 @@ export default function HomePage() {
 
           {/* Existing Problem & Format Filter Hub (all links remain crawlable in DOM) */}
           <div className="mx-auto max-w-5xl">
-            <ProblemFormatHub problems={hubProblems} formats={hubFormats} />
+            <ProblemFormatHub problems={hubProblems} formats={hubFormats} tools={HUB_TOOLS} />
           </div>
 
           {/* Trust Architecture, Honest Limits & Provenance */}
@@ -276,36 +256,34 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Official Domain & Open-Source Provenance Card */}
-            <div className="rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Official Domain & Open-Source Provenance Callout (directly after the comparison) */}
+            <div className="flex flex-col gap-2 rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="min-w-0">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   Verify Official RepairAnyFile Source
                 </h3>
-                <Link
-                  href="/verify"
-                  className="font-mono text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                >
-                  Open DevTools proof →
-                </Link>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  The only official site is{" "}
+                  <strong className="font-mono text-zinc-900 dark:text-zinc-100">repairanyfile.com</strong>
+                  , built from the MIT-licensed{" "}
+                  <a
+                    href={GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400"
+                  >
+                    GitHub repo
+                  </a>
+                  . No upload API, no account, no payment.
+                </p>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                The only official site is{" "}
-                <strong className="font-mono text-zinc-900 dark:text-zinc-100">
-                  repairanyfile.com
-                </strong>
-                , backed by the MIT-licensed repository at{" "}
-                <a
-                  href={GITHUB_REPO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400"
-                >
-                  github.com/e-aravinthkumar/repairanyfile
-                </a>
-                . RepairAnyFile has no upload API, requires no account or payment to repair files, and is unaffiliated with any third-party download wrapper of a similar name.
-              </p>
+              <Link
+                href="/verify"
+                className="shrink-0 font-mono text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                Open DevTools proof →
+              </Link>
             </div>
           </section>
 
@@ -324,7 +302,7 @@ export default function HomePage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-md border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-[#111113]">
                 <div className="flex items-center gap-2.5">
-                  <IconTile icon={UploadCloud} size="sm" />
+                  <IconTile icon={FolderOpen} size="sm" />
                   <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     Step 1
                   </span>
@@ -402,8 +380,8 @@ export default function HomePage() {
                     <h3 className="mt-1.5 text-sm font-semibold leading-snug text-zinc-950 group-hover:text-emerald-700 dark:text-zinc-50 dark:group-hover:text-emerald-300">
                       {scenario.headline}
                     </h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
-                      {renderInlineCode(scenario.situation)}
+                    <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                      {renderInlineCode(scenario.cardSummary)}
                     </p>
                   </div>
                   <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">

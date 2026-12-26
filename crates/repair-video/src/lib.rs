@@ -511,8 +511,235 @@ fn find_isobmff_start(bytes: &[u8]) -> Option<usize> {
     find_next_valid_top_level_box(bytes)
 }
 
+/// Box tags that indicate DRM / Common Encryption protected media.
+const DRM_BOX_TAGS: [&str; 4] = ["encv", "enca", "sinf", "pssh"];
+
+/// Scans a `moov` (or any box payload) for DRM/encryption boxes. Sample entries nest child
+/// boxes after fixed fields, so this is a size-checked byte scan rather than a strict walk.
+fn find_drm_box(data: &[u8]) -> Option<&'static str> {
+    if data.len() < 8 {
+        return None;
+    }
+    for i in 4..=data.len() - 4 {
+        let tag = &data[i..i + 4];
+        if let Some(found) = DRM_BOX_TAGS.iter().find(|t| t.as_bytes() == tag) {
+            let size = u32::from_be_bytes([data[i - 4], data[i - 3], data[i - 2], data[i - 1]]) as usize;
+            if size >= 8 && i - 4 + size <= data.len() {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+/// Top-level ISOBMFF boxes as `(tag, header_len, start, end)`, honouring 64-bit and to-EOF sizes.
+fn top_level_boxes(data: &[u8]) -> Vec<([u8; 4], usize, usize, usize)> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos + 8 <= data.len() {
+        let size32 = u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
+        let tag = [data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]];
+        let (hdr, size) = match size32 {
+            0 => (8, data.len() - pos),
+            1 if pos + 16 <= data.len() => {
+                let s = u64::from_be_bytes(data[pos + 8..pos + 16].try_into().unwrap_or([0; 8]));
+                (16, usize::try_from(s).unwrap_or(usize::MAX))
+            }
+            s => (8, s),
+        };
+        if size < hdr || pos.saturating_add(size) > data.len() {
+            break;
+        }
+        out.push((tag, hdr, pos, pos + size));
+        pos += size;
+    }
+    out
+}
+
+enum SampleTableCheck {
+    /// At least one track has samples and every chunk offset lands inside `mdat`.
+    Verified { tracks: usize, samples: u64 },
+    /// `moov` has no track with a non-zero sample count.
+    NoSamples,
+    /// Sample tables are present but point outside the media data.
+    Inconsistent(String),
+}
+
+fn read_be_u32(b: &[u8], off: usize) -> Option<u32> {
+    let s = b.get(off..off + 4)?;
+    Some(u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
+}
+
+/// Verifies `stsz`/`stz2` sample counts and `stco`/`co64` chunk offsets against `mdat` ranges.
+fn verify_sample_tables(data: &[u8]) -> SampleTableCheck {
+    let boxes = top_level_boxes(data);
+    let mdat_ranges: Vec<(usize, usize)> = boxes
+        .iter()
+        .filter(|(t, ..)| t == b"mdat")
+        .map(|&(_, hdr, start, end)| (start + hdr, end))
+        .collect();
+    let mdat_bytes: u64 = mdat_ranges.iter().map(|(s, e)| (e - s) as u64).sum();
+    let Some(&(_, hdr, start, end)) = boxes.iter().find(|(t, ..)| t == b"moov") else {
+        return SampleTableCheck::NoSamples;
+    };
+    let moov_body = &data[start + hdr..end];
+    let mut tracks_with_samples = 0usize;
+    let mut total_samples = 0u64;
+    let mut total_sample_bytes = 0u64;
+    for trak in find_all_child_boxes(moov_body, b"trak") {
+        let Some(stbl) = find_child_box(&trak[8..], b"mdia")
+            .and_then(|m| find_child_box(&m[8..], b"minf"))
+            .and_then(|m| find_child_box(&m[8..], b"stbl"))
+        else {
+            continue;
+        };
+        let stbl = &stbl[8..];
+        let (count, bytes) = if let Some(stsz) = find_child_box(stbl, b"stsz") {
+            let (Some(uniform), Some(count)) = (read_be_u32(stsz, 12), read_be_u32(stsz, 16)) else {
+                return SampleTableCheck::Inconsistent("truncated `stsz` box".to_string());
+            };
+            let bytes = if uniform != 0 {
+                uniform as u64 * count as u64
+            } else {
+                if stsz.len() < 20 + count as usize * 4 {
+                    return SampleTableCheck::Inconsistent("`stsz` sample count exceeds its table".to_string());
+                }
+                (0..count as usize)
+                    .map(|i| read_be_u32(stsz, 20 + i * 4).unwrap_or(0) as u64)
+                    .sum()
+            };
+            (count, bytes)
+        } else if let Some(stz2) = find_child_box(stbl, b"stz2") {
+            let Some(count) = read_be_u32(stz2, 16) else {
+                return SampleTableCheck::Inconsistent("truncated `stz2` box".to_string());
+            };
+            (count, 0)
+        } else {
+            (0, 0)
+        };
+        if count == 0 {
+            continue;
+        }
+        let mut offsets: Vec<u64> = Vec::new();
+        if let Some(stco) = find_child_box(stbl, b"stco") {
+            let n = read_be_u32(stco, 12).unwrap_or(0) as usize;
+            if stco.len() < 16 + n * 4 {
+                return SampleTableCheck::Inconsistent("`stco` entry count exceeds its table".to_string());
+            }
+            offsets.extend((0..n).map(|i| read_be_u32(stco, 16 + i * 4).unwrap_or(0) as u64));
+        } else if let Some(co64) = find_child_box(stbl, b"co64") {
+            let n = read_be_u32(co64, 12).unwrap_or(0) as usize;
+            if co64.len() < 16 + n * 8 {
+                return SampleTableCheck::Inconsistent("`co64` entry count exceeds its table".to_string());
+            }
+            offsets.extend((0..n).map(|i| {
+                let o = 16 + i * 8;
+                u64::from_be_bytes(co64[o..o + 8].try_into().unwrap_or([0; 8]))
+            }));
+        }
+        if offsets.is_empty() {
+            return SampleTableCheck::Inconsistent("track has samples but no `stco`/`co64` chunk offsets".to_string());
+        }
+        if let Some(bad) = offsets.iter().find(|&&o| {
+            !mdat_ranges
+                .iter()
+                .any(|&(s, e)| o >= s as u64 && o < e as u64)
+        }) {
+            return SampleTableCheck::Inconsistent(format!(
+                "chunk offset {bad} lies outside the `mdat` media data (file is {} bytes)",
+                data.len()
+            ));
+        }
+        tracks_with_samples += 1;
+        total_samples += count as u64;
+        total_sample_bytes += bytes;
+    }
+    if tracks_with_samples == 0 {
+        return SampleTableCheck::NoSamples;
+    }
+    if total_sample_bytes > mdat_bytes {
+        return SampleTableCheck::Inconsistent(format!(
+            "sample tables reference {total_sample_bytes} bytes but `mdat` holds only {mdat_bytes}"
+        ));
+    }
+    SampleTableCheck::Verified {
+        tracks: tracks_with_samples,
+        samples: total_samples,
+    }
+}
+
+fn drm_outcome(format: FileFormat, bytes: &[u8], tag: &str) -> RepairOutcome {
+    RepairOutcome {
+        report: RepairReport {
+            detected_format: format,
+            status: RepairStatus::Unrecoverable,
+            verification_status: VerificationStatus::Unreadable,
+            plain_summary: "This media is DRM-protected (encrypted); it was not modified.".to_string(),
+            original_size: bytes.len(),
+            repaired_size: bytes.len(),
+            issues_found: vec![format!(
+                "DRM / Common Encryption box `{tag}` found in the media index"
+            )],
+            actions_taken: Vec::new(),
+            notes: vec!["DRM-protected (encrypted) tracks cannot be verified or repaired without the content license. Play it in the app or store it was purchased from.".to_string()],
+            recovered_percentage: None,
+        },
+        data: bytes.to_vec(),
+    }
+}
+
 /// Repair an MP4, MOV, M4A (ISO Base Media File Format), or AVI (RIFF) container.
 pub fn repair_video(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
+    let mut outcome = repair_video_structure(format, bytes);
+    if format == FileFormat::Avi || outcome.report.status == RepairStatus::Unrecoverable {
+        return outcome;
+    }
+    let moov = top_level_boxes(&outcome.data)
+        .into_iter()
+        .find(|(t, ..)| t == b"moov")
+        .map(|(_, hdr, s, e)| (s + hdr, e));
+    if let Some(tag) = moov.and_then(|(s, e)| find_drm_box(&outcome.data[s..e])) {
+        return drm_outcome(format, bytes, tag);
+    }
+    let fragmented = top_level_boxes(&outcome.data).iter().any(|(t, ..)| t == b"moof");
+    if moov.is_none() || fragmented {
+        return outcome;
+    }
+    let report = &mut outcome.report;
+    match verify_sample_tables(&outcome.data) {
+        SampleTableCheck::Verified { tracks, samples } => {
+            if matches!(report.status, RepairStatus::Healthy | RepairStatus::Repaired) {
+                report.verification_status = VerificationStatus::VerifiedDecodable;
+                report.actions_taken.push(format!(
+                    "Verified {tracks} track(s) / {samples} sample(s): `stsz` counts are non-zero and every `stco`/`co64` chunk offset lies inside `mdat`"
+                ));
+            }
+        }
+        SampleTableCheck::NoSamples => {
+            report.issues_found.push("`moov` index has no track with samples (`stsz` count is 0 or missing)".to_string());
+            report.notes.push(if format == FileFormat::M4a {
+                "The index lists no playable samples. Upload a working reference M4A recording from the same device or app to rebuild `moov`.".to_string()
+            } else {
+                "The index lists no playable samples. Upload a working reference video from the same camera/app to rebuild `moov`.".to_string()
+            });
+            report.status = RepairStatus::PartiallyRepaired;
+            report.verification_status = VerificationStatus::ContainerOnly;
+            report.recovered_percentage = None;
+            report.plain_summary = "Container atoms were checked, but the `moov` index lists no playable samples.".to_string();
+        }
+        SampleTableCheck::Inconsistent(reason) => {
+            report.issues_found.push(format!("Sample table check failed: {reason}"));
+            report.notes.push("The media index points outside the stored media data (often a truncated recording); playback may stop early or fail.".to_string());
+            report.status = RepairStatus::PartiallyRepaired;
+            report.verification_status = VerificationStatus::ContainerOnly;
+            report.recovered_percentage = None;
+            report.plain_summary = "Container atoms were repaired, but the sample index does not match the media data.".to_string();
+        }
+    }
+    outcome
+}
+
+fn repair_video_structure(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
     if format == FileFormat::Avi {
         return repair_avi(bytes);
     }
@@ -986,6 +1213,14 @@ pub fn repair_video_with_reference(
     broken_bytes: &[u8],
     reference_bytes: &[u8],
 ) -> RepairOutcome {
+    if let Some(tag) = find_child_box(reference_bytes, b"moov").and_then(|m| find_drm_box(&m[8..])) {
+        let mut out = drm_outcome(format, broken_bytes, tag);
+        out.report.issues_found[0] = format!("Reference video is DRM-protected (`{tag}` box); its codec setup cannot be reused");
+        return out;
+    }
+    if let Some(tag) = find_child_box(broken_bytes, b"moov").and_then(|m| find_drm_box(&m[8..])) {
+        return drm_outcome(format, broken_bytes, tag);
+    }
     let template = match extract_reference_template(format, reference_bytes) {
         Ok(t) => t,
         Err(err_msg) => {
@@ -1176,17 +1411,33 @@ pub fn repair_video_with_reference(
     out.extend_from_slice(&mdat_box);
     out.extend_from_slice(&moov);
 
+    let (status, verification_status, mut extra_issues) = match verify_sample_tables(&out) {
+        SampleTableCheck::Verified { .. } => (RepairStatus::Repaired, VerificationStatus::VerifiedDecodable, Vec::new()),
+        SampleTableCheck::NoSamples => (
+            RepairStatus::PartiallyRepaired,
+            VerificationStatus::ContainerOnly,
+            vec!["Rebuilt `moov` has no samples".to_string()],
+        ),
+        SampleTableCheck::Inconsistent(reason) => (
+            RepairStatus::PartiallyRepaired,
+            VerificationStatus::ContainerOnly,
+            vec![format!("Rebuilt sample table check failed: {reason}")],
+        ),
+    };
+    let mut issues_found = vec!["Missing `moov` index atom".to_string()];
+    issues_found.append(&mut extra_issues);
+
     RepairOutcome {
         report: RepairReport {
             detected_format: format,
-            status: RepairStatus::Repaired,
-            verification_status: VerificationStatus::ContainerOnly,
+            status,
+            verification_status,
             plain_summary: format!(
                 "Rebuilt `moov` index atom ({sample_count} video frames) using your reference video."
             ),
             original_size: broken_bytes.len(),
             repaired_size: out.len(),
-            issues_found: vec!["Missing `moov` index atom".to_string()],
+            issues_found,
             actions_taken: vec![
                 "Extracted codec description (`stsd`) from reference video".to_string(),
                 format!("Scanned {sample_count} video frame(s) in `mdat`"),
@@ -1203,21 +1454,51 @@ pub fn repair_video_with_reference(
 mod tests {
     use super::*;
 
+    /// `moov` with one track whose single chunk starts at `chunk_offset` and holds `sizes` samples.
+    fn sample_moov(chunk_offset: u32, sizes: &[u32]) -> Vec<u8> {
+        let full = |payload: &[u8]| {
+            let mut v = vec![0u8; 4];
+            v.extend_from_slice(payload);
+            v
+        };
+        let stsd = build_box(b"stsd", &[0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 8, b'm', b'p', b'4', b'a']);
+        let mut stsz_p = 0u32.to_be_bytes().to_vec();
+        stsz_p.extend_from_slice(&(sizes.len() as u32).to_be_bytes());
+        for sz in sizes {
+            stsz_p.extend_from_slice(&sz.to_be_bytes());
+        }
+        let stsz = build_box(b"stsz", &full(&stsz_p));
+        let mut stco_p = 1u32.to_be_bytes().to_vec();
+        stco_p.extend_from_slice(&chunk_offset.to_be_bytes());
+        let stco = build_box(b"stco", &full(&stco_p));
+        let mut stbl_p = stsd;
+        stbl_p.extend_from_slice(&stsz);
+        stbl_p.extend_from_slice(&stco);
+        let minf = build_box(b"minf", &build_box(b"stbl", &stbl_p));
+        let mdia = build_box(b"mdia", &minf);
+        let trak = build_box(b"trak", &mdia);
+        let mut moov_p = build_mvhd(1000, 1000);
+        moov_p.extend_from_slice(&trak);
+        build_box(b"moov", &moov_p)
+    }
+
     #[test]
     fn repairs_mp4_zeroed_mdat_size_with_moov() {
         let mut mp4 = Vec::new();
         mp4.extend_from_slice(&16u32.to_be_bytes());
         mp4.extend_from_slice(b"ftypisom");
         mp4.extend_from_slice(&[0u8; 4]);
-        mp4.extend_from_slice(&8u32.to_be_bytes());
-        mp4.extend_from_slice(b"moov");
+        let moov_len = sample_moov(0, &[4]).len();
+        let mdat_off = 16 + moov_len;
+        mp4.extend_from_slice(&sample_moov((mdat_off + 8) as u32, &[4]));
         mp4.extend_from_slice(&0u32.to_be_bytes());
         mp4.extend_from_slice(b"mdat");
         mp4.extend_from_slice(&[1, 2, 3, 4]);
 
         let outcome = repair_video(FileFormat::Mp4, &mp4);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
-        let fixed_mdat = u32::from_be_bytes(outcome.data[24..28].try_into().unwrap());
+        assert_eq!(outcome.report.verification_status, VerificationStatus::VerifiedDecodable);
+        let fixed_mdat = u32::from_be_bytes(outcome.data[mdat_off..mdat_off + 4].try_into().unwrap());
         assert_eq!(fixed_mdat, 12);
     }
 
@@ -1272,6 +1553,14 @@ mod tests {
 
         let outcome = repair_video_with_reference(FileFormat::Mp4, &broken, &reference);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert_eq!(outcome.report.verification_status, VerificationStatus::VerifiedDecodable);
+
+        // A DRM-protected reference must be refused rather than reused.
+        let mut drm_reference = reference.clone();
+        let pos = drm_reference.windows(4).rposition(|w| w == b"avc1").unwrap(); // stsd entry, not the ftyp brand
+        drm_reference[pos..pos + 4].copy_from_slice(b"encv");
+        let refused = repair_video_with_reference(FileFormat::Mp4, &broken, &drm_reference);
+        assert_eq!(refused.report.status, RepairStatus::Unrecoverable);
         assert!(find_child_box(&outcome.data, b"moov").is_some());
         assert!(outcome.report.plain_summary.contains("2 video frames"));
     }
@@ -1413,7 +1702,8 @@ mod tests {
     fn healthy_and_damaged_m4a_repair() {
         let ftyp = default_ftyp(FileFormat::M4a);
         let mdat = build_box(b"mdat", &[1, 2, 3, 4, 5, 6, 7, 8]);
-        let moov = build_box(b"moov", &build_mvhd(1000, 1000));
+        let moov_len = sample_moov(0, &[8]).len();
+        let moov = sample_moov((ftyp.len() + moov_len + 8) as u32, &[8]);
         let mut healthy = Vec::new();
         healthy.extend_from_slice(&ftyp);
         healthy.extend_from_slice(&moov);
@@ -1456,7 +1746,7 @@ mod tests {
             data.extend_from_slice(b"mdat");
             data.extend_from_slice(&payload);
             let moov_offset = data.len();
-            let moov = build_box(b"moov", &build_mvhd(1000, 1000));
+            let moov = sample_moov((mdat_offset + 8) as u32, &[32]);
             data.extend_from_slice(&moov);
 
             let outcome = repair_video(format, &data);
@@ -1484,7 +1774,8 @@ mod tests {
     fn strips_leading_garbage_and_patches_oversized_mdat_before_moov() {
         let ftyp = default_ftyp(FileFormat::Mp4);
         let payload = vec![0x55u8; 24];
-        let moov = build_box(b"moov", &build_mvhd(1000, 1000));
+        // Chunk offsets refer to the repaired file, after the leading garbage is stripped.
+        let moov = sample_moov((ftyp.len() + 8) as u32, &[24]);
         let mut data = b"UNALIGNED_GARBAGE_BYTES".to_vec();
         data.extend_from_slice(&ftyp);
         let mdat_rel_off = ftyp.len();
@@ -1546,5 +1837,48 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn mp4_index_without_samples_or_with_out_of_range_offsets_is_not_repaired() {
+        let ftyp = default_ftyp(FileFormat::Mp4);
+        // moov with only mvhd (no track): index lists nothing playable.
+        let mut no_samples = ftyp.clone();
+        no_samples.extend_from_slice(&build_box(b"moov", &build_mvhd(1000, 1000)));
+        no_samples.extend_from_slice(&build_box(b"mdat", &[1, 2, 3, 4]));
+        assert_eq!(repair_video(FileFormat::Mp4, &no_samples).report.status, RepairStatus::PartiallyRepaired);
+
+        // Chunk offset pointing far past the end of the file (truncated recording).
+        let mut out_of_range = ftyp.clone();
+        out_of_range.extend_from_slice(&sample_moov(1_000_000, &[4]));
+        out_of_range.extend_from_slice(&build_box(b"mdat", &[1, 2, 3, 4]));
+        let out = repair_video(FileFormat::Mp4, &out_of_range);
+        assert_eq!(out.report.status, RepairStatus::PartiallyRepaired);
+        assert!(out.report.issues_found.iter().any(|i| i.contains("outside")));
+    }
+
+    #[test]
+    fn drm_protected_mp4_is_flagged_not_repaired() {
+        let ftyp = default_ftyp(FileFormat::Mp4);
+        let moov_len = sample_moov(0, &[4]).len();
+        let mut moov = sample_moov((ftyp.len() + moov_len + 8) as u32, &[4]);
+        // Swap the sample entry fourcc to `encv` (protected video) and add a `pssh` box.
+        let pos = moov.windows(4).position(|w| w == b"mp4a").unwrap();
+        moov[pos..pos + 4].copy_from_slice(b"encv");
+        let mut healthy = ftyp.clone();
+        healthy.extend_from_slice(&moov);
+        healthy.extend_from_slice(&build_box(b"mdat", &[1, 2, 3, 4]));
+        let out = repair_video(FileFormat::Mp4, &healthy);
+        assert_eq!(out.report.status, RepairStatus::Unrecoverable);
+        assert!(out.report.notes.iter().any(|n| n.contains("DRM")));
+        assert_eq!(out.data, healthy);
+
+        // A zeroed mdat size (normally Repaired) must still not be claimed repaired.
+        let mut damaged = ftyp.clone();
+        damaged.extend_from_slice(&moov);
+        damaged.extend_from_slice(&0u32.to_be_bytes());
+        damaged.extend_from_slice(b"mdat");
+        damaged.extend_from_slice(&[1, 2, 3, 4]);
+        assert_eq!(repair_video(FileFormat::Mp4, &damaged).report.status, RepairStatus::Unrecoverable);
     }
 }
