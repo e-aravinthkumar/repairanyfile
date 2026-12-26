@@ -200,7 +200,7 @@ export function DonationModal({
             }}
             className={
               rail.primary
-                ? "flex items-center justify-between rounded-xl bg-emerald-600 px-4 py-3.5 text-sm text-white shadow-sm transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                ? "flex items-center justify-between rounded-xl bg-emerald-700 px-4 py-3.5 text-sm text-white shadow-sm transition-colors hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600"
                 : "flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500"
             }
           >

@@ -41,11 +41,42 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Reject Noise &amp; All-Zero Inputs, MP4 Copy, MSRV Pin &amp; Tighter CSP (Dec 23, 2026)
+                Strict Validation, Honest PNG &amp; HEIC Partial Results, Homepage Refresh &amp; Buy Me a Coffee (Dec 26, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Strict Validation Against False &ldquo;Repaired&rdquo; Results:</strong> ZIP/EPUB entries are inflated and CRC-32 checked, and encrypted entries are refused. DOCX/XLSX/PPTX must contain <code className="font-mono text-xs">[Content_Types].xml</code>, <code className="font-mono text-xs">_rels/.rels</code> and a well-formed main part. Rebuilt PDF/AI files must have <code className="font-mono text-xs">/Catalog</code>, <code className="font-mono text-xs">/Pages</code> and <code className="font-mono text-xs">xref</code> offsets that land on real objects, and encrypted PDFs are refused with a password note. SQLite page-1 B-tree and cell pointers, JPEG <code className="font-mono text-xs">SOFn</code>/<code className="font-mono text-xs">SOS</code> data, MP4/MOV/M4A <code className="font-mono text-xs">stsz</code>/<code className="font-mono text-xs">stco</code> offsets, and MP3 three-frame sync are now checked. DRM-protected video is reported as <em>Unrecoverable</em>. <em>Verified Decodable</em> is shown only when strict checks pass.
+              </li>
+              <li>
+                <strong>Cross-Format Negative Suite:</strong> Empty, 1-byte, <code className="font-mono text-xs">0xFF</code>-filled, patterned, HTML error-page, format-swapped, encrypted and header-only inputs now return <em>Unrecoverable</em> for every format.
+              </li>
+              <li>
+                <strong>Truncated PNG Reported as Partial:</strong> PNG pixel data is inflated once with <code className="font-mono text-xs">miniz_oxide</code> and Adler-32 and scanline checks. When the stream ends early, the result is <em>Partially Repaired</em> with the share of image rows actually decoded, and a note that the bottom of the image will be blank.
+              </li>
+              <li>
+                <strong>Truncated HEIC Reported as Partial:</strong> When <code className="font-mono text-xs">iloc</code> extents are clamped or <code className="font-mono text-xs">mdat</code> is shortened, HEIC now returns <em>Partially Repaired</em> with a percentage based on the image bytes actually present, instead of a fixed 100% and &ldquo;Container verified&rdquo;.
+              </li>
+              <li>
+                <strong>BMP Pixel Offset Rebuild:</strong> A valid BMP with a zeroed or wrong pixel-data offset now has the offset recalculated from its header. Header-only stubs stay <em>Unrecoverable</em>.
+              </li>
+              <li>
+                <strong>Mobile-First Homepage:</strong> The file picker sits above the fold on phones, <em>Select Corrupted File</em> is the main button, sample files are tappable chips, the drop zone uses a local-drive icon, the caveat about large files is in plain English, and Quick actions and the format list are merged into one searchable grid with category tabs. Empty Favorites and Recently Used sections are hidden, the dark-mode toggle moved into the mobile menu, and Recovery Guide cards are shorter.
+              </li>
+              <li>
+                <strong>Buy Me a Coffee as the Main Way to Support:</strong> The support dialog now leads with <a href="https://buymeacoffee.com/aravinth" target="_blank" rel="noopener noreferrer" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">Buy Me a Coffee</a>, with Dodo Payments, GitHub Sponsors and Razorpay listed under it. The repo&apos;s <code className="font-mono text-xs">FUNDING.yml</code>, README, Privacy and Terms pages are updated to match.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Reject Noise &amp; All-Zero Inputs, MP4 Copy, MSRV Pin &amp; Tighter CSP (Dec 23, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
