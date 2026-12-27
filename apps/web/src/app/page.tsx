@@ -227,7 +227,7 @@ export default function HomePage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-md border border-zinc-200 border-t-4 border-t-emerald-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-emerald-200 bg-white p-5 dark:border-emerald-900/60 dark:bg-[#111113]">
                 <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                   <h3>When to use (Repairable Structure)</h3>
@@ -243,7 +243,7 @@ export default function HomePage() {
                 </ul>
               </div>
 
-              <div className="rounded-md border border-zinc-200 border-t-4 border-t-amber-500 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+              <div className="rounded-md border border-amber-200 bg-white p-5 dark:border-amber-900/60 dark:bg-[#111113]">
                 <div className="flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-300">
                   <XCircle className="h-5 w-5" aria-hidden="true" />
                   <h3>Honest limits (Missing Data)</h3>
@@ -257,7 +257,7 @@ export default function HomePage() {
             </div>
 
             {/* Official Domain & Open-Source Provenance Callout (directly after the comparison) */}
-            <div className="flex flex-col gap-2 rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-[#111113]">
+            <div className="flex flex-col gap-2 rounded-md border border-emerald-200 bg-emerald-50/40 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/60 dark:bg-emerald-950/20">
               <div className="min-w-0">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-950 dark:text-zinc-50">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
