@@ -140,6 +140,7 @@ Do not add gratuitous scroll-jacking, bouncing badges, or continuous idle motion
 - Reuse `press-card`, `IconTile`, `InspectionTag`, and `ToolDropzone` instead of inventing one-off card styles.
 - Pair `IBM Plex Sans` headings/prose with `IBM Plex Mono` technical proof values.
 - Use emerald for local verification & healthy outcomes, amber for partial/caveat warnings, rose for errors/unrecoverable files.
+- Keep the intentional thick semantic accent bars (`border-t-4 border-t-emerald-500` / `border-t-amber-500` on comparison cards, `border-l-4 border-l-emerald-500` on `InspectionTag` and provenance callouts) — they are part of the workbench identity, not defects to replace with plain full borders.
 - Test new UI in both light and dark modes, narrow mobile widths, and with reduced motion enabled.
 
 **Don't:**
