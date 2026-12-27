@@ -86,9 +86,9 @@ export default async function TechGuidePage({
       <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-8 sm:px-6 sm:py-12 focus:outline-none">
         <article className="mx-auto max-w-3xl space-y-6">
           <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400">
               <li>
-                <Link href="/" className="hover:text-slate-900 dark:hover:text-white">
+                <Link href="/" className="hover:text-zinc-900 dark:hover:text-white">
                   Home
                 </Link>
               </li>
@@ -96,13 +96,13 @@ export default async function TechGuidePage({
               <li>
                 <Link
                   href="/guides"
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-zinc-900 dark:hover:text-white"
                 >
                   Technical Guides
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-slate-700 dark:text-slate-300">
+              <li aria-current="page" className="text-zinc-700 dark:text-zinc-300">
                 {guide.title}
               </li>
             </ol>
@@ -115,23 +115,23 @@ export default async function TechGuidePage({
             </h1>
           </div>
 
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
             {renderInlineCode(guide.summary)}
           </p>
 
           {guide.sections.map((section) => (
             <section
               key={section.heading}
-              className="space-y-2 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+              className="space-y-2 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
             >
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 {renderInlineCode(section.heading)}
               </h2>
               <p>{renderInlineCode(section.body)}</p>
             </section>
           ))}
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+          <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
             <Link
               href={`/repair/${guide.formatSlug}`}
               className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
@@ -149,17 +149,17 @@ export default async function TechGuidePage({
               {prevGuide ? (
                 <Link
                   href={`/guides/${prevGuide.slug}`}
-                  className="group flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex min-w-0 items-center gap-2 rounded-md border border-zinc-200 bg-white p-4 text-sm hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   <ArrowLeft
-                    className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-emerald-600"
+                    className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-emerald-600"
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400">
                       Previous guide
                     </span>
-                    <span className="block break-words font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                    <span className="block break-words font-medium text-zinc-800 group-hover:text-emerald-700 dark:text-zinc-200 dark:group-hover:text-emerald-300">
                       {prevGuide.title}
                     </span>
                   </span>
@@ -170,18 +170,18 @@ export default async function TechGuidePage({
               {nextGuide && (
                 <Link
                   href={`/guides/${nextGuide.slug}`}
-                  className="group flex min-w-0 items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-4 text-right text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex min-w-0 items-center justify-end gap-2 rounded-md border border-zinc-200 bg-white p-4 text-right text-sm hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400">
                       Next guide
                     </span>
-                    <span className="block break-words font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                    <span className="block break-words font-medium text-zinc-800 group-hover:text-emerald-700 dark:text-zinc-200 dark:group-hover:text-emerald-300">
                       {nextGuide.title}
                     </span>
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-emerald-600"
+                    className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-emerald-600"
                     aria-hidden="true"
                   />
                 </Link>

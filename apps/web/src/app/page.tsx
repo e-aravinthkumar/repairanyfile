@@ -100,7 +100,7 @@ export default function HomePage() {
         <section className="border-b border-zinc-200 bg-dot-grid px-4 pb-6 pt-4 sm:px-6 sm:py-8 lg:py-10 dark:border-zinc-800">
           <div className="mx-auto grid max-w-5xl items-center gap-4 sm:gap-8 lg:grid-cols-[1.02fr_1fr]">
             <div className="text-left">
-              <div className="mb-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-800 sm:mb-3 sm:px-3 sm:py-1 sm:text-[11px] dark:text-emerald-300">
+              <div className="mb-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-800 sm:mb-3 sm:px-3 sm:py-1 dark:text-emerald-300">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {FORMAT_SEO_PAGES.length} Formats · Free Forever
@@ -178,7 +178,7 @@ export default function HomePage() {
               </h2>
               <Link
                 href="/#error-guides"
-                className="font-mono text-[11px] text-emerald-700 hover:underline dark:text-emerald-400"
+                className="font-mono text-xs text-emerald-700 hover:underline dark:text-emerald-400"
               >
                 All {SIDEBAR_COUNTS.fixes} error guides →
               </Link>
@@ -188,7 +188,7 @@ export default function HomePage() {
                 <Link
                   key={err.href}
                   href={err.href}
-                  className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-500/60 hover:bg-white hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-emerald-500/50 dark:hover:bg-[#111113] dark:hover:text-emerald-300"
+                  className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-xs font-medium text-zinc-700 transition-colors hover:border-emerald-500/60 hover:bg-white hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-emerald-500/50 dark:hover:bg-[#111113] dark:hover:text-emerald-300"
                 >
                   {err.label}
                 </Link>
@@ -373,7 +373,7 @@ export default function HomePage() {
                   className="group flex flex-col justify-between rounded-md border border-zinc-200 bg-white p-4 transition-colors hover:border-emerald-500/60 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   <div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-emerald-700 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase text-emerald-700 dark:text-emerald-400">
                       <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
                       Recovery Guide
                     </span>

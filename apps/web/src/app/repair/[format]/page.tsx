@@ -406,11 +406,11 @@ export default async function RepairFormatPage({
       <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-10 sm:px-6 focus:outline-none">
         <div className="mx-auto max-w-3xl">
           <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400">
               <li>
                 <Link
                   href="/"
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-zinc-900 dark:hover:text-white"
                 >
                   Home
                 </Link>
@@ -419,13 +419,13 @@ export default async function RepairFormatPage({
               <li>
                 <Link
                   href="/#supported-formats"
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-zinc-900 dark:hover:text-white"
                 >
                   Formats
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-slate-700 dark:text-slate-300">
+              <li aria-current="page" className="text-zinc-700 dark:text-zinc-300">
                 {entry.name} repair
               </li>
             </ol>
@@ -438,7 +438,7 @@ export default async function RepairFormatPage({
             {entry.extensions.map((ext) => (
               <span
                 key={ext}
-                className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-mono text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
               >
                 {ext}
               </span>
@@ -448,11 +448,11 @@ export default async function RepairFormatPage({
           <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             {entry.headline}
           </h1>
-          <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
+          <p className="mt-3 text-base text-zinc-600 dark:text-zinc-400">
             {renderInlineCode(entry.summary)}
           </p>
           {relatedIssues.length > 0 && (
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
               Seeing a specific error?{" "}
               {relatedIssues.map((issue, index) => (
                 <span key={issue.slug}>
@@ -535,10 +535,10 @@ export default async function RepairFormatPage({
           <h2 id="how-format-breaks" className="text-xl font-semibold">
             How {entry.name} Files Break
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+          <p className="mt-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
             {renderInlineCode(entry.intro)}
           </p>
-          <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <ul className="mt-4 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
             {entry.symptoms.map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <AlertCircle
@@ -559,12 +559,12 @@ export default async function RepairFormatPage({
             {entry.errorMessages.map((item) => (
               <li
                 key={item.message}
-                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-md border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#111113]"
               >
-                <q className="block font-mono text-xs leading-relaxed text-slate-800 before:content-none after:content-none dark:text-slate-200">
+                <q className="block font-mono text-xs leading-relaxed text-zinc-800 before:content-none after:content-none dark:text-zinc-200">
                   {item.message}
                 </q>
-                <span className="mt-1.5 block text-xs text-slate-500 dark:text-slate-400">
+                <span className="mt-1.5 block text-xs text-zinc-500 dark:text-zinc-400">
                   {item.source}
                 </span>
               </li>
@@ -580,11 +580,11 @@ export default async function RepairFormatPage({
             What This {entry.name} Tool Can and Cannot Repair
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/50 dark:bg-slate-900">
+            <div className="rounded-md border border-emerald-200 bg-white p-5 dark:border-emerald-900/50 dark:bg-[#111113]">
               <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
                 Can repair
               </h3>
-              <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+              <ul className="mt-3 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
                 {entry.repairs.map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <CheckCircle2
@@ -596,12 +596,12 @@ export default async function RepairFormatPage({
                 ))}
               </ul>
             </div>
-            <div className="rounded-2xl border border-rose-200 bg-white p-5 dark:border-rose-900/50 dark:bg-slate-900">
+            <div className="rounded-md border border-rose-200 bg-white p-5 dark:border-rose-900/50 dark:bg-[#111113]">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-rose-800 dark:text-rose-300">
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Cannot repair
               </h3>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
                 {entry.cannotFix.map((item) => (
                   <li key={item}>{renderInlineCode(item)}</li>
                 ))}
@@ -621,13 +621,13 @@ export default async function RepairFormatPage({
             {entry.steps.map((step, idx) => (
               <div
                 key={step.title}
-                className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]"
               >
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                   {idx + 1}
                 </span>
                 <h3 className="mt-3 text-sm font-semibold">{renderInlineCode(step.title)}</h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   {renderInlineCode(step.detail)}
                 </p>
               </div>
@@ -636,7 +636,7 @@ export default async function RepairFormatPage({
         </section>
 
         {FORMAT_HEX_DIAGRAMS[entry.slug] && (
-          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#111113]">
+          <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-md border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#111113]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={FORMAT_HEX_DIAGRAMS[entry.slug].src}
@@ -644,9 +644,9 @@ export default async function RepairFormatPage({
               width={880}
               height={260}
               loading="lazy"
-              className="h-auto w-full rounded-xl"
+              className="h-auto w-full rounded-md"
             />
-            <figcaption className="mt-2.5 px-1 text-center text-xs text-slate-600 dark:text-slate-400">
+            <figcaption className="mt-2.5 px-1 text-center text-xs text-zinc-600 dark:text-zinc-400">
               {FORMAT_HEX_DIAGRAMS[entry.slug].caption}
             </figcaption>
           </figure>
@@ -668,18 +668,18 @@ export default async function RepairFormatPage({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+                  className="group flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm transition-colors hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500"
                 >
                   <div className="min-w-0">
-                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                       {item.kind}
                     </span>
-                    <span className="font-medium text-slate-900 group-hover:text-emerald-700 dark:text-slate-100 dark:group-hover:text-emerald-300">
+                    <span className="font-medium text-zinc-900 group-hover:text-emerald-700 dark:text-zinc-100 dark:group-hover:text-emerald-300">
                       {item.label}
                     </span>
                   </div>
                   <ArrowRight
-                    className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400"
+                    className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400"
                     aria-hidden="true"
                   />
                 </Link>
@@ -692,7 +692,7 @@ export default async function RepairFormatPage({
           <section className="mx-auto mt-10 max-w-3xl space-y-4">
             {relatedIssues.length > 0 && (
               <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                   Related {entry.name} Error Guides
                 </h2>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -700,7 +700,7 @@ export default async function RepairFormatPage({
                     <Link
                       key={issue.slug}
                       href={`/fix/${issue.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
                     >
                       <span>{issue.headline}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -712,7 +712,7 @@ export default async function RepairFormatPage({
 
             {siblingFormats.length > 0 && (
               <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                   Other {entry.category} Formats
                 </h2>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -720,7 +720,7 @@ export default async function RepairFormatPage({
                     <Link
                       key={item.slug}
                       href={`/repair/${item.slug}`}
-                      className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                      className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
                     >
                       Repair {item.name}
                     </Link>
@@ -739,16 +739,16 @@ export default async function RepairFormatPage({
             {entry.faqs.map((faq) => (
               <details
                 key={faq.question}
-                className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                className="group rounded-md border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111113]"
               >
-                <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-slate-900 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-zinc-900 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
+                    className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-zinc-400"
                     aria-hidden="true"
                   />
                   <span>{renderInlineCode(faq.question)}</span>
                 </summary>
-                <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                   {renderInlineCode(faq.answer)}
                 </div>
               </details>

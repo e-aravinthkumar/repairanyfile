@@ -100,9 +100,9 @@ export default async function FixIssuePage({
       <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-10 sm:px-6 focus:outline-none">
         <div className="mx-auto max-w-3xl">
           <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400">
               <li>
-                <Link href="/" className="hover:text-slate-900 dark:hover:text-white">
+                <Link href="/" className="hover:text-zinc-900 dark:hover:text-white">
                   Home
                 </Link>
               </li>
@@ -110,13 +110,13 @@ export default async function FixIssuePage({
               <li>
                 <Link
                   href={`/repair/${entry.formatSlug}`}
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-zinc-900 dark:hover:text-white"
                 >
                   {formatName} repair
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-slate-700 dark:text-slate-300">
+              <li aria-current="page" className="text-zinc-700 dark:text-zinc-300">
                 {entry.headline}
               </li>
             </ol>
@@ -125,7 +125,7 @@ export default async function FixIssuePage({
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             {entry.headline}
           </h1>
-          <p className="mt-3 text-base text-slate-600 dark:text-slate-400">
+          <p className="mt-3 text-base text-zinc-600 dark:text-zinc-400">
             {renderInlineCode(entry.symptom)}
           </p>
           <PageWorkspaceActions
@@ -167,36 +167,36 @@ export default async function FixIssuePage({
         <article className="mx-auto mt-12 max-w-3xl space-y-10">
           <nav
             aria-label="On this page"
-            className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-medium dark:border-slate-800 dark:bg-slate-900/60"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50/80 px-4 py-3 text-xs font-medium dark:border-zinc-800 dark:bg-[#111113]/60"
           >
-            <span className="text-slate-500 dark:text-slate-400">Jump to:</span>
+            <span className="text-zinc-500 dark:text-zinc-400">Jump to:</span>
             <a
               href="#what-it-means"
-              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               What it means
             </a>
             <a
               href="#causes"
-              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               Causes
             </a>
             <a
               href="#how-to-fix"
-              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               How to fix
             </a>
             <a
               href="#cannot-recover"
-              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               Limits
             </a>
             <a
               href="#faq-heading"
-              className="rounded-lg px-2.5 py-1 text-slate-700 hover:bg-white hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               FAQs
             </a>
@@ -206,7 +206,7 @@ export default async function FixIssuePage({
             <h2 id="what-it-means" className="text-xl font-semibold">
               What This Error Means
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
               {renderInlineCode(entry.intro)}
             </p>
           </section>
@@ -215,7 +215,7 @@ export default async function FixIssuePage({
             <h2 id="causes" className="text-xl font-semibold">
               Common Causes
             </h2>
-            <ul className="mt-3 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <ul className="mt-3 space-y-2.5 text-sm text-zinc-700 dark:text-zinc-300">
               {entry.causes.map((cause) => (
                 <li key={cause} className="flex items-start gap-2.5">
                   <AlertCircle
@@ -230,12 +230,12 @@ export default async function FixIssuePage({
 
           <section
             aria-labelledby="how-to-fix"
-            className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-md border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]"
           >
             <h2 id="how-to-fix" className="text-xl font-semibold">
               How to Fix It With RepairAnyFile
             </h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
               {renderInlineCode(entry.howWeFixIt)}
             </p>
             <ol className="mt-5 space-y-4">
@@ -246,7 +246,7 @@ export default async function FixIssuePage({
                   </span>
                   <div>
                     <h3 className="text-sm font-semibold">{renderInlineCode(step.title)}</h3>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                       {renderInlineCode(step.detail)}
                     </p>
                   </div>
@@ -256,18 +256,18 @@ export default async function FixIssuePage({
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <a
                 href="#repair-dropzone"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
               >
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                 Repair your {formatName} file above
               </a>
             </div>
             {formatEntry && (
-              <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                   Everything the {formatEntry.name} engine checks
                 </p>
-                <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+                <ul className="mt-2 space-y-1.5 text-sm text-zinc-600 dark:text-zinc-300">
                   {formatEntry.repairs.map((item) => (
                     <li key={item} className="flex items-start gap-2">
                       <CheckCircle2
@@ -284,7 +284,7 @@ export default async function FixIssuePage({
 
           <section
             aria-labelledby="cannot-recover"
-            className="rounded-2xl border border-rose-200 bg-white p-6 dark:border-rose-900/50 dark:bg-slate-900"
+            className="rounded-md border border-rose-200 bg-white p-6 dark:border-rose-900/50 dark:bg-[#111113]"
           >
             <h2
               id="cannot-recover"
@@ -293,7 +293,7 @@ export default async function FixIssuePage({
               <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               What Can&apos;t Be Recovered
             </h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
               {entry.cannotRecover.map((item) => (
                 <li key={item}>{renderInlineCode(item)}</li>
               ))}
@@ -308,16 +308,16 @@ export default async function FixIssuePage({
               {entry.faqs.map((faq) => (
                 <details
                   key={faq.question}
-                  className="group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                  className="group rounded-md border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111113]"
                 >
-                  <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-slate-900 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center gap-2.5 p-5 font-semibold text-zinc-900 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
                     <ChevronRight
-                      className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-slate-400"
+                      className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none dark:text-zinc-400"
                       aria-hidden="true"
                     />
                     <span>{renderInlineCode(faq.question)}</span>
                   </summary>
-                  <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  <div className="px-5 pb-5 pl-11.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {renderInlineCode(faq.answer)}
                   </div>
                 </details>
@@ -335,17 +335,17 @@ export default async function FixIssuePage({
                   <li key={guide.slug}>
                     <Link
                       href={`/fix/${guide.slug}`}
-                      className="group flex h-full items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                      className="group flex h-full items-start gap-2 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113]"
                     >
                       <FileWarning
                         className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
                         aria-hidden="true"
                       />
                       <span className="flex-1">
-                        <span className="block font-medium text-slate-800 group-hover:text-emerald-700 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                        <span className="block font-medium text-zinc-800 group-hover:text-emerald-700 dark:text-zinc-200 dark:group-hover:text-emerald-300">
                           {guide.headline}
                         </span>
-                        <span className="mt-0.5 block font-mono text-xs uppercase text-slate-500 dark:text-slate-400">
+                        <span className="mt-0.5 block font-mono text-xs uppercase text-zinc-500 dark:text-zinc-400">
                           {guide.formatSlug}
                         </span>
                       </span>
@@ -360,7 +360,7 @@ export default async function FixIssuePage({
             {formatEntry && (
               <Link
                 href={`/repair/${formatEntry.slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
               >
                 Open the {formatEntry.name} repair tool &amp; FAQs
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -370,7 +370,7 @@ export default async function FixIssuePage({
               <Link
                 key={format.slug}
                 href={`/repair/${format.slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
               >
                 Repair {format.name}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

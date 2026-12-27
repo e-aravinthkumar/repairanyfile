@@ -25,7 +25,7 @@ export default function ChangelogPage() {
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -38,14 +38,64 @@ export default function ChangelogPage() {
             </h1>
           </div>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Reject Noise &amp; All-Zero Inputs, MP4 Copy, MSRV Pin &amp; Tighter CSP (Dec 23, 2026)
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                Workbench Alignment, SponsorDialog Redesign, Font Preloading &amp; Legibility (Dec 27, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Design-System Alignment:</strong> Aligned routes, interactive components, and tools from legacy <code className="font-mono text-xs">slate-*</code>, <code className="font-mono text-xs">rounded-xl</code>/<code className="font-mono text-xs">rounded-2xl</code>, and <code className="font-mono text-xs">rounded-lg</code> classes to the <code className="font-mono text-xs">zinc-*</code>, <code className="font-mono text-xs">dark:bg-[#111113]</code>, and <code className="font-mono text-xs">rounded-md</code> workbench palette in <code className="font-mono text-xs">DESIGN.md</code>, while keeping the 3 always-dark <code className="font-mono text-xs">bg-slate-950</code> hex/terminal panels and the intentional thick <code className="font-mono text-xs">border-t-4</code> / <code className="font-mono text-xs">border-l-4</code> accent bars. Fixed the <code className="font-mono text-xs">apps/web/src/app/icon.svg</code> path reference in <code className="font-mono text-xs">DESIGN.md</code>.
+              </li>
+              <li>
+                <strong>Sponsorship Redesign (<code className="font-mono text-xs">SponsorDialog</code>):</strong> Renamed <code className="font-mono text-xs">DonationModal</code> &rarr; <code className="font-mono text-xs">SponsorDialog</code> and <code className="font-mono text-xs">donations.ts</code> &rarr; <code className="font-mono text-xs">sponsorship.ts</code>, and redesigned the dialog, header <code className="font-mono text-xs">Sponsor</code> button, and post-repair inline banner to match the workbench style (<code className="font-mono text-xs">HeartHandshake</code>, <code className="font-mono text-xs">press-card</code> primary CTA, region badges <code className="font-mono text-xs">INTL</code> / <code className="font-mono text-xs">OSS</code> / <code className="font-mono text-xs">UPI &middot; IN</code>, and a 3-column summary strip after repairs). Updated <code className="font-mono text-xs">/verify</code> and <code className="font-mono text-xs">/terms</code> copy to match.
+              </li>
+              <li>
+                <strong>Font Preloading &amp; Bundle Cleanup:</strong> Migrated self-hosted <code className="font-mono text-xs">IBM Plex Sans</code> and <code className="font-mono text-xs">IBM Plex Mono</code> in <code className="font-mono text-xs">layout.tsx</code> from <code className="font-mono text-xs">@fontsource</code> CSS imports to <code className="font-mono text-xs">next/font/local</code> for automatic preloading and metric-adjusted fallback metrics, and uninstalled unused <code className="font-mono text-xs">@fontsource/jetbrains-mono</code> and <code className="font-mono text-xs">@fontsource/plus-jakarta-sans</code>.
+              </li>
+              <li>
+                <strong>Mobile Legibility &amp; Dead Code Cleanup:</strong> Bumped <code className="font-mono text-xs">10px</code>/<code className="font-mono text-xs">11px</code> labels, badges, and helper text to <code className="font-mono text-xs">text-xs</code> (<code className="font-mono text-xs">12px</code>) across 18 files (preserving <code className="font-mono text-xs">&lt;kbd&gt;</code> chips, SVG <code className="font-mono text-xs">&lt;text&gt;</code>, and the dense hex comparison table) and removed unused <code className="font-mono text-xs">MobileNav.tsx</code>.
+              </li>
+              <li>
+                <strong>Project Context for Tooling:</strong> Added <code className="font-mono text-xs">PRODUCT.md</code>, <code className="font-mono text-xs">.impeccable/config.json</code>, and workspace-tracked <code className="font-mono text-xs">.agents/skills/impeccable/</code>.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                Strict Validation, Security &amp; Privacy Hardening, Mended Page Mark &amp; Tool Polish (Dec 24–26, 2026)
+              </h2>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Strict Format Validation &amp; Partial Recovery (PR #9, PR #10):</strong> Tightened structural validation for PNG pixel streams, JPEG scans, MP3 sync (requiring 3 consecutive matching frames), video DRM flags and sample tables, ZIP/OOXML/EPUB, PDF, SQLite, CSV, JSON, and XML/SVG; added cross-format negative regression tests through <code className="font-mono text-xs">dispatch_repair</code>; reported truncated PNG and HEIC files as <em>Partially Repaired</em>; refreshed the homepage layout and fixed footer alignment.
+              </li>
+              <li>
+                <strong>WASM Crash, DoS &amp; Overflow Hardening (PR #14, PR #17):</strong> Hardened Rust crash, integer-overflow, and <code className="font-mono text-xs">wasm32</code> bounds paths, DoS guards, format detection, and Web Worker reliability across parsers.
+              </li>
+              <li>
+                <strong>Web Security, Data Integrity &amp; Privacy Hardening (PR #15, PR #16):</strong> Hardened browser tool security, data integrity, and async race conditions; strengthened metadata detection, stripping, and PDF redaction accuracy.
+              </li>
+              <li>
+                <strong>Browser Tool Edge Cases &amp; Regression Suite (PR #13, PR #18):</strong> Hardened edge-case handling across 5 browser tools, expanded WASM negative regressions, and polished tool UX.
+              </li>
+              <li>
+                <strong>Brand Mark, Sponsorship &amp; Design Documentation (PR #11, PR #12):</strong> Replaced the logo with the <em>Mended Page</em> mark across the header, favicon, app icons, and Open Graph image; promoted Buy Me a Coffee as the primary sponsorship channel; added <code className="font-mono text-xs">DESIGN.md</code> to document the Precision Utility Workbench design system.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                Reject Noise &amp; All-Zero Inputs, MP4 Copy, MSRV Pin &amp; Tighter CSP (Dec 23, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
@@ -63,9 +113,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 Desktop-Decoder &amp; QA Engine Fixes, Copy Polish &amp; A11y (Dec 22, 2026)
               </h2>
             </div>
@@ -94,9 +144,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 MP3 VBR Rebuild, Large Video Streaming, Format Parity, A11y &amp; SEO Audit (Dec 21, 2026)
               </h2>
             </div>
@@ -133,9 +183,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 Workbench UI Redesign, ⌘K Search, Offline PWA &amp; Wave 3 SEO (Dec 19, 2026)
               </h2>
             </div>
@@ -167,9 +217,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.3.0 — 7 New Formats: AVI, M4A, EPUB, HEIC, PSD, DNG &amp; AI + SEO Sprint (Dec 19, 2026)
               </h2>
             </div>
@@ -209,9 +259,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.2.0 — Deep Recovery, File Inspector &amp; UX Polish (Dec 12, 2026)
               </h2>
             </div>
@@ -252,12 +302,12 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.1.0 — Public Launch
               </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                 Dec 6, 2026
               </span>
             </div>

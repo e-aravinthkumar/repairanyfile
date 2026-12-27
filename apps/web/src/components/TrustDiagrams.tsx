@@ -54,7 +54,7 @@ export function FileAnatomyDiagram() {
   return (
     <figure
       aria-label="Diagram showing that corruption usually affects only the small header or index, leaving your data intact"
-      className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]"
+      className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -71,7 +71,7 @@ export function FileAnatomyDiagram() {
             setSimState((s) => (s === "repaired" ? "broken" : "scanning"))
           }
           disabled={simState === "scanning"}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
         >
           {simState === "repaired" ? (
             <>
@@ -93,13 +93,13 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("header")}
           onMouseEnter={() => setSelected("header")}
-          className={`sm:col-span-3 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`sm:col-span-3 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             selected === "header"
               ? "border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/20"
               : "border-zinc-200 bg-zinc-50 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60"
           }`}
         >
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
             0x00 Header
           </span>
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -111,7 +111,7 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("index")}
           onMouseEnter={() => setSelected("index")}
-          className={`relative overflow-hidden sm:col-span-3 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`relative overflow-hidden sm:col-span-3 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             simState === "repaired"
               ? "border-emerald-500 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
               : "border-dashed border-rose-500 bg-rose-500/10 text-rose-900 dark:text-rose-200"
@@ -123,7 +123,7 @@ export function FileAnatomyDiagram() {
               className="animate-scanner-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"
             />
           )}
-          <span className="relative font-mono text-[11px] font-semibold uppercase tracking-wider">
+          <span className="relative font-mono text-xs font-semibold uppercase tracking-wider">
             {simState === "repaired" ? "✓ Rebuilt Locally" : "⚠ Broken Index"}
           </span>
           <span className="relative text-xs font-semibold">
@@ -135,13 +135,13 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("payload")}
           onMouseEnter={() => setSelected("payload")}
-          className={`sm:col-span-6 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`sm:col-span-6 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             selected === "payload"
               ? "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20"
               : "border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-500/60"
           }`}
         >
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             95%+ Payload Intact
           </span>
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -151,12 +151,12 @@ export function FileAnatomyDiagram() {
       </div>
 
       {/* Explanation Card */}
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+      <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-zinc-950 dark:text-zinc-50">
             {active.label}
           </p>
-          <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
             {active.bytes}
           </span>
         </div>
@@ -179,7 +179,7 @@ export function WhereFileGoesDiagram() {
   return (
     <figure className="grid gap-4 md:grid-cols-2">
       {/* Local WebAssembly Flow */}
-      <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5 dark:bg-emerald-950/20">
+      <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-5 dark:bg-emerald-950/20">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -187,7 +187,7 @@ export function WhereFileGoesDiagram() {
               RepairAnyFile (100% In-Browser)
             </p>
           </div>
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             0 B Uploaded
           </span>
         </div>
@@ -235,7 +235,7 @@ export function WhereFileGoesDiagram() {
       </div>
 
       {/* Typical Cloud Uploader Flow */}
-      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+      <div className="space-y-3 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CloudOff className="h-4 w-4 text-rose-500" aria-hidden="true" />
@@ -243,7 +243,7 @@ export function WhereFileGoesDiagram() {
               Typical Cloud Repair Sites
             </p>
           </div>
-          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-rose-700 dark:text-rose-300">
             Slow &amp; Exposed
           </span>
         </div>

@@ -39,8 +39,8 @@ main#main-content:focus {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
@@ -85,20 +85,24 @@ html.dark .bg-hero-glow {
   animation: scanner-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-@keyframes svg-flow-dash {
-  to {
-    stroke-dashoffset: -36;
+@keyframes svg-flow-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
 .animate-svg-flow {
   stroke-dasharray: 6 6;
-  animation: svg-flow-dash 1.2s linear infinite;
+  animation: svg-flow-pulse 1.8s ease-in-out infinite;
 }
 
 .animate-svg-flow-slow {
   stroke-dasharray: 6 8;
-  animation: svg-flow-dash 2.6s linear infinite;
+  animation: svg-flow-pulse 2.8s ease-in-out infinite;
 }
 
 /* Smooth top-layer entry/exit animations for modal dialogs */

@@ -250,16 +250,16 @@ export function MediaInfoTool() {
       />
 
       {info && (
-        <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="space-y-5 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">{info.filename}</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">{info.container}</p>
+              <h2 className="text-base font-bold text-zinc-900 dark:text-white">{info.filename}</h2>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">{info.container}</p>
             </div>
             {info.repairHref && (
               <Link
                 href={info.repairHref}
-                className="inline-flex min-h-[38px] items-center rounded-xl bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex min-h-[38px] items-center rounded-md bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
               >
                 Open Repair Tool
               </Link>
@@ -268,9 +268,9 @@ export function MediaInfoTool() {
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {info.highlights.map((h) => (
-              <div key={h.label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-                <div className="text-slate-500 dark:text-slate-400">{h.label}</div>
-                <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">{h.value}</div>
+              <div key={h.label} className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+                <div className="text-zinc-500 dark:text-zinc-400">{h.label}</div>
+                <div className="mt-0.5 font-mono font-semibold text-zinc-900 dark:text-white">{h.value}</div>
               </div>
             ))}
           </div>
@@ -278,7 +278,7 @@ export function MediaInfoTool() {
           {info.atoms.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                   <tr>
                     <th className="py-2 pr-3 font-semibold">Offset</th>
                     <th className="py-2 pr-3 font-semibold">Box / Chunk</th>
@@ -286,13 +286,13 @@ export function MediaInfoTool() {
                     <th className="py-2 font-semibold">Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-mono dark:divide-slate-800/70">
+                <tbody className="divide-y divide-zinc-100 font-mono dark:divide-zinc-800/70">
                   {info.atoms.map((a, idx) => (
                     <tr key={`${a.kind}-${a.offset}-${idx}`}>
-                      <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">0x{a.offset.toString(16)}</td>
-                      <td className="py-2 pr-3 font-semibold text-slate-900 dark:text-slate-100">{a.kind}</td>
-                      <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{a.size}</td>
-                      <td className="py-2 font-sans text-slate-600 dark:text-slate-400">{a.note ?? "—"}</td>
+                      <td className="py-2 pr-3 text-zinc-500 dark:text-zinc-400">0x{a.offset.toString(16)}</td>
+                      <td className="py-2 pr-3 font-semibold text-zinc-900 dark:text-zinc-100">{a.kind}</td>
+                      <td className="py-2 pr-3 text-zinc-700 dark:text-zinc-300">{a.size}</td>
+                      <td className="py-2 font-sans text-zinc-600 dark:text-zinc-400">{a.note ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -14,8 +14,6 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
-    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.2",
     "next": "16.5.0",
@@ -32,5 +30,11 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
-  }
+  },
+  "browserslist": [
+    "chrome >= 111",
+    "edge >= 111",
+    "firefox >= 111",
+    "safari >= 16.4"
+  ]
 }

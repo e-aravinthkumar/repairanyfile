@@ -124,10 +124,10 @@ export function FileInspector() {
           const file = e.dataTransfer.files?.[0];
           if (file) void runInspect(file);
         }}
-        className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+        className={`rounded-md border-2 border-dashed p-6 text-center transition-colors ${
           isDragging
             ? "border-emerald-500 bg-emerald-50/80 ring-4 ring-emerald-500/20 dark:bg-emerald-950/30"
-            : "border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"
+            : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-[#111113]"
         }`}
       >
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -140,7 +140,7 @@ export function FileInspector() {
         <h2 className="text-lg font-semibold">
           Inspect Any File&apos;s Binary Structure (Read-Only)
         </h2>
-        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
           Reads headers, markers, chunks, atoms, and ZIP entries locally without modifying your file.
         </p>
 
@@ -158,14 +158,14 @@ export function FileInspector() {
           />
           <label
             htmlFor={inputId}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-focus-visible:ring-offset-2 dark:peer-focus-visible:ring-offset-slate-900"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-focus-visible:ring-offset-2 dark:peer-focus-visible:ring-offset-zinc-900"
           >
             <FileSearch className="h-4 w-4" aria-hidden="true" />
             Choose File to Inspect
           </label>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
           <span>Try a sample:</span>
           {SAMPLE_INSPECT_KINDS.map((item) => (
             <button
@@ -173,21 +173,21 @@ export function FileInspector() {
               type="button"
               disabled={loading}
               onClick={() => void onSampleClick(item.kind)}
-              className="min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700 transition-colors hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="min-h-[34px] rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1 font-medium text-zinc-700 transition-colors hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             >
               {item.label}
             </button>
           ))}
         </div>
 
-        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-zinc-100 px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
           <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
           <span>Read-only • 0 bytes uploaded</span>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+        <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
           {error}
         </div>
       )}
@@ -195,14 +195,14 @@ export function FileInspector() {
       {result && (
         <div
           ref={resultRef}
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+          className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="break-all font-semibold text-slate-900 dark:text-white">
+              <h3 className="break-all font-semibold text-zinc-900 dark:text-white">
                 {filename}
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 Detected:{" "}
                 <span className="font-mono font-semibold uppercase">
                   {result.detectedFormat}
@@ -220,7 +220,7 @@ export function FileInspector() {
                       `repaired_${filename ?? "file"}`,
                     )
                   }
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Download Repaired File
@@ -230,7 +230,7 @@ export function FileInspector() {
                   type="button"
                   disabled={repairing || loading || !inspectedFile}
                   onClick={() => void runInlineRepair()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {repairing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -246,14 +246,14 @@ export function FileInspector() {
           {repairError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+              className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
             >
               {repairError}
             </div>
           )}
 
           {repairResult && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
+            <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
               <div className="flex items-start gap-2">
                 <CheckCircle2
                   className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
@@ -277,8 +277,8 @@ export function FileInspector() {
             </div>
           )}
 
-          <div className="break-all rounded-xl bg-slate-50 p-3 font-mono text-xs text-slate-700 dark:bg-slate-950 dark:text-slate-300">
-            <span className="font-semibold text-slate-600 dark:text-slate-400">
+          <div className="break-all rounded-md bg-zinc-50 p-3 font-mono text-xs text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+            <span className="font-semibold text-zinc-600 dark:text-zinc-400">
               Magic Hex (first 16 B):{" "}
             </span>
             {result.magicHex}
@@ -289,13 +289,13 @@ export function FileInspector() {
               tabIndex={0}
               role="region"
               aria-label="File structure entries"
-              className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-800"
+              className="overflow-x-auto rounded-md border border-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-zinc-800"
             >
               <table className="w-full text-left text-xs">
                 <caption className="sr-only">
                   Binary structure entries for {filename ?? "inspected file"}
                 </caption>
-                <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                   <tr>
                     <th scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
                       Offset
@@ -311,7 +311,7 @@ export function FileInspector() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                   {result.entries.map((entry, idx) => (
                     <tr key={`${entry.offset}-${idx}`}>
                       <td className="whitespace-nowrap px-3 py-2 font-mono">
@@ -323,7 +323,7 @@ export function FileInspector() {
                       <td className="whitespace-nowrap px-3 py-2 font-mono">
                         {entry.length} B
                       </td>
-                      <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                      <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
                         {entry.detail}
                       </td>
                     </tr>
@@ -332,7 +332,7 @@ export function FileInspector() {
               </table>
             </div>
           ) : (
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
               No container chunk/marker table available for this text or unknown format.
             </p>
           )}

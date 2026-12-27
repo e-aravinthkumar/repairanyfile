@@ -190,16 +190,16 @@ export function ZipSalvageTool() {
       </div>
 
       {zipList && file && (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <Archive className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-                <h2 className="break-all text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="break-all text-lg font-bold text-zinc-900 dark:text-white">
                   {file.name}
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {zipList.entryCount} local header entries • Central Directory:{" "}
                 {zipList.hasCentralDirectory ? "Present" : "Missing (carving mode)"} • {zipList.durationMs} ms
               </p>
@@ -209,7 +209,7 @@ export function ZipSalvageTool() {
                 type="button"
                 disabled={rebuilding}
                 onClick={rebuildArchive}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
               >
                 <Wrench className="h-4 w-4" aria-hidden="true" />
                 {rebuilding ? "Rebuilding ZIP..." : "Rebuild Full Archive"}
@@ -222,11 +222,11 @@ export function ZipSalvageTool() {
               tabIndex={0}
               role="region"
               aria-label="ZIP archive entries"
-              className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
+              className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800"
             >
               <table className="w-full text-left text-xs">
                 <caption className="sr-only">Carved ZIP entries inside {file.name}</caption>
-                <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+                <thead className="bg-zinc-50 text-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300">
                   <tr>
                     <th scope="col" className="px-3 py-2.5 font-semibold">Entry Name</th>
                     <th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">Method</th>
@@ -234,16 +234,16 @@ export function ZipSalvageTool() {
                     <th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                   {zipList.entries.map((entry) => (
                     <tr key={`${entry.index}-${entry.headerOffset}`}>
-                      <td className="break-all px-3 py-2 font-mono text-slate-900 dark:text-white">
+                      <td className="break-all px-3 py-2 font-mono text-zinc-900 dark:text-white">
                         {entry.name || "(unnamed)"}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                      <td className="px-3 py-2 whitespace-nowrap text-zinc-600 dark:text-zinc-300">
                         {entry.method === 0 ? "Stored" : entry.method === 8 ? "Deflate" : `M${entry.method}`}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                      <td className="px-3 py-2 whitespace-nowrap text-zinc-600 dark:text-zinc-300">
                         {(entry.uncompressedSize || entry.dataLength).toLocaleString()} B
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
@@ -251,13 +251,13 @@ export function ZipSalvageTool() {
                           <button
                             type="button"
                             onClick={() => extractEntry(entry)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             Extract
                           </button>
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">
+                          <span className="text-zinc-500 dark:text-zinc-400">
                             {entry.encrypted ? "Encrypted" : "Directory / Partial"}
                           </span>
                         )}
@@ -268,7 +268,7 @@ export function ZipSalvageTool() {
               </table>
             </div>
           ) : (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+            <p className="rounded-md bg-zinc-50 p-4 text-sm text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-300">
               {hasPkSignature
                 ? "Found a PK\\x03\\x04 ZIP header signature, but it is truncated or incomplete — no complete local file entry could be parsed."
                 : "No PK\\x03\\x04 local file headers were found in this file."}

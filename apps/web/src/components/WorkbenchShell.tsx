@@ -216,7 +216,7 @@ function SidebarContent({
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
               All Formats
             </span>
-            <span className="font-mono text-[11px] opacity-75">
+            <span className="font-mono text-xs opacity-75">
               {counts.formats}
             </span>
           </Link>
@@ -229,7 +229,7 @@ function SidebarContent({
               <FileWarning className="h-4 w-4" aria-hidden="true" />
               Error Guides
             </span>
-            <span className="font-mono text-[11px] opacity-75">
+            <span className="font-mono text-xs opacity-75">
               {counts.fixes}
             </span>
           </Link>
@@ -242,7 +242,7 @@ function SidebarContent({
               <Wrench className="h-4 w-4" aria-hidden="true" />
               Browser Tools
             </span>
-            <span className="font-mono text-[11px] opacity-75">
+            <span className="font-mono text-xs opacity-75">
               {counts.tools}
             </span>
           </Link>
@@ -260,7 +260,7 @@ function SidebarContent({
 
         {/* Categories (filter ProblemFormatHub directly) */}
         <div className="space-y-1">
-          <p className="px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          <p className="px-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Categories
           </p>
           {categories.map((cat) => {
@@ -283,7 +283,7 @@ function SidebarContent({
                   </span>
                   {cat.label}
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
                   {cat.count}
                 </span>
               </button>
@@ -294,7 +294,7 @@ function SidebarContent({
         {/* Saved / Recent (local only) */}
         {hydrated && (favorites.length > 0 || recent.length > 0) && (
           <div className="space-y-1">
-            <p className="px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <p className="px-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
               {favorites.length > 0 ? "Favorites" : "Recent"}
             </p>
             {(favorites.length > 0 ? favorites : recent)
@@ -320,7 +320,7 @@ function SidebarContent({
 
         {/* Guides & Proof */}
         <div className="space-y-0.5">
-          <p className="px-2.5 pb-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          <p className="px-2.5 pb-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Guides &amp; Proof
           </p>
           <Link
@@ -332,7 +332,7 @@ function SidebarContent({
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               Tech Guides
             </span>
-            <span className="font-mono text-[11px] opacity-75">
+            <span className="font-mono text-xs opacity-75">
               {counts.guides}
             </span>
           </Link>

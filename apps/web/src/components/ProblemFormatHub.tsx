@@ -261,7 +261,7 @@ export function ProblemFormatHub({ problems, formats, tools = [] }: ProblemForma
                     {f.name}
                   </span>
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
                   {f.extensions.join(" ")}
                 </span>
               </Link>
@@ -283,7 +283,7 @@ export function ProblemFormatHub({ problems, formats, tools = [] }: ProblemForma
                     {t.label}
                   </span>
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
                   {t.hint}
                 </span>
               </Link>
@@ -323,7 +323,7 @@ export function ProblemFormatHub({ problems, formats, tools = [] }: ProblemForma
                   visible ? "flex" : "hidden"
                 } group flex-col justify-between gap-2 press-card p-3.5`}
               >
-                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {p.categoryLabel}
                 </span>
                 <span className="text-sm font-semibold leading-snug text-zinc-900 group-hover:text-emerald-700 dark:text-zinc-100 dark:group-hover:text-emerald-300">

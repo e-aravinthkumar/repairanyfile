@@ -150,13 +150,13 @@ export function SqliteInspectorTool() {
       />
 
       {health && (
-        <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="space-y-5 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Database className="h-5 w-5 text-emerald-600" aria-hidden="true" />
               <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">{health.filename}</h2>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
+                <h2 className="text-base font-bold text-zinc-900 dark:text-white">{health.filename}</h2>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {(health.size / 1024).toFixed(1)} KB •{" "}
                   {health.pageSizeValid
                     ? `${health.pageSize}-byte pages`
@@ -167,34 +167,34 @@ export function SqliteInspectorTool() {
             </div>
             <Link
               href="/repair/sqlite"
-              className="inline-flex min-h-[38px] items-center rounded-xl bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+              className="inline-flex min-h-[38px] items-center rounded-md bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
             >
               Open SQLite Repair
             </Link>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Magic Header</div>
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Magic Header</div>
               <div className={`mt-0.5 font-semibold ${health.magicOk ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
                 {health.magicOk ? "Valid SQLite 3" : "Damaged / Invalid"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Page Count</div>
-              <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Page Count</div>
+              <div className="mt-0.5 font-mono font-semibold text-zinc-900 dark:text-white">
                 {health.storedPages} hdr / {health.actualPages} actual
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Journal Mode</div>
-              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Journal Mode</div>
+              <div className="mt-0.5 font-semibold text-zinc-900 dark:text-white">
                 {health.walMode ? "WAL (back up -wal/-shm)" : "Rollback Journal"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Freelist Trunk</div>
-              <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Freelist Trunk</div>
+              <div className="mt-0.5 font-mono font-semibold text-zinc-900 dark:text-white">
                 Page {health.freelistTrunk} ({health.freelistCount} free)
               </div>
             </div>
@@ -202,13 +202,13 @@ export function SqliteInspectorTool() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
                 Sampled B-Tree Page Health ({health.validBtreePages} / {health.sampledPages} valid
                 {health.zeroedPages > 0 ? `, ${health.zeroedPages} zeroed` : ""})
               </span>
-              <span className="font-mono text-slate-600 dark:text-slate-400">{healthPct}%</span>
+              <span className="font-mono text-zinc-600 dark:text-zinc-400">{healthPct}%</span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="h-2.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
               <div
                 className={`h-full rounded-full ${health.suspectPages === 0 && health.zeroedPages === 0 ? "bg-emerald-600" : "bg-amber-500"}`}
                 style={{ width: `${healthPct}%` }}
@@ -221,21 +221,21 @@ export function SqliteInspectorTool() {
             )}
           </div>
 
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+          <div className="space-y-2 rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-900 dark:text-white">
+              <span className="text-xs font-semibold text-zinc-900 dark:text-white">
                 Row-Level CLI Recovery Command (for corrupt internal B-trees)
               </span>
               <button
                 type="button"
                 onClick={() => void copyCmd()}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:border-emerald-500 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
-            <code className="block overflow-x-auto font-mono text-xs text-slate-800 dark:text-slate-200">
+            <code className="block overflow-x-auto font-mono text-xs text-zinc-800 dark:text-zinc-200">
               {recoverCmd}
             </code>
           </div>

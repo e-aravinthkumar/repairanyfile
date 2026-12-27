@@ -125,12 +125,12 @@ export function FileCompareTool() {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-white p-5 text-center dark:border-zinc-700 dark:bg-[#111113]">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-zinc-300 bg-white p-5 text-center dark:border-zinc-700 dark:bg-[#111113]">
           <Upload className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-          <p className="text-xs font-semibold text-slate-900 dark:text-white">
+          <p className="text-xs font-semibold text-zinc-900 dark:text-white">
             File A (Original / Reference)
           </p>
-          <p className="max-w-full truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="max-w-full truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">
             {fileA ? `${fileA.name} (${fileA.size.toLocaleString()} B)` : "No file selected"}
           </p>
           <input
@@ -145,18 +145,18 @@ export function FileCompareTool() {
           />
           <label
             htmlFor={idA}
-            className="inline-flex min-h-[38px] cursor-pointer items-center rounded-xl border border-slate-300 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="inline-flex min-h-[38px] cursor-pointer items-center rounded-md border border-zinc-300 bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-800 hover:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
           >
             Select File A
           </label>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-white p-5 text-center dark:border-zinc-700 dark:bg-[#111113]">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-zinc-300 bg-white p-5 text-center dark:border-zinc-700 dark:bg-[#111113]">
           <Upload className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-          <p className="text-xs font-semibold text-slate-900 dark:text-white">
+          <p className="text-xs font-semibold text-zinc-900 dark:text-white">
             File B (Modified / Backup)
           </p>
-          <p className="max-w-full truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="max-w-full truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">
             {fileB ? `${fileB.name} (${fileB.size.toLocaleString()} B)` : "No file selected"}
           </p>
           <input
@@ -171,7 +171,7 @@ export function FileCompareTool() {
           />
           <label
             htmlFor={idB}
-            className="inline-flex min-h-[38px] cursor-pointer items-center rounded-xl border border-slate-300 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="inline-flex min-h-[38px] cursor-pointer items-center rounded-md border border-zinc-300 bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-800 hover:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
           >
             Select File B
           </label>
@@ -183,7 +183,7 @@ export function FileCompareTool() {
           type="button"
           disabled={!fileA || !fileB || loading}
           onClick={() => void runCompare()}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <GitCompare className="h-4 w-4" aria-hidden="true" />
           {loading ? "Comparing locally..." : "Compare Files"}
@@ -191,40 +191,40 @@ export function FileCompareTool() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
+        <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
           {error}
         </div>
       )}
 
       {result && (
-        <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
           {result.identical ? (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               Files are 100% byte-for-byte identical ({result.sizeA.toLocaleString()} bytes).
             </div>
           ) : (
-            <div className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="rounded-md bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
               Found {result.diffBytes.toLocaleString()} differing byte(s) across {result.comparedBytes.toLocaleString()} bytes
               {result.sizeA !== result.sizeB && ` (size delta: ${result.sizeB - result.sizeA > 0 ? "+" : ""}${result.sizeB - result.sizeA} B)`}.
             </div>
           )}
 
           <div className="grid gap-2 text-xs sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="font-semibold text-slate-700 dark:text-slate-300">SHA-256 ({result.nameA})</div>
-              <div className="mt-0.5 break-all font-mono text-[11px] text-slate-600 dark:text-slate-400">{result.shaA}</div>
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="font-semibold text-zinc-700 dark:text-zinc-300">SHA-256 ({result.nameA})</div>
+              <div className="mt-0.5 break-all font-mono text-xs text-zinc-600 dark:text-zinc-400">{result.shaA}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="font-semibold text-slate-700 dark:text-slate-300">SHA-256 ({result.nameB})</div>
-              <div className="mt-0.5 break-all font-mono text-[11px] text-slate-600 dark:text-slate-400">{result.shaB}</div>
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="font-semibold text-zinc-700 dark:text-zinc-300">SHA-256 ({result.nameB})</div>
+              <div className="mt-0.5 break-all font-mono text-xs text-zinc-600 dark:text-zinc-400">{result.shaB}</div>
             </div>
           </div>
 
           {result.rows.length > 0 && (
             <div className="space-y-2 overflow-x-auto">
               <table className="w-full min-w-[640px] text-left font-mono text-[11px]">
-                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                   <tr>
                     <th className="py-2 pr-3 font-sans font-semibold">Offset</th>
                     <th className="py-2 pr-3 font-sans font-semibold">File A (Hex)</th>
@@ -232,13 +232,13 @@ export function FileCompareTool() {
                     <th className="py-2 font-sans font-semibold">ASCII (A / B)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                   {result.rows.map((r) => (
                     <tr key={r.offset}>
-                      <td className="py-1.5 pr-3 text-slate-500">0x{r.offset.toString(16).padStart(6, "0")}</td>
+                      <td className="py-1.5 pr-3 text-zinc-500">0x{r.offset.toString(16).padStart(6, "0")}</td>
                       <td className="py-1.5 pr-3 text-rose-700 dark:text-rose-300">{r.hexA}</td>
                       <td className="py-1.5 pr-3 text-emerald-700 dark:text-emerald-300">{r.hexB}</td>
-                      <td className="py-1.5 text-slate-600 dark:text-slate-400">
+                      <td className="py-1.5 text-zinc-600 dark:text-zinc-400">
                         {r.asciiA} / {r.asciiB}
                       </td>
                     </tr>
@@ -246,7 +246,7 @@ export function FileCompareTool() {
                 </tbody>
               </table>
               {result.truncated && (
-                <p className="font-sans text-xs text-slate-500 dark:text-slate-400">
+                <p className="font-sans text-xs text-zinc-500 dark:text-zinc-400">
                   Showing first 64 differing 16-byte rows.
                 </p>
               )}

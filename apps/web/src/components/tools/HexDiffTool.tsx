@@ -62,16 +62,16 @@ export function HexDiffTool() {
       </div>
 
       {diff && file && (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <GitCompare className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-                <h2 className="break-all text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="break-all text-lg font-bold text-zinc-900 dark:text-white">
                   {file.name}
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {diff.originalSize.toLocaleString()} bytes → {diff.repairedSize.toLocaleString()} bytes • {diff.durationMs} ms (WASM v{diff.engineVersion})
               </p>
             </div>
@@ -80,12 +80,12 @@ export function HexDiffTool() {
             </span>
           </div>
 
-          <p className="text-sm text-slate-700 dark:text-slate-300">
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
             {diff.plainSummary}
           </p>
 
           {diff.hunks.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+            <p className="rounded-md bg-zinc-50 p-4 text-sm text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-300">
               No byte differences were produced (the file was already healthy or unrecoverable).
             </p>
           ) : (
@@ -93,9 +93,9 @@ export function HexDiffTool() {
               {diff.hunks.map((hunk, idx) => (
                 <div
                   key={`${hunk.offset}-${idx}`}
-                  className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
+                  className="overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800"
                 >
-                  <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <div className="flex items-center justify-between bg-zinc-100 px-3 py-2 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                     <span>
                       Offset 0x{hunk.offset.toString(16).toUpperCase().padStart(6, "0")} ({hunk.offset})
                     </span>
@@ -103,7 +103,7 @@ export function HexDiffTool() {
                   </div>
                   <div className="grid gap-2 bg-slate-950 p-3 font-mono text-xs sm:grid-cols-2">
                     <div className="space-y-1">
-                      <p className="text-[11px] uppercase text-rose-400">Before</p>
+                      <p className="text-xs uppercase text-rose-400">Before</p>
                       <p className="break-all text-rose-200">
                         {hunk.beforeHex || "(none)"}
                       </p>
@@ -114,7 +114,7 @@ export function HexDiffTool() {
                       )}
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[11px] uppercase text-emerald-400">After</p>
+                      <p className="text-xs uppercase text-emerald-400">After</p>
                       <p className="break-all text-emerald-200">
                         {hunk.afterHex || "(removed)"}
                       </p>
@@ -126,7 +126,7 @@ export function HexDiffTool() {
                     </div>
                   </div>
                   {(hunk.totalTailBytes !== undefined || hunk.totalTrimmedBytes !== undefined) && (
-                    <p className="border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                    <p className="border-t border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
                       {hunk.totalTailBytes !== undefined
                         ? `Total inserted: ${hunk.totalTailBytes.toLocaleString()} bytes${hunk.totalTailBytes > 32 ? " (showing first 32 B)" : ""}`
                         : `Total trimmed: ${hunk.totalTrimmedBytes?.toLocaleString()} bytes${(hunk.totalTrimmedBytes ?? 0) > 32 ? " (showing first 32 B)" : ""}`}

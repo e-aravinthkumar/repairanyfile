@@ -184,9 +184,9 @@ export function PreviewPanel({
         }
       : undefined;
     return (
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
+      <div className="mt-4 overflow-hidden rounded-md border border-zinc-200 bg-zinc-100 p-3 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             Image Preview
           </p>
           {canSalvage && (
@@ -195,7 +195,7 @@ export function PreviewPanel({
                 type="button"
                 disabled={isSalvaging}
                 onClick={() => void handleSaveCleanCopy(false)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
@@ -205,7 +205,7 @@ export function PreviewPanel({
                   type="button"
                   disabled={isSalvaging}
                   onClick={() => void handleSaveCleanCopy(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Salvage as PNG
@@ -215,24 +215,24 @@ export function PreviewPanel({
           )}
         </div>
         {salvageError && (
-          <p className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="mb-2 rounded-md bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             {salvageError}
           </p>
         )}
         {isImageLoaded && format !== "svg" && !afterProbe?.decodable && !decodeFailed && (
-          <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             Partially decoded — use &ldquo;Salvage as PNG&rdquo; above to lock in the recovered pixels.
           </p>
         )}
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser decoder could not render this image — the compressed pixel
             bitstream is damaged beyond container-level repair.
           </p>
         ) : (
           <div
             style={checkerboardStyle}
-            className={`group flex justify-center overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 ${hasTransparency ? "bg-white dark:bg-[#111113]" : ""}`}
+            className={`group flex justify-center overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800 ${hasTransparency ? "bg-white dark:bg-[#111113]" : ""}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -242,7 +242,7 @@ export function PreviewPanel({
               height={afterProbe?.height}
               onLoad={() => setLoadedUrl(objectUrl)}
               onError={() => setFailedUrl(objectUrl)}
-              className="mx-auto h-auto w-auto max-h-80 rounded-lg object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+              className="mx-auto h-auto w-auto max-h-80 rounded-md object-contain transition-transform duration-300 group-hover:scale-[1.015]"
             />
           </div>
         )}
@@ -252,7 +252,7 @@ export function PreviewPanel({
 
   if (format === "heic") {
     return (
-      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+      <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
         Container verified, download to open in Apple Photos or the Windows HEIF extension.
       </div>
     );
@@ -266,7 +266,7 @@ export function PreviewPanel({
           ? "Lightroom, Camera Raw, or Darktable"
           : "Adobe Illustrator or a PDF viewer";
     return (
-      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+      <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
         Container verified — browsers cannot preview {format.toUpperCase()} inline. Download to open in {apps}.
       </div>
     );
@@ -274,12 +274,12 @@ export function PreviewPanel({
 
   if (format === "wav" || format === "mp3" || format === "m4a") {
     return (
-      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="mt-4 rounded-md border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
+        <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
           Audio Playback
         </p>
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser audio decoder could not play this file — the audio stream may
             be damaged beyond header repair.
           </p>
@@ -299,12 +299,12 @@ export function PreviewPanel({
 
   if (format === "mp4" || format === "mov") {
     return (
-      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="mt-4 rounded-md border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
+        <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
           Video Playback
         </p>
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser video decoder could not play this file — the{" "}
             <code className="font-mono">moov</code> index or media stream may be
             damaged.
@@ -314,7 +314,7 @@ export function PreviewPanel({
             controls
             src={objectUrl}
             onError={() => setFailedUrl(objectUrl)}
-            className="mx-auto max-h-80 w-full rounded-lg bg-black"
+            className="mx-auto max-h-80 w-full rounded-md bg-black"
           >
             Your browser does not support video playback.
           </video>
@@ -328,7 +328,7 @@ export function PreviewPanel({
     ((format === "json" || format === "xml") && textSnippet === null)
   ) {
     return (
-      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+      <div className="mt-4 rounded-md border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
         Loading {format.toUpperCase()} preview…
       </div>
     );
@@ -346,15 +346,15 @@ export function PreviewPanel({
       )
       .join("\n");
     return (
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+      <div className="mt-4 overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+          <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
             CSV Preview (first {csvRows.length} rows{isTruncated ? " — truncated" : ""})
           </p>
           <button
             type="button"
             onClick={() => void handleCopyPreview(csvPreviewText)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
           >
             {copied ? (
               <>
@@ -379,7 +379,7 @@ export function PreviewPanel({
             <caption className="sr-only">
               CSV Preview (first {csvRows.length} rows)
             </caption>
-            <thead className="bg-slate-100 dark:bg-slate-800">
+            <thead className="bg-zinc-100 dark:bg-zinc-800">
               <tr>
                 {header.map((cell, idx) => (
                   <th key={idx} scope="col" className="px-3 py-2 font-semibold">
@@ -388,13 +388,13 @@ export function PreviewPanel({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {body.map((row, rIdx) => (
                 <tr key={rIdx}>
                   {row.map((cell, cIdx) => (
                     <td
                       key={cIdx}
-                      className="px-3 py-1.5 text-slate-700 dark:text-slate-300"
+                      className="px-3 py-1.5 text-zinc-700 dark:text-zinc-300"
                     >
                       {cell}
                     </td>
@@ -410,15 +410,15 @@ export function PreviewPanel({
 
   if ((format === "json" || format === "xml") && textSnippet !== null) {
     return (
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+      <div className="mt-4 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
+          <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
             {format.toUpperCase()} Preview (first 4 KB{isTruncated ? " — truncated" : ""})
           </p>
           <button
             type="button"
             onClick={() => void handleCopyPreview(textSnippet)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
           >
             {copied ? (
               <>
@@ -437,7 +437,7 @@ export function PreviewPanel({
           tabIndex={0}
           role="region"
           aria-label={`${format.toUpperCase()} preview of ${filename}`}
-          className="max-h-72 overflow-auto p-3 font-mono text-xs leading-relaxed text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-200"
+          className="max-h-72 overflow-auto p-3 font-mono text-xs leading-relaxed text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-200"
         >
           <code>{textSnippet}</code>
         </pre>
@@ -447,17 +447,17 @@ export function PreviewPanel({
 
   if (format === "pdf") {
     return (
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-        <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="mt-4 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+        <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
           PDF Preview
         </p>
         <object
           data={objectUrl}
           type="application/pdf"
           title={`PDF preview of ${filename}`}
-          className="h-80 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-800"
+          className="h-80 w-full rounded-md border border-zinc-200 bg-white dark:border-zinc-800"
         >
-          <p className="rounded-lg bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+          <p className="rounded-md bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-[#111113] dark:text-zinc-300">
             Inline PDF preview is not supported in this browser — tap{" "}
             <strong>{isHealthy ? "Download Checked" : "Download Repaired"}</strong> above to open the PDF.
           </p>

@@ -154,16 +154,16 @@ export function FileIdentifierTool() {
       </div>
 
       {result && file && (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <FileSearch className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-                <h2 className="break-all text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="break-all text-lg font-bold text-zinc-900 dark:text-white">
                   {file.name}
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {result.sizeBytes.toLocaleString()} bytes • {result.durationMs} ms (WASM v{result.engineVersion})
               </p>
             </div>
@@ -198,14 +198,14 @@ export function FileIdentifierTool() {
               (detectedMeta.ext === canonicalExt || detectedMeta.ext === ext);
             if (!knownExt || matches) return null;
             return (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
                 Extension mismatch: filename ends in <code>.{ext}</code>, but leading magic bytes do not match a {ext.toUpperCase()} signature.
               </p>
             );
           })()}
 
-          <div className="rounded-xl bg-slate-950 p-4 font-mono text-xs text-emerald-300">
-            <p className="mb-1 text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-md bg-slate-950 p-4 font-mono text-xs text-emerald-300">
+            <p className="mb-1 text-xs uppercase tracking-wider text-zinc-400">
               Leading Magic Bytes (Hex)
             </p>
             <p className="break-all">{result.magicHex}</p>
@@ -216,7 +216,7 @@ export function FileIdentifierTool() {
               <button
                 type="button"
                 onClick={handleDownloadRenamed}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Download as .{detectedMeta.ext}
@@ -227,7 +227,7 @@ export function FileIdentifierTool() {
                 type="button"
                 disabled={repairing}
                 onClick={handleRepair}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
               >
                 <Wrench className="h-4 w-4" aria-hidden="true" />
                 {repairing ? "Repairing..." : "Repair This File"}
@@ -236,7 +236,7 @@ export function FileIdentifierTool() {
           </div>
 
           {repaired && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900/50 dark:bg-emerald-950/40">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900/50 dark:bg-emerald-950/40">
               <div className="space-y-0.5">
                 <p className="font-semibold text-emerald-900 dark:text-emerald-200">
                   Verdict: {repaired.report.status.replace("_", " ")} ({repaired.durationMs} ms)
@@ -253,7 +253,7 @@ export function FileIdentifierTool() {
                     `${file.name.replace(/\.[^.]+$/, "") || "repaired_file"}_repaired.${detectedMeta?.ext ?? "bin"}`,
                   )
                 }
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Download Repaired

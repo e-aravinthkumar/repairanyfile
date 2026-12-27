@@ -71,7 +71,7 @@ export default function BenchmarkPage() {
         <article className="mx-auto max-w-4xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -84,7 +84,7 @@ export default function BenchmarkPage() {
             </h1>
           </div>
 
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
             Unlike closed-source tools that claim &ldquo;100% recovery&rdquo;,
             RepairAnyFile ships a reproducible Rust benchmark harness:{" "}
             {BENCHMARK_ROWS.length} test cases covering {testedFormatCount} of the{" "}
@@ -101,7 +101,7 @@ export default function BenchmarkPage() {
             )}
           </p>
 
-          <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+          <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
             Last tested: December 19, 2026 • Engine: WASM v{ENGINE_VERSION}
           </p>
 
@@ -122,7 +122,7 @@ export default function BenchmarkPage() {
             {BENCHMARK_ROWS.map((row) => (
               <div
                 key={`${row.format}-${row.scenario}-mobile`}
-                className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-md border border-zinc-200 bg-white p-4 text-xs dark:border-zinc-800 dark:bg-[#111113]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <Link
@@ -143,10 +143,10 @@ export default function BenchmarkPage() {
                     {row.status}
                   </span>
                 </div>
-                <p className="mt-2 font-medium text-slate-900 dark:text-slate-100">
+                <p className="mt-2 font-medium text-zinc-900 dark:text-zinc-100">
                   {row.scenario}
                 </p>
-                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                   {row.summary}
                 </p>
               </div>
@@ -158,14 +158,14 @@ export default function BenchmarkPage() {
             tabIndex={0}
             role="region"
             aria-labelledby="benchmark-table-caption"
-            className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900"
+            className="hidden overflow-x-auto rounded-md border border-zinc-200 bg-white sm:block dark:border-zinc-800 dark:bg-[#111113]"
           >
             <table className="w-full text-left text-xs">
               <caption id="benchmark-table-caption" className="sr-only">
                 Open-source repair benchmark results: {BENCHMARK_ROWS.length} test cases across{" "}
                 {testedFormatCount} formats
               </caption>
-              <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">Format</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Corruption Scenario</th>
@@ -173,7 +173,7 @@ export default function BenchmarkPage() {
                   <th scope="col" className="px-4 py-3 font-semibold">Engine Behavior</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {BENCHMARK_ROWS.map((row) => (
                   <tr key={`${row.format}-${row.scenario}`}>
                     <th scope="row" className="px-4 py-2.5 font-mono font-semibold">
@@ -198,7 +198,7 @@ export default function BenchmarkPage() {
                         {row.status}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">
+                    <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">
                       {row.summary}
                     </td>
                   </tr>

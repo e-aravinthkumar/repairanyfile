@@ -159,10 +159,10 @@ export default function ToolsHubPage() {
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               12 Client-Side Utilities • 0 Bytes Uploaded
             </span>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl dark:text-white">
               Browser File Diagnostic &amp; Privacy Tools
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+            <p className="max-w-2xl text-sm leading-relaxed text-zinc-600 sm:text-base dark:text-zinc-300">
               Every tool below runs 100% locally in your browser using Rust/WebAssembly and WebCrypto. Inspect headers, strip EXIF GPS tags, verify checksums, and salvage damaged archives with zero server uploads.
             </p>
           </header>
@@ -174,21 +174,21 @@ export default function ToolsHubPage() {
                 <Link
                   key={tool.href}
                   href={tool.href}
-                  className="group flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500/50"
+                  className="group flex flex-col justify-between gap-4 rounded-md border border-zinc-200 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-sm dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500/50"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                         {tool.badge}
                       </span>
                     </div>
-                    <h2 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-300">
+                    <h2 className="text-base font-bold text-zinc-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-300">
                       {tool.title}
                     </h2>
-                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                       {tool.description}
                     </p>
                   </div>
@@ -203,15 +203,15 @@ export default function ToolsHubPage() {
 
           <section
             aria-labelledby="tools-how-it-works"
-            className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]"
+            className="space-y-4 rounded-md border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]"
           >
             <h2
               id="tools-how-it-works"
-              className="text-xl font-bold tracking-tight text-slate-900 dark:text-white"
+              className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white"
             >
               How These Browser Tools Work
             </h2>
-            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
               Every diagnostic, privacy, and salvage utility above executes
               entirely inside your browser tab using Rust compiled to
               WebAssembly and the native WebCrypto API. Your files stay in local
@@ -219,31 +219,31 @@ export default function ToolsHubPage() {
               retention.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
                   Diagnose First
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                   Start with the File Identifier or Structure Inspector to
                   confirm the real container format, check magic bytes, and spot
                   truncated trailers or bad checksums before modifying anything.
                 </p>
               </div>
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
                   Verify &amp; Protect
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                   Use SHA-256 and CRC32 checks to confirm downloads arrived
                   intact, inspect exact byte changes with Hex Diff, and strip
                   GPS or camera tags losslessly before sharing photos.
                 </p>
               </div>
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
                   Salvage Offline
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                   Extract surviving entries from damaged ZIP, DOCX, XLSX, or
                   PPTX archives and fix broken JSON, XML, or CSV syntax—even in
                   Airplane Mode after your first visit.

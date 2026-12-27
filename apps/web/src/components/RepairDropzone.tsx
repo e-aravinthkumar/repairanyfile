@@ -12,7 +12,7 @@ import {
   FileText,
   FileWarning,
   HardDrive,
-  Heart,
+  HeartHandshake,
   Image as ImageIcon,
   Info,
   Loader2,
@@ -38,7 +38,7 @@ import type { ClientRepairResult, QueueItem } from "@/types/repair";
 // - the repair client (spawns the Web Worker, which in turn fetches the WASM
 //   engine from /wasm/ on its first job),
 // - sample-file generators, the ZIP bundler, the preview panel, and the
-//   donation dialog.
+//   sponsorship dialog.
 const loadRepairClient = () => import("@/lib/repairClient");
 const loadSampleFiles = () => import("@/lib/sampleFiles");
 const loadZipBundle = () => import("@/lib/zipBundle");
@@ -47,8 +47,8 @@ const PreviewPanel = dynamic(
   () => import("@/components/PreviewPanel").then((mod) => mod.PreviewPanel),
   { ssr: false },
 );
-const DonationModal = dynamic(
-  () => import("@/components/DonationModal").then((mod) => mod.DonationModal),
+const SponsorDialog = dynamic(
+  () => import("@/components/SponsorDialog").then((mod) => mod.SponsorDialog),
   { ssr: false },
 );
 
@@ -139,7 +139,7 @@ export function RepairDropzone({
   const [refErrors, setRefErrors] = useState<Record<string, string | null>>({});
   const [rebuiltMoovIds, setRebuiltMoovIds] = useState<Record<string, boolean>>({});
   const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
-  const [donationContext, setDonationContext] = useState<{
+  const [sponsorContext, setSponsorContext] = useState<{
     filename: string;
     recoveredPercentage: number | null;
     durationMs: number;
@@ -292,7 +292,7 @@ export function RepairDropzone({
       result.report.status === "repaired" ||
       result.report.status === "partially_repaired";
     if (wasRecovered && !isSupporterAlready()) {
-      setDonationContext({
+      setSponsorContext({
         filename: item.file.name,
         recoveredPercentage: result.report.recoveredPercentage,
         durationMs: result.durationMs,
@@ -367,7 +367,7 @@ export function RepairDropzone({
           (sum, item) => sum + item.result!.durationMs,
           0,
         );
-        setDonationContext({
+        setSponsorContext({
           filename: "repaired_files.zip",
           recoveredPercentage: null,
           durationMs: totalDuration,
@@ -423,7 +423,7 @@ export function RepairDropzone({
           )}
         </div>
 
-        <h2 className="text-base sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
+        <h2 className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100">
           {isAnyProcessing
             ? "Repairing files locally..."
             : targetFormatName
@@ -431,21 +431,21 @@ export function RepairDropzone({
               : "Select or drop corrupted files"}
         </h2>
         {targetFormatName && accept ? (
-          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             {`Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`}
           </p>
         ) : supportedFormatsLabel ? (
           <>
             {/* The full format list wraps to many lines on phones; keep it for larger screens. */}
-            <p className="mt-1 text-xs text-slate-600 sm:hidden dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-600 sm:hidden dark:text-zinc-400">
               Any supported image, audio, video, document, or archive format.
             </p>
-            <p className="mt-2 hidden text-sm text-slate-600 sm:block dark:text-slate-400">
+            <p className="mt-2 hidden text-sm text-zinc-600 sm:block dark:text-zinc-400">
               {`${supportedFormatsLabel}.`}
             </p>
           </>
         ) : (
-          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             Any supported image, audio, video, document, or archive format.
           </p>
         )}
@@ -473,7 +473,7 @@ export function RepairDropzone({
         </div>
 
         <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-          <span className="w-full text-[11px] text-zinc-500 sm:w-auto sm:text-xs dark:text-zinc-400">
+          <span className="w-full text-xs text-zinc-500 sm:w-auto dark:text-zinc-400">
             {targetFormatName && defaultSample
               ? `No ${targetFormatName} file handy? Try a broken sample:`
               : "No file handy? Try a broken sample:"}
@@ -497,7 +497,7 @@ export function RepairDropzone({
                 disabled={loadingSample}
                 onClick={() => void enqueueSample(kind)}
                 data-sample-chip={kind}
-                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[30px] sm:text-xs ${
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[30px] ${
                   defaultSample === kind
                     ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
                     : "border-zinc-200 bg-transparent text-zinc-700 hover:border-emerald-500 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
@@ -537,15 +537,15 @@ export function RepairDropzone({
         )}
 
         <div className="mt-4 sm:mt-5 flex flex-col items-center gap-1.5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-medium text-slate-700 sm:px-3.5 sm:py-1.5 sm:text-xs dark:text-slate-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 sm:px-3.5 sm:py-1.5 dark:text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4 dark:text-emerald-400" aria-hidden="true" />
             <span>Rust + WebAssembly • 0 bytes uploaded</span>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Large files over 150 MB may run slowly on mobile.
           </p>
-          <details className="group text-[11px] text-slate-500 dark:text-slate-400">
-            <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-slate-700 dark:hover:text-slate-200">
+          <details className="group text-xs text-zinc-500 dark:text-zinc-400">
+            <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200">
               How large files are handled
             </summary>
             <p className="mt-1 max-w-sm">
@@ -561,7 +561,7 @@ export function RepairDropzone({
         <div ref={resultsRef} className="mt-6 scroll-mt-20 space-y-4">
           <AnimatePresence initial={false}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               {queue.length} file{queue.length === 1 ? "" : "s"} in session
             </p>
             <div className="flex items-center gap-2">
@@ -595,7 +595,7 @@ export function RepairDropzone({
                   setZipError(null);
                   setStatusAnnouncement("Cleared session results.");
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
@@ -646,14 +646,14 @@ export function RepairDropzone({
                     </div>
                   </div>
                   {item.status === "processing" && (
-                    <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                    <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                      <li className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                         1. Reading Local Bytes
                       </li>
-                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                      <li className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                         2. Rebuilding Structure
                       </li>
-                      <li className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+                      <li className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
                         3. Verifying Decode
                       </li>
                     </ol>
@@ -756,10 +756,10 @@ export function RepairDropzone({
                       />
                     )}
                     <div className="min-w-0">
-                      <h3 className="min-w-0 break-all font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="min-w-0 break-all font-semibold text-zinc-900 dark:text-zinc-100">
                         {item.file.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Format:{" "}
                         <span className="font-mono uppercase">
                           {report.detectedFormat}
@@ -828,7 +828,7 @@ export function RepairDropzone({
                         setQueue((prev) => prev.filter((q) => q.id !== item.id))
                       }
                       aria-label={`Remove ${item.file.name} from session`}
-                      className="rounded-md border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      className="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -922,7 +922,7 @@ export function RepairDropzone({
                         />
                         <span
                           aria-hidden="true"
-                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white peer-hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white peer-hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
                             isAttachingRef ? "opacity-60" : ""
                           }`}
                         >
@@ -942,7 +942,7 @@ export function RepairDropzone({
                     {refError && (
                       <p
                         role="alert"
-                        className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                        className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
                       >
                         {refError}
                       </p>
@@ -999,7 +999,7 @@ export function RepairDropzone({
                             // Ignore clipboard errors
                           }
                         }}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                       >
                         <Copy className="h-3 w-3" aria-hidden="true" />
                         Copy Log
@@ -1010,7 +1010,7 @@ export function RepairDropzone({
                         <p className="font-semibold text-amber-800 dark:text-amber-300">
                           Issues Detected
                         </p>
-                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                           {report.issuesFound.map((issue) => (
                             <li key={issue}>{renderInlineCode(issue)}</li>
                           ))}
@@ -1022,7 +1022,7 @@ export function RepairDropzone({
                         <p className="font-semibold text-emerald-800 dark:text-emerald-300">
                           Actions Taken
                         </p>
-                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                           {report.actionsTaken.map((action) => (
                             <li key={action}>{renderInlineCode(action)}</li>
                           ))}
@@ -1043,24 +1043,23 @@ export function RepairDropzone({
                 )}
 
                 {showSupportBanner && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                    <span className="text-emerald-900 dark:text-emerald-200">
-                      Saved your file locally with zero uploads. Want to help keep
-                      RepairAnyFile free?
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white px-4 py-3 text-xs dark:border-zinc-800 dark:border-l-emerald-500 dark:bg-[#111113]">
+                    <span className="text-zinc-700 dark:text-zinc-300">
+                      Recovered locally with 0 bytes uploaded. Optional sponsorship helps keep RepairAnyFile free.
                     </span>
                     <button
                       type="button"
                       onClick={() =>
-                        setDonationContext({
+                        setSponsorContext({
                           filename: item.file.name,
                           recoveredPercentage: report.recoveredPercentage,
                           durationMs: result.durationMs,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                      className="press-card inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
-                      <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-                      Support Project
+                      <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                      Sponsor
                     </button>
                   </div>
                 )}
@@ -1069,11 +1068,11 @@ export function RepairDropzone({
           })}
           </AnimatePresence>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-[#111113]/50">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
             >
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               + Repair Another File
@@ -1104,13 +1103,13 @@ export function RepairDropzone({
         </div>
       )}
 
-      {donationContext && (
-        <DonationModal
+      {sponsorContext && (
+        <SponsorDialog
           open={true}
-          onClose={() => setDonationContext(null)}
-          filename={donationContext.filename}
-          recoveredPercentage={donationContext.recoveredPercentage}
-          durationMs={donationContext.durationMs}
+          onClose={() => setSponsorContext(null)}
+          filename={sponsorContext.filename}
+          recoveredPercentage={sponsorContext.recoveredPercentage}
+          durationMs={sponsorContext.durationMs}
         />
       )}
     </section>

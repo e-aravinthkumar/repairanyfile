@@ -16,4 +16,8 @@ apps/web/public/wasm/
 # OS / Editor
 .DS_Store
 *.log
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/impeccable/
+.impeccable/config.local.json
