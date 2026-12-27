@@ -12,7 +12,7 @@ import {
   FileText,
   FileWarning,
   HardDrive,
-  Heart,
+  HeartHandshake,
   Image as ImageIcon,
   Info,
   Loader2,
@@ -1043,10 +1043,9 @@ export function RepairDropzone({
                 )}
 
                 {showSupportBanner && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                    <span className="text-emerald-900 dark:text-emerald-200">
-                      Saved your file locally with zero uploads. Want to help keep
-                      RepairAnyFile free?
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 border-l-4 border-l-emerald-500 bg-white px-4 py-3 text-xs dark:border-zinc-800 dark:border-l-emerald-500 dark:bg-[#111113]">
+                    <span className="text-zinc-700 dark:text-zinc-300">
+                      Recovered locally with 0 bytes uploaded. Optional sponsorship helps keep RepairAnyFile free.
                     </span>
                     <button
                       type="button"
@@ -1057,10 +1056,10 @@ export function RepairDropzone({
                           durationMs: result.durationMs,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                      className="press-card inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
-                      <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-                      Support Project
+                      <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                      Sponsor
                     </button>
                   </div>
                 )}
