@@ -21,7 +21,7 @@ export default function VerifyPage() {
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -34,13 +34,13 @@ export default function VerifyPage() {
             </h1>
           </div>
 
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
             Don&apos;t take our word for it—you can prove in under 30 seconds that
             RepairAnyFile never sends your files to any server.
           </p>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <div className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-white">
               <Network className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
               <h2>Method 1: Check Browser DevTools Network Tab</h2>
             </div>
@@ -66,8 +66,8 @@ export default function VerifyPage() {
             </ol>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <div className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-white">
               <WifiOff className="h-5 w-5 text-emerald-600" aria-hidden="true" />
               <h2>Method 2: Test Completely Offline (Airplane Mode)</h2>
             </div>
@@ -84,8 +84,8 @@ export default function VerifyPage() {
             </ol>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
               Method 3: Inspect the Content Security Policy &amp; Service Worker
             </h2>
             <p>
@@ -108,7 +108,7 @@ export default function VerifyPage() {
             </p>
           </section>
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+          <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
             <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
               Inspect a file&apos;s raw header bytes locally
             </p>
@@ -124,7 +124,7 @@ export default function VerifyPage() {
             </Link>
           </div>
 
-          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
+          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
             <Link href="/privacy" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
               Privacy Policy
             </Link>

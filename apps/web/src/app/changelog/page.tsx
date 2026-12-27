@@ -25,7 +25,7 @@ export default function ChangelogPage() {
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -38,9 +38,9 @@ export default function ChangelogPage() {
             </h1>
           </div>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 Reject Noise &amp; All-Zero Inputs, MP4 Copy, MSRV Pin &amp; Tighter CSP (Dec 23, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -63,9 +63,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 Desktop-Decoder &amp; QA Engine Fixes, Copy Polish &amp; A11y (Dec 22, 2026)
               </h2>
             </div>
@@ -94,9 +94,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 MP3 VBR Rebuild, Large Video Streaming, Format Parity, A11y &amp; SEO Audit (Dec 21, 2026)
               </h2>
             </div>
@@ -133,9 +133,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 Workbench UI Redesign, ⌘K Search, Offline PWA &amp; Wave 3 SEO (Dec 19, 2026)
               </h2>
             </div>
@@ -167,9 +167,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.3.0 — 7 New Formats: AVI, M4A, EPUB, HEIC, PSD, DNG &amp; AI + SEO Sprint (Dec 19, 2026)
               </h2>
             </div>
@@ -209,9 +209,9 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.2.0 — Deep Recovery, File Inspector &amp; UX Polish (Dec 12, 2026)
               </h2>
             </div>
@@ -252,12 +252,12 @@ export default function ChangelogPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 WASM v0.1.0 — Public Launch
               </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                 Dec 6, 2026
               </span>
             </div>

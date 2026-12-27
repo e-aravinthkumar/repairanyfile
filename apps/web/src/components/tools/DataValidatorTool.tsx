@@ -129,16 +129,16 @@ export function DataValidatorTool() {
       </div>
 
       {result && file && (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <FileCode2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-                <h2 className="break-all text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="break-all text-lg font-bold text-zinc-900 dark:text-white">
                   {file.name}
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {result.report.detectedFormat.toUpperCase()} • {result.report.status.replace("_", " ")} • {result.durationMs} ms
               </p>
             </div>
@@ -147,7 +147,7 @@ export function DataValidatorTool() {
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                   {copied ? "Copied" : "Copy Clean Output"}
@@ -155,7 +155,7 @@ export function DataValidatorTool() {
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Download Clean File
@@ -164,7 +164,7 @@ export function DataValidatorTool() {
             )}
           </div>
 
-          <p className="text-sm text-slate-700 dark:text-slate-300">
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
             {result.report.plainSummary}
           </p>
 
@@ -173,7 +173,7 @@ export function DataValidatorTool() {
               tabIndex={0}
               role="region"
               aria-label="Cleaned data output preview"
-              className="max-h-96 overflow-auto rounded-xl bg-slate-950 p-4 font-mono text-xs text-emerald-200"
+              className="max-h-96 overflow-auto rounded-md bg-slate-950 p-4 font-mono text-xs text-emerald-200"
             >
               {previewText}
               {previewTruncated ? "\n\n... (preview truncated; download for full file)" : ""}

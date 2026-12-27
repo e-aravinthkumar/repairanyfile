@@ -137,13 +137,13 @@ export function ExifPrivacyTool() {
       </div>
 
       {metadata && file && (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              <h2 className="break-all text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="break-all text-lg font-bold text-zinc-900 dark:text-white">
                 {file.name}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 Format: {metadata.detectedFormat.toUpperCase()} • {metadata.strippableSegments} metadata segment(s) • {metadata.durationMs} ms
               </p>
             </div>
@@ -168,7 +168,7 @@ export function ExifPrivacyTool() {
           {metadata.scanTruncated && (
             <p
               role="alert"
-              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+              className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
             >
               This file exceeds 32 MB — only the first 32 MB was scanned for preview. Trailing EXIF/XMP/text chunks may still be present after byte 32 MB.
             </p>
@@ -177,7 +177,7 @@ export function ExifPrivacyTool() {
           {isTruncatedWebp && (
             <p
               role="alert"
-              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+              className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
             >
               This WebP file is truncated ({metadata.sizeBytes} bytes) and contains no readable RIFF chunks after the 12-byte header.
             </p>
@@ -188,29 +188,29 @@ export function ExifPrivacyTool() {
               tabIndex={0}
               role="region"
               aria-label="Extracted EXIF and metadata tags"
-              className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
+              className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800"
             >
               <table className="w-full text-left text-xs">
                 <caption className="sr-only">
                   Metadata tags extracted from {file.name}
                 </caption>
-                <thead className="bg-slate-50 text-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+                <thead className="bg-zinc-50 text-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300">
                   <tr>
                     <th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">Group</th>
                     <th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">Tag</th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">Value</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                   {metadata.items.map((item, idx) => (
                     <tr key={`${item.group}-${item.tag}-${idx}`}>
-                      <td className="px-3 py-2 font-medium text-slate-700 whitespace-nowrap dark:text-slate-300">
+                      <td className="px-3 py-2 font-medium text-zinc-700 whitespace-nowrap dark:text-zinc-300">
                         {item.group}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-900 whitespace-nowrap dark:text-white">
+                      <td className="px-3 py-2 font-mono text-zinc-900 whitespace-nowrap dark:text-white">
                         {item.tag}
                       </td>
-                      <td className="break-all px-3 py-2 text-slate-700 dark:text-slate-300">
+                      <td className="break-all px-3 py-2 text-zinc-700 dark:text-zinc-300">
                         {item.value}
                       </td>
                     </tr>
@@ -219,7 +219,7 @@ export function ExifPrivacyTool() {
               </table>
             </div>
           ) : (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+            <p className="rounded-md bg-zinc-50 p-4 text-sm text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-300">
               No readable EXIF, XMP, or PNG text metadata tags were found in the scanned bytes.
             </p>
           )}
@@ -230,7 +230,7 @@ export function ExifPrivacyTool() {
                 type="button"
                 disabled={stripping}
                 onClick={handleStrip}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 {stripping ? "Stripping Metadata..." : "Strip Metadata & Download Clean Copy"}
@@ -239,7 +239,7 @@ export function ExifPrivacyTool() {
           )}
 
           {stripped && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900/50 dark:bg-emerald-950/40">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900/50 dark:bg-emerald-950/40">
               <div>
                 <p className="font-semibold text-emerald-900 dark:text-emerald-200">
                   Removed {stripped.removedSegments} metadata segment(s) losslessly
@@ -255,7 +255,7 @@ export function ExifPrivacyTool() {
                   const stem = file.name.replace(/\.[^.]+$/, "") || "photo";
                   downloadBlob(stripped.strippedBlob, `${stem}_clean.${ext}`);
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Download Clean Photo

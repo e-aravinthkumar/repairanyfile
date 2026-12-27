@@ -10,7 +10,7 @@ export function renderInlineCode(text: string): ReactNode {
     part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
       <code
         key={i}
-        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+        className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[0.85em] text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
       >
         {part.slice(1, -1)}
       </code>

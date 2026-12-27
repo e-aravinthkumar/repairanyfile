@@ -239,13 +239,13 @@ export function PdfPrivacyTool() {
       />
 
       {result && (
-        <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="space-y-5 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
                 {result.filename}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 PDF {result.version} • {(result.size / 1024).toFixed(1)} KB • ~{result.pageCountEstimate} page object(s)
               </p>
             </div>
@@ -253,7 +253,7 @@ export function PdfPrivacyTool() {
               <button
                 type="button"
                 onClick={handleDownloadCleaned}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Download Metadata-Cleaned PDF
@@ -262,26 +262,26 @@ export function PdfPrivacyTool() {
           </div>
 
           <div className="grid gap-2 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Encryption</div>
-              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Encryption</div>
+              <div className="mt-0.5 font-semibold text-zinc-900 dark:text-white">
                 {result.encrypted ? "Encrypted" : "None"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">XRef Format</div>
-              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">XRef Format</div>
+              <div className="mt-0.5 font-semibold text-zinc-900 dark:text-white">
                 {result.hasXrefStream ? "PDF 1.5+ /XRef" : result.hasXrefTable ? "Classic xref" : "Missing"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">Object Streams</div>
-              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">Object Streams</div>
+              <div className="mt-0.5 font-semibold text-zinc-900 dark:text-white">
                 {result.hasObjStm ? "Present (/ObjStm)" : "None"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="text-slate-500 dark:text-slate-400">%%EOF Trailer</div>
+            <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div className="text-zinc-500 dark:text-zinc-400">%%EOF Trailer</div>
               <div className={`mt-0.5 font-semibold ${result.hasEof ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
                 {result.hasEof ? "Valid" : "Missing"}
               </div>
@@ -291,7 +291,7 @@ export function PdfPrivacyTool() {
           {(result.hasSignature || result.hasXmp || result.hasObjStm || result.hasIncrementalSaves) && (
             <div
               role="alert"
-              className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+              className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <p className="font-semibold">
                 In-place cleaning may be incomplete or affect verification for this PDF
@@ -325,25 +325,25 @@ export function PdfPrivacyTool() {
           )}
 
           <div className="space-y-2">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900 dark:text-white">
               <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               Detected /Info Metadata ({result.infoItems.length} occurrence{result.infoItems.length === 1 ? "" : "s"})
             </h3>
             {result.infoItems.length === 0 ? (
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 No plaintext or hex-encoded /Info fields (Author, Creator, Producer, Title, Dates) were detected.
               </p>
             ) : (
-              <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-xs dark:divide-slate-800 dark:border-slate-800">
+              <dl className="divide-y divide-zinc-100 rounded-md border border-zinc-200 text-xs dark:divide-zinc-800 dark:border-zinc-800">
                 {result.infoItems.map((item) => (
                   <div key={`${item.key}-${item.start}`} className="grid grid-cols-3 gap-2 px-3 py-2">
-                    <dt className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                    <dt className="font-mono font-semibold text-zinc-700 dark:text-zinc-300">
                       /{item.key}{" "}
-                      <span className="font-sans text-[10px] font-normal text-slate-400">
+                      <span className="font-sans text-[10px] font-normal text-zinc-400">
                         ({item.kind})
                       </span>
                     </dt>
-                    <dd className="col-span-2 break-all text-slate-600 dark:text-slate-400">
+                    <dd className="col-span-2 break-all text-zinc-600 dark:text-zinc-400">
                       {item.value || "(empty)"}
                     </dd>
                   </div>

@@ -283,7 +283,7 @@ export function CorruptionScannerTool() {
           setDragging(false);
         }}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8 ${
+        className={`flex flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed p-6 text-center transition sm:p-8 ${
           dragging
             ? "border-emerald-500 bg-emerald-500/10"
             : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-[#111113]"
@@ -291,10 +291,10 @@ export function CorruptionScannerTool() {
       >
         <Upload className="h-7 w-7 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         <div className="space-y-1">
-          <p className="text-sm font-medium text-slate-900 dark:text-white">
+          <p className="text-sm font-medium text-zinc-900 dark:text-white">
             Drop multiple files to scan for zero-byte &amp; header corruption
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Reads only head/middle/tail 64 KB slices via File.slice() — fast even on large folders and 100% local.
           </p>
         </div>
@@ -312,7 +312,7 @@ export function CorruptionScannerTool() {
           />
           <label
             htmlFor={inputId}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 peer-disabled:opacity-60 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 peer-disabled:opacity-60 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2"
           >
             {scanning ? "Scanning locally..." : "Select Files to Scan"}
           </label>
@@ -320,7 +320,7 @@ export function CorruptionScannerTool() {
       </div>
 
       {rows.length > 0 && (
-        <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="space-y-3 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2 text-xs font-semibold">
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -337,7 +337,7 @@ export function CorruptionScannerTool() {
               <button
                 type="button"
                 onClick={exportCsv}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Export CSV
@@ -345,7 +345,7 @@ export function CorruptionScannerTool() {
               <button
                 type="button"
                 onClick={() => setRows([])}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-rose-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
@@ -355,7 +355,7 @@ export function CorruptionScannerTool() {
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left text-xs">
-              <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                 <tr>
                   <th className="py-2 pr-3 font-semibold">Status</th>
                   <th className="py-2 pr-3 font-semibold">File</th>
@@ -365,7 +365,7 @@ export function CorruptionScannerTool() {
                   <th className="py-2 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2.5 pr-3">
@@ -377,16 +377,16 @@ export function CorruptionScannerTool() {
                         <XCircle className="h-4 w-4 text-rose-600" aria-label="Corrupt" />
                       )}
                     </td>
-                    <td className="max-w-[180px] truncate py-2.5 pr-3 font-mono text-slate-900 dark:text-slate-100" title={r.name}>
+                    <td className="max-w-[180px] truncate py-2.5 pr-3 font-mono text-zinc-900 dark:text-zinc-100" title={r.name}>
                       {r.name}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-600 dark:text-slate-400">
+                    <td className="py-2.5 pr-3 font-mono text-zinc-600 dark:text-zinc-400">
                       {formatBytes(r.size)}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-600 dark:text-slate-400">
+                    <td className="py-2.5 pr-3 font-mono text-zinc-600 dark:text-zinc-400">
                       {r.zeroPercent}%
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-700 dark:text-slate-300">
+                    <td className="py-2.5 pr-3 text-zinc-700 dark:text-zinc-300">
                       {r.summary}
                     </td>
                     <td className="py-2.5">
@@ -398,7 +398,7 @@ export function CorruptionScannerTool() {
                           Repair
                         </Link>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-zinc-400">—</span>
                       )}
                     </td>
                   </tr>

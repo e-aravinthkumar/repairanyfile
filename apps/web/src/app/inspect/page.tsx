@@ -22,7 +22,7 @@ export default function InspectPage() {
         <div className="mx-auto max-w-4xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -37,8 +37,8 @@ export default function InspectPage() {
 
           <FileInspector />
 
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               What the File Structure Inspector Checks
             </h2>
             <p>
@@ -47,21 +47,21 @@ export default function InspectPage() {
               never modifies your file on disk and never uploads a single byte.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+                <h3 className="font-semibold text-zinc-900 dark:text-white">
                   Images (JPEG, PNG, WebP, GIF, BMP, TIFF)
                 </h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   Verifies magic bytes, JPEG markers (SOI, APP1, DQT, DHT, SOS,
                   EOI), PNG chunk CRCs and IHDR dimensions, RIFF chunk sizes,
                   and GIF trailers.
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+                <h3 className="font-semibold text-zinc-900 dark:text-white">
                   Audio &amp; Video (WAV, MP3, MP4, MOV, AVI)
                 </h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   Lists RIFF/WAVE and AVI chunks, checks MP4/MOV/M4A{" "}
                   <code className="font-mono text-xs">ftyp</code>,{" "}
                   <code className="font-mono text-xs">mdat</code>, and{" "}
@@ -69,29 +69,29 @@ export default function InspectPage() {
                   validates MP3 frame headers.
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+                <h3 className="font-semibold text-zinc-900 dark:text-white">
                   Documents &amp; Archives (PDF, ZIP, DOCX, XLSX)
                 </h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   Checks <code className="font-mono text-xs">%PDF-</code>{" "}
                   headers, <code className="font-mono text-xs">xref</code> and{" "}
                   <code className="font-mono text-xs">%%EOF</code> markers, ZIP
                   local headers, and Central Directory / EOCD records.
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-md border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+                <h3 className="font-semibold text-zinc-900 dark:text-white">
                   Structured Data &amp; Databases
                 </h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   Reports SQLite 100-byte header geometry (page size and page
                   count) and diagnoses structural syntax issues in JSON, XML,
                   SVG, and CSV files.
                 </p>
               </div>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Ready to repair? Head back to the{" "}
               <Link
                 href="/#supported-formats"

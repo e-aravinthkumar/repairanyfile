@@ -54,7 +54,7 @@ export function FileAnatomyDiagram() {
   return (
     <figure
       aria-label="Diagram showing that corruption usually affects only the small header or index, leaving your data intact"
-      className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]"
+      className="space-y-4 rounded-md border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-[#111113]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -93,7 +93,7 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("header")}
           onMouseEnter={() => setSelected("header")}
-          className={`sm:col-span-3 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`sm:col-span-3 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             selected === "header"
               ? "border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/20"
               : "border-zinc-200 bg-zinc-50 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60"
@@ -111,7 +111,7 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("index")}
           onMouseEnter={() => setSelected("index")}
-          className={`relative overflow-hidden sm:col-span-3 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`relative overflow-hidden sm:col-span-3 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             simState === "repaired"
               ? "border-emerald-500 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
               : "border-dashed border-rose-500 bg-rose-500/10 text-rose-900 dark:text-rose-200"
@@ -135,7 +135,7 @@ export function FileAnatomyDiagram() {
           type="button"
           onClick={() => setSelected("payload")}
           onMouseEnter={() => setSelected("payload")}
-          className={`sm:col-span-6 flex flex-col items-start justify-center rounded-xl border p-3 text-left transition-all ${
+          className={`sm:col-span-6 flex flex-col items-start justify-center rounded-md border p-3 text-left transition-all ${
             selected === "payload"
               ? "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20"
               : "border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-500/60"
@@ -151,7 +151,7 @@ export function FileAnatomyDiagram() {
       </div>
 
       {/* Explanation Card */}
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+      <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-zinc-950 dark:text-zinc-50">
             {active.label}
@@ -179,7 +179,7 @@ export function WhereFileGoesDiagram() {
   return (
     <figure className="grid gap-4 md:grid-cols-2">
       {/* Local WebAssembly Flow */}
-      <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5 dark:bg-emerald-950/20">
+      <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-5 dark:bg-emerald-950/20">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -235,7 +235,7 @@ export function WhereFileGoesDiagram() {
       </div>
 
       {/* Typical Cloud Uploader Flow */}
-      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+      <div className="space-y-3 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CloudOff className="h-4 w-4 text-rose-500" aria-hidden="true" />

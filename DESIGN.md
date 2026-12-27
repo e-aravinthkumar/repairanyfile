@@ -64,7 +64,7 @@ Self-hosted via `@fontsource` (zero Google Fonts runtime requests, privacy-first
 
 ## 4. Brand Mark ("Mended Page")
 
-Source of truth: [`apps/web/src/components/BrandLogo.tsx`](apps/web/src/components/BrandLogo.tsx) (mirrors `src/app/icon.svg`).
+Source of truth: [`apps/web/src/components/BrandLogo.tsx`](apps/web/src/components/BrandLogo.tsx) (mirrors `apps/web/src/app/icon.svg`).
 
 - Rounded-square container: `viewBox="0 0 256 256"`, `rx="56"`, fill `#059669`.
 - Inner white folded page (`#FFFFFF`, `fillRule="evenodd"`) scaled to `0.76` centered inside the tile, with a negative-space checkmark cut cleanly through the page body.

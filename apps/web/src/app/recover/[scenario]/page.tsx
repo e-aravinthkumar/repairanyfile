@@ -79,13 +79,13 @@ export default async function RecoverScenarioPage({
         <div className="mx-auto max-w-4xl space-y-10">
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
           >
             <Link href="/" className="hover:text-emerald-700 hover:underline dark:hover:text-emerald-300">
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span aria-current="page" className="font-medium text-slate-900 dark:text-white">
+            <span aria-current="page" className="font-medium text-zinc-900 dark:text-white">
               {entry.headline}
             </span>
           </nav>
@@ -95,10 +95,10 @@ export default async function RecoverScenarioPage({
               <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
               Local Recovery Workflow • 0 Bytes Uploaded
             </span>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl dark:text-white">
               {entry.headline}
             </h1>
-            <p className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <p className="rounded-md border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
               <strong>Scenario:</strong> {renderInlineCode(entry.situation)}
             </p>
           </header>
@@ -109,48 +109,48 @@ export default async function RecoverScenarioPage({
             }
           />
 
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
             <div className="space-y-1">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 {entry.recommendedTool.label}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {renderInlineCode(entry.recommendedTool.description)}
               </p>
             </div>
             <Link
               href={entry.recommendedTool.href}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-zinc-300 bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
             >
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               Open Tool
             </Link>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
               Why Files Break in This Scenario
             </h2>
             <p>{renderInlineCode(entry.intro)}</p>
-            <p className="font-medium text-slate-900 dark:text-white">
+            <p className="font-medium text-zinc-900 dark:text-white">
               How RepairAnyFile handles it: {renderInlineCode(entry.howWeFixIt)}
             </p>
           </section>
 
           <section className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+            <div className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#111113]">
+              <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-white">
                 <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
                 Common Causes
               </h2>
-              <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="list-disc space-y-2 pl-5 text-sm text-zinc-700 dark:text-zinc-300">
                 {entry.causes.map((cause) => (
                   <li key={cause}>{renderInlineCode(cause)}</li>
                 ))}
               </ul>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-6 dark:border-rose-900/50 dark:bg-rose-950/20">
+            <div className="space-y-3 rounded-md border border-rose-200 bg-rose-50/50 p-6 dark:border-rose-900/50 dark:bg-rose-950/20">
               <h2 className="flex items-center gap-2 text-base font-bold text-rose-900 dark:text-rose-200">
                 <XCircle className="h-4 w-4 text-rose-600" aria-hidden="true" />
                 Honest Recovery Limits
@@ -164,23 +164,23 @@ export default async function RecoverScenarioPage({
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
               Step-by-Step Recovery
             </h2>
             <ol className="space-y-3">
               {entry.steps.map((step, i) => (
                 <li
                   key={step.title}
-                  className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                  className="flex gap-3 rounded-md border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#111113]"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                     {i + 1}
                   </span>
                   <div className="space-y-1">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                       {renderInlineCode(step.title)}
                     </h3>
-                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
                       {renderInlineCode(step.detail)}
                     </p>
                   </div>
@@ -191,7 +191,7 @@ export default async function RecoverScenarioPage({
 
           {relatedFormats.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
                 Supported Format Repair Tools
               </h2>
               <div className="flex flex-wrap gap-2">
@@ -199,7 +199,7 @@ export default async function RecoverScenarioPage({
                   <Link
                     key={fmt.slug}
                     href={`/repair/${fmt.slug}`}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                     Repair {fmt.name}
@@ -210,19 +210,19 @@ export default async function RecoverScenarioPage({
           )}
 
           <section className="space-y-3">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
               Frequently Asked Questions
             </h2>
             <div className="space-y-2">
               {entry.faqs.map((item) => (
                 <details
                   key={item.question}
-                  className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-md border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#111113]"
                 >
-                  <summary className="cursor-pointer list-none font-semibold text-slate-900 marker:hidden dark:text-white">
+                  <summary className="cursor-pointer list-none font-semibold text-zinc-900 marker:hidden dark:text-white">
                     {renderInlineCode(item.question)}
                   </summary>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
                     {renderInlineCode(item.answer)}
                   </p>
                 </details>
@@ -231,7 +231,7 @@ export default async function RecoverScenarioPage({
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
               Other Recovery Scenarios
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -239,7 +239,7 @@ export default async function RecoverScenarioPage({
                 <Link
                   key={other.slug}
                   href={`/recover/${other.slug}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white p-4 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200"
                 >
                   <span>{other.headline}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

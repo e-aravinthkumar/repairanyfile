@@ -23,7 +23,7 @@ export default function AboutPage() {
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -36,8 +36,8 @@ export default function AboutPage() {
             </h1>
           </div>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               Why RepairAnyFile Exists
             </h2>
             <p>
@@ -49,8 +49,8 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               Maintainer &amp; Open-Source License
             </h2>
             <p>
@@ -71,14 +71,14 @@ export default function AboutPage() {
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-emerald-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 font-medium text-zinc-700 hover:text-emerald-700 dark:text-zinc-200"
               >
                 <Code2 className="h-4 w-4" aria-hidden="true" />
                 GitHub Repository
               </a>
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-emerald-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 font-medium text-zinc-700 hover:text-emerald-700 dark:text-zinc-200"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
                 {SUPPORT_EMAIL}
@@ -86,8 +86,8 @@ export default function AboutPage() {
             </div>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               How It Works Under the Hood
             </h2>
             <p>
@@ -108,8 +108,8 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               Honest Limits
             </h2>
             <p>
@@ -123,7 +123,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
+          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
             <Link href="/verify" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
               Verify 0 Bytes Uploaded
             </Link>

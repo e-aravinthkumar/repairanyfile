@@ -51,7 +51,7 @@ export function MobileNav() {
             (e.nativeEvent as ToggleEvent).newState === "open";
           setOpen(nextOpen);
         }}
-        className="m-0 inset-auto right-4 top-[4.25rem] w-60 max-w-[calc(100vw-2rem)] space-y-0.5 rounded-xl border border-zinc-200 bg-white p-2 text-zinc-700 shadow-lg backdrop:bg-zinc-950/30 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200"
+        className="m-0 inset-auto right-4 top-[4.25rem] w-60 max-w-[calc(100vw-2rem)] space-y-0.5 rounded-md border border-zinc-200 bg-white p-2 text-zinc-700 shadow-lg backdrop:bg-zinc-950/30 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200"
       >
         {NAV_LINKS.map((item) => (
           <li key={item.href}>

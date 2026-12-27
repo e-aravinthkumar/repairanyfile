@@ -423,7 +423,7 @@ export function RepairDropzone({
           )}
         </div>
 
-        <h2 className="text-base sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
+        <h2 className="text-base sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100">
           {isAnyProcessing
             ? "Repairing files locally..."
             : targetFormatName
@@ -431,21 +431,21 @@ export function RepairDropzone({
               : "Select or drop corrupted files"}
         </h2>
         {targetFormatName && accept ? (
-          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             {`Accepts ${accept} files (or any supported format). Runs 100% locally in your browser.`}
           </p>
         ) : supportedFormatsLabel ? (
           <>
             {/* The full format list wraps to many lines on phones; keep it for larger screens. */}
-            <p className="mt-1 text-xs text-slate-600 sm:hidden dark:text-slate-400">
+            <p className="mt-1 text-xs text-zinc-600 sm:hidden dark:text-zinc-400">
               Any supported image, audio, video, document, or archive format.
             </p>
-            <p className="mt-2 hidden text-sm text-slate-600 sm:block dark:text-slate-400">
+            <p className="mt-2 hidden text-sm text-zinc-600 sm:block dark:text-zinc-400">
               {`${supportedFormatsLabel}.`}
             </p>
           </>
         ) : (
-          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             Any supported image, audio, video, document, or archive format.
           </p>
         )}
@@ -537,15 +537,15 @@ export function RepairDropzone({
         )}
 
         <div className="mt-4 sm:mt-5 flex flex-col items-center gap-1.5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-[11px] font-medium text-slate-700 sm:px-3.5 sm:py-1.5 sm:text-xs dark:text-slate-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-[11px] font-medium text-zinc-700 sm:px-3.5 sm:py-1.5 sm:text-xs dark:text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4 dark:text-emerald-400" aria-hidden="true" />
             <span>Rust + WebAssembly • 0 bytes uploaded</span>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
             Large files over 150 MB may run slowly on mobile.
           </p>
-          <details className="group text-[11px] text-slate-500 dark:text-slate-400">
-            <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-slate-700 dark:hover:text-slate-200">
+          <details className="group text-[11px] text-zinc-500 dark:text-zinc-400">
+            <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200">
               How large files are handled
             </summary>
             <p className="mt-1 max-w-sm">
@@ -561,7 +561,7 @@ export function RepairDropzone({
         <div ref={resultsRef} className="mt-6 scroll-mt-20 space-y-4">
           <AnimatePresence initial={false}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               {queue.length} file{queue.length === 1 ? "" : "s"} in session
             </p>
             <div className="flex items-center gap-2">
@@ -595,7 +595,7 @@ export function RepairDropzone({
                   setZipError(null);
                   setStatusAnnouncement("Cleared session results.");
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
@@ -756,10 +756,10 @@ export function RepairDropzone({
                       />
                     )}
                     <div className="min-w-0">
-                      <h3 className="min-w-0 break-all font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="min-w-0 break-all font-semibold text-zinc-900 dark:text-zinc-100">
                         {item.file.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Format:{" "}
                         <span className="font-mono uppercase">
                           {report.detectedFormat}
@@ -828,7 +828,7 @@ export function RepairDropzone({
                         setQueue((prev) => prev.filter((q) => q.id !== item.id))
                       }
                       aria-label={`Remove ${item.file.name} from session`}
-                      className="rounded-md border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      className="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1010,7 +1010,7 @@ export function RepairDropzone({
                         <p className="font-semibold text-amber-800 dark:text-amber-300">
                           Issues Detected
                         </p>
-                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                           {report.issuesFound.map((issue) => (
                             <li key={issue}>{renderInlineCode(issue)}</li>
                           ))}
@@ -1022,7 +1022,7 @@ export function RepairDropzone({
                         <p className="font-semibold text-emerald-800 dark:text-emerald-300">
                           Actions Taken
                         </p>
-                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                           {report.actionsTaken.map((action) => (
                             <li key={action}>{renderInlineCode(action)}</li>
                           ))}
@@ -1069,11 +1069,11 @@ export function RepairDropzone({
           })}
           </AnimatePresence>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-[#111113]/50">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
             >
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               + Repair Another File

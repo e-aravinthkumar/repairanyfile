@@ -22,7 +22,7 @@ export default function TermsPage() {
         <article className="mx-auto max-w-3xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -33,12 +33,12 @@ export default function TermsPage() {
             <h1 className="text-3xl font-bold tracking-tight">Terms of Use</h1>
           </div>
 
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Last updated: December 13, 2026
           </p>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               1. Keep a Backup of Your Original File
             </h2>
             <p>
@@ -48,8 +48,8 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               2. No Warranty (MIT License)
             </h2>
             <p>
@@ -60,8 +60,8 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               3. Voluntary Support, Refunds &amp; Digital Delivery
             </h2>
             <p>
@@ -85,8 +85,8 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               4. Developer Contact
             </h2>
             <p>
@@ -101,7 +101,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-slate-600 dark:text-slate-400">
+          <nav aria-label="Related trust and legal pages" className="flex flex-wrap gap-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
             <Link href="/privacy" className="font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400">
               Privacy Policy
             </Link>

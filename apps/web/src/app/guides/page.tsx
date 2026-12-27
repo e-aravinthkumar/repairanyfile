@@ -23,7 +23,7 @@ export default function GuidesIndexPage() {
         <div className="mx-auto max-w-4xl space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to RepairAnyFile
@@ -41,7 +41,7 @@ export default function GuidesIndexPage() {
               <Link
                 key={guide.slug}
                 href={`/guides/${guide.slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-900"
+                className="group flex flex-col justify-between rounded-md border border-zinc-200 bg-white p-5 transition-colors hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113]"
               >
                 <div>
                   <span className="font-mono text-xs uppercase text-emerald-700 dark:text-emerald-400">
@@ -50,7 +50,7 @@ export default function GuidesIndexPage() {
                   <h2 className="mt-1 text-base font-semibold group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
                     {guide.title}
                   </h2>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {renderInlineCode(guide.summary)}
                   </p>
                 </div>

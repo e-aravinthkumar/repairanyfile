@@ -129,7 +129,7 @@ export function DonationModal({
       aria-labelledby={titleId}
       onClose={onClose}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="my-auto mx-4 sm:mx-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-950 shadow-2xl backdrop:bg-zinc-950/60 backdrop:backdrop-blur-xs sm:p-6 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-50"
+      className="my-auto mx-4 sm:mx-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-md border border-zinc-200 bg-white p-5 text-zinc-950 shadow-lg backdrop:bg-zinc-950/60 backdrop:backdrop-blur-xs sm:p-6 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-50"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2.5">
@@ -144,19 +144,19 @@ export function DonationModal({
           type="button"
           onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
           aria-label="Close contribution dialog"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+      <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
         {durationMs === 0 ? (
           <>Help keep client-side, zero-upload file recovery free for everyone.</>
         ) : recoveredPercentage !== null ? (
           <>
             Recovered{" "}
-            <span className="font-semibold text-slate-900 dark:text-white">
+            <span className="font-semibold text-zinc-900 dark:text-white">
               {Math.round(recoveredPercentage)}%
             </span>{" "}
             of <span className="break-all font-mono text-xs">{filename}</span> in{" "}
@@ -170,12 +170,12 @@ export function DonationModal({
         )}
       </p>
 
-      <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+      <div className="mt-3 flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>0 bytes uploaded • Your download is completely free</span>
       </div>
 
-      <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
+      <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
         If RepairAnyFile saved your file, consider a small voluntary contribution to
         keep this open-source tool free for everyone:
       </p>
@@ -200,8 +200,8 @@ export function DonationModal({
             }}
             className={
               rail.primary
-                ? "flex items-center justify-between rounded-xl bg-emerald-600 px-4 py-3.5 text-sm text-white shadow-sm transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                : "flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500"
+                ? "flex items-center justify-between rounded-md bg-emerald-600 px-4 py-3.5 text-sm text-white shadow-sm transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                : "flex items-center justify-between rounded-md border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500"
             }
           >
             <div className="flex items-center gap-3">
@@ -242,7 +242,7 @@ export function DonationModal({
         <button
           type="button"
           onClick={() => dialogRef.current && void closeTopLayer(dialogRef.current)}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-xs font-medium text-zinc-500 hover:text-zinc-700 dark:text-zinc-400"
         >
           Maybe later
         </button>
