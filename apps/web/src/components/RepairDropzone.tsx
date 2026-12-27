@@ -38,7 +38,7 @@ import type { ClientRepairResult, QueueItem } from "@/types/repair";
 // - the repair client (spawns the Web Worker, which in turn fetches the WASM
 //   engine from /wasm/ on its first job),
 // - sample-file generators, the ZIP bundler, the preview panel, and the
-//   donation dialog.
+//   sponsorship dialog.
 const loadRepairClient = () => import("@/lib/repairClient");
 const loadSampleFiles = () => import("@/lib/sampleFiles");
 const loadZipBundle = () => import("@/lib/zipBundle");
@@ -47,8 +47,8 @@ const PreviewPanel = dynamic(
   () => import("@/components/PreviewPanel").then((mod) => mod.PreviewPanel),
   { ssr: false },
 );
-const DonationModal = dynamic(
-  () => import("@/components/DonationModal").then((mod) => mod.DonationModal),
+const SponsorDialog = dynamic(
+  () => import("@/components/SponsorDialog").then((mod) => mod.SponsorDialog),
   { ssr: false },
 );
 
@@ -139,7 +139,7 @@ export function RepairDropzone({
   const [refErrors, setRefErrors] = useState<Record<string, string | null>>({});
   const [rebuiltMoovIds, setRebuiltMoovIds] = useState<Record<string, boolean>>({});
   const [downloadedIds, setDownloadedIds] = useState<Record<string, boolean>>({});
-  const [donationContext, setDonationContext] = useState<{
+  const [sponsorContext, setSponsorContext] = useState<{
     filename: string;
     recoveredPercentage: number | null;
     durationMs: number;
@@ -292,7 +292,7 @@ export function RepairDropzone({
       result.report.status === "repaired" ||
       result.report.status === "partially_repaired";
     if (wasRecovered && !isSupporterAlready()) {
-      setDonationContext({
+      setSponsorContext({
         filename: item.file.name,
         recoveredPercentage: result.report.recoveredPercentage,
         durationMs: result.durationMs,
@@ -367,7 +367,7 @@ export function RepairDropzone({
           (sum, item) => sum + item.result!.durationMs,
           0,
         );
-        setDonationContext({
+        setSponsorContext({
           filename: "repaired_files.zip",
           recoveredPercentage: null,
           durationMs: totalDuration,
@@ -1051,7 +1051,7 @@ export function RepairDropzone({
                     <button
                       type="button"
                       onClick={() =>
-                        setDonationContext({
+                        setSponsorContext({
                           filename: item.file.name,
                           recoveredPercentage: report.recoveredPercentage,
                           durationMs: result.durationMs,
@@ -1104,13 +1104,13 @@ export function RepairDropzone({
         </div>
       )}
 
-      {donationContext && (
-        <DonationModal
+      {sponsorContext && (
+        <SponsorDialog
           open={true}
-          onClose={() => setDonationContext(null)}
-          filename={donationContext.filename}
-          recoveredPercentage={donationContext.recoveredPercentage}
-          durationMs={donationContext.durationMs}
+          onClose={() => setSponsorContext(null)}
+          filename={sponsorContext.filename}
+          recoveredPercentage={sponsorContext.recoveredPercentage}
+          durationMs={sponsorContext.durationMs}
         />
       )}
     </section>

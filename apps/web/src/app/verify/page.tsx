@@ -97,7 +97,7 @@ export default function VerifyPage() {
               Network connections in{" "}
               <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">connect-src</code> are
               restricted to <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;self&apos;</code>{" "}
-              and Cloudflare Web Analytics. Donation buttons are plain external
+              and Cloudflare Web Analytics. Sponsorship links are plain external
               links—no third-party payment scripts are loaded.
             </p>
             <p>
