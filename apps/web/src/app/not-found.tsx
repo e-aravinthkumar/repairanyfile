@@ -58,7 +58,7 @@ export default function NotFound() {
               <Link
                 key={format.slug}
                 href={`/repair/${format.slug}`}
-                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
+                className="rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300"
               >
                 Repair {format.name}
               </Link>

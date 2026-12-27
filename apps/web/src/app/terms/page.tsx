@@ -70,7 +70,7 @@ export default function TermsPage() {
               shipping, or gated digital delivery.
             </p>
             <p>
-              Optional tips or contributions made through Buy Me a Coffee, Dodo
+              Optional sponsorships or contributions made through Buy Me a Coffee, Dodo
               Payments, Razorpay, or GitHub Sponsors are voluntary support for ongoing
               open-source maintenance and do not unlock paid features.
               Contributions are non-refundable, except in cases of accidental

@@ -60,7 +60,7 @@ export function ReportBrokenFileLink({
   const issueHref = `${ISSUES_NEW_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
 
   return (
-    <div className="mt-2.5 flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white/70 p-2.5 text-xs text-zinc-700 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+    <div className="mt-2.5 flex flex-col gap-2 rounded-md border border-zinc-200 bg-white/70 p-2.5 text-xs text-zinc-700 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
       <label className="inline-flex cursor-pointer items-center gap-2 select-none">
         <input
           type="checkbox"

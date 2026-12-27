@@ -173,7 +173,7 @@ export function FileInspector() {
               type="button"
               disabled={loading}
               onClick={() => void onSampleClick(item.kind)}
-              className="min-h-[34px] rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1 font-medium text-zinc-700 transition-colors hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              className="min-h-[34px] rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1 font-medium text-zinc-700 transition-colors hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             >
               {item.label}
             </button>

@@ -188,7 +188,7 @@ export default function HomePage() {
                 <Link
                   key={err.href}
                   href={err.href}
-                  className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-500/60 hover:bg-white hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-emerald-500/50 dark:hover:bg-[#111113] dark:hover:text-emerald-300"
+                  className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-700 transition-colors hover:border-emerald-500/60 hover:bg-white hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-emerald-500/50 dark:hover:bg-[#111113] dark:hover:text-emerald-300"
                 >
                   {err.label}
                 </Link>

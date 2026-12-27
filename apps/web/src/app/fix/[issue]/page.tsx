@@ -172,31 +172,31 @@ export default async function FixIssuePage({
             <span className="text-zinc-500 dark:text-zinc-400">Jump to:</span>
             <a
               href="#what-it-means"
-              className="rounded-lg px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               What it means
             </a>
             <a
               href="#causes"
-              className="rounded-lg px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               Causes
             </a>
             <a
               href="#how-to-fix"
-              className="rounded-lg px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               How to fix
             </a>
             <a
               href="#cannot-recover"
-              className="rounded-lg px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               Limits
             </a>
             <a
               href="#faq-heading"
-              className="rounded-lg px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
+              className="rounded-md px-2.5 py-1 text-zinc-700 hover:bg-white hover:text-emerald-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
             >
               FAQs
             </a>

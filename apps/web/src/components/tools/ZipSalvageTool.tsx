@@ -251,7 +251,7 @@ export function ZipSalvageTool() {
                           <button
                             type="button"
                             onClick={() => extractEntry(entry)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             Extract

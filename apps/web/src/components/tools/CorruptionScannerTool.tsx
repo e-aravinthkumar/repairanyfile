@@ -337,7 +337,7 @@ export function CorruptionScannerTool() {
               <button
                 type="button"
                 onClick={exportCsv}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Export CSV
@@ -345,7 +345,7 @@ export function CorruptionScannerTool() {
               <button
                 type="button"
                 onClick={() => setRows([])}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-rose-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-rose-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear

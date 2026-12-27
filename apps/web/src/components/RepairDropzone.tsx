@@ -647,13 +647,13 @@ export function RepairDropzone({
                   </div>
                   {item.status === "processing" && (
                     <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                      <li className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                         1. Reading Local Bytes
                       </li>
-                      <li className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                      <li className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                         2. Rebuilding Structure
                       </li>
-                      <li className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+                      <li className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
                         3. Verifying Decode
                       </li>
                     </ol>
@@ -922,7 +922,7 @@ export function RepairDropzone({
                         />
                         <span
                           aria-hidden="true"
-                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white peer-hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white peer-hover:bg-emerald-800 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-focus-visible:ring-offset-2 ${
                             isAttachingRef ? "opacity-60" : ""
                           }`}
                         >
@@ -942,7 +942,7 @@ export function RepairDropzone({
                     {refError && (
                       <p
                         role="alert"
-                        className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                        className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
                       >
                         {refError}
                       </p>
@@ -999,7 +999,7 @@ export function RepairDropzone({
                             // Ignore clipboard errors
                           }
                         }}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                       >
                         <Copy className="h-3 w-3" aria-hidden="true" />
                         Copy Log
@@ -1057,7 +1057,7 @@ export function RepairDropzone({
                           durationMs: result.durationMs,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
                     >
                       <Heart className="h-3.5 w-3.5" aria-hidden="true" />
                       Support Project

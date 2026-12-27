@@ -195,7 +195,7 @@ export function PreviewPanel({
                 type="button"
                 disabled={isSalvaging}
                 onClick={() => void handleSaveCleanCopy(false)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {isSalvaging ? "Re-encoding..." : "Save Clean Copy (Re-encode)"}
@@ -205,7 +205,7 @@ export function PreviewPanel({
                   type="button"
                   disabled={isSalvaging}
                   onClick={() => void handleSaveCleanCopy(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 hover:border-emerald-500 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Salvage as PNG
@@ -215,24 +215,24 @@ export function PreviewPanel({
           )}
         </div>
         {salvageError && (
-          <p className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="mb-2 rounded-md bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             {salvageError}
           </p>
         )}
         {isImageLoaded && format !== "svg" && !afterProbe?.decodable && !decodeFailed && (
-          <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             Partially decoded — use &ldquo;Salvage as PNG&rdquo; above to lock in the recovered pixels.
           </p>
         )}
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser decoder could not render this image — the compressed pixel
             bitstream is damaged beyond container-level repair.
           </p>
         ) : (
           <div
             style={checkerboardStyle}
-            className={`group flex justify-center overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 ${hasTransparency ? "bg-white dark:bg-[#111113]" : ""}`}
+            className={`group flex justify-center overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800 ${hasTransparency ? "bg-white dark:bg-[#111113]" : ""}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -242,7 +242,7 @@ export function PreviewPanel({
               height={afterProbe?.height}
               onLoad={() => setLoadedUrl(objectUrl)}
               onError={() => setFailedUrl(objectUrl)}
-              className="mx-auto h-auto w-auto max-h-80 rounded-lg object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+              className="mx-auto h-auto w-auto max-h-80 rounded-md object-contain transition-transform duration-300 group-hover:scale-[1.015]"
             />
           </div>
         )}
@@ -279,7 +279,7 @@ export function PreviewPanel({
           Audio Playback
         </p>
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser audio decoder could not play this file — the audio stream may
             be damaged beyond header repair.
           </p>
@@ -304,7 +304,7 @@ export function PreviewPanel({
           Video Playback
         </p>
         {decodeFailed ? (
-          <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <p className="rounded-md bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             Browser video decoder could not play this file — the{" "}
             <code className="font-mono">moov</code> index or media stream may be
             damaged.
@@ -314,7 +314,7 @@ export function PreviewPanel({
             controls
             src={objectUrl}
             onError={() => setFailedUrl(objectUrl)}
-            className="mx-auto max-h-80 w-full rounded-lg bg-black"
+            className="mx-auto max-h-80 w-full rounded-md bg-black"
           >
             Your browser does not support video playback.
           </video>
@@ -354,7 +354,7 @@ export function PreviewPanel({
           <button
             type="button"
             onClick={() => void handleCopyPreview(csvPreviewText)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
           >
             {copied ? (
               <>
@@ -418,7 +418,7 @@ export function PreviewPanel({
           <button
             type="button"
             onClick={() => void handleCopyPreview(textSnippet)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-[#111113] dark:text-zinc-200"
           >
             {copied ? (
               <>
@@ -455,9 +455,9 @@ export function PreviewPanel({
           data={objectUrl}
           type="application/pdf"
           title={`PDF preview of ${filename}`}
-          className="h-80 w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-800"
+          className="h-80 w-full rounded-md border border-zinc-200 bg-white dark:border-zinc-800"
         >
-          <p className="rounded-lg bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-[#111113] dark:text-zinc-300">
+          <p className="rounded-md bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-[#111113] dark:text-zinc-300">
             Inline PDF preview is not supported in this browser — tap{" "}
             <strong>{isHealthy ? "Download Checked" : "Download Repaired"}</strong> above to open the PDF.
           </p>
