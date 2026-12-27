@@ -1,0 +1,68 @@
+{
+  "specVersion": "0.91",
+  "entries": [
+    {
+      "identifier": "urn:air:repairanyfile.com:docs:llms-txt",
+      "displayName": "RepairAnyFile LLM Summary",
+      "description": "Concise machine-readable overview of all 28 supported file repair formats, browser diagnostic tools, technical guides, and zero-upload architecture.",
+      "type": "application/vnd.repairanyfile.docs+json",
+      "url": "https://repairanyfile.com/llms.txt",
+      "representativeQueries": [
+        "What file formats can RepairAnyFile repair in the browser?",
+        "How does RepairAnyFile fix corrupted files without uploading them?",
+        "Overview of RepairAnyFile tools and guides"
+      ]
+    },
+    {
+      "identifier": "urn:air:repairanyfile.com:catalog:search-index",
+      "displayName": "RepairAnyFile Search Index",
+      "description": "JSON catalog of all 28 repair format pages, 41 error fix guides, 8 technical guides, 8 recovery scenarios, and 11 browser diagnostic utilities.",
+      "type": "application/json",
+      "url": "https://repairanyfile.com/search-index.json",
+      "representativeQueries": [
+        "Find RepairAnyFile guide for a specific corrupted file error",
+        "List all RepairAnyFile format repair pages and browser tools",
+        "Search RepairAnyFile documentation and recovery scenarios"
+      ]
+    },
+    {
+      "identifier": "urn:air:repairanyfile.com:app:file-repair",
+      "displayName": "RepairAnyFile Local WASM Repair App",
+      "description": "Client-side Rust/WebAssembly web app that repairs corrupted images, audio, video, documents, archives, and data files locally with zero bytes uploaded.",
+      "type": "application/vnd.repairanyfile.webapp+json",
+      "url": "https://repairanyfile.com/",
+      "capabilities": [
+        "repair-images",
+        "repair-audio",
+        "repair-video",
+        "repair-documents",
+        "repair-archives",
+        "repair-data"
+      ],
+      "representativeQueries": [
+        "Repair a corrupted JPEG, PNG, MP4, MOV, PDF, or ZIP in the browser",
+        "Fix broken video moov atom or unreadable spreadsheet locally",
+        "Free no-upload file repair tool using WebAssembly"
+      ]
+    },
+    {
+      "identifier": "urn:air:repairanyfile.com:tools:browser-utilities",
+      "displayName": "RepairAnyFile Browser Diagnostic & Privacy Tools",
+      "description": "Suite of local browser tools including File Structure Inspector, Corruption Scanner, File Compare, Hex Diff, EXIF Cleaner, PDF Metadata Cleaner, Hash Checker, Data Validator, Media Info, SQLite Inspector, and ZIP Salvage.",
+      "type": "application/vnd.repairanyfile.tools+json",
+      "url": "https://repairanyfile.com/tools",
+      "capabilities": [
+        "inspect-file-structure",
+        "clean-exif-metadata",
+        "clean-pdf-metadata",
+        "compare-files",
+        "salvage-zip"
+      ],
+      "representativeQueries": [
+        "Inspect a corrupted file structure or compare two binary files locally",
+        "Strip EXIF or PDF metadata privately in the browser",
+        "Validate JSON, CSV, XML or salvage entries from a broken ZIP"
+      ]
+    }
+  ]
+}
