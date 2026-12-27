@@ -145,7 +145,7 @@ export function SponsorDialog({
             <h1 id={titleId} className="text-base font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               {hasJobSummary ? "File Recovered Locally" : "Sponsor RepairAnyFile"}
             </h1>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <p className="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Open-source · MIT License
             </p>
           </div>
@@ -165,7 +165,7 @@ export function SponsorDialog({
         {hasJobSummary && (
           <dl className="grid grid-cols-3 divide-x divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/60">
             <div className="min-w-0 px-3 py-2.5">
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <dt className="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 File
               </dt>
               <dd className="mt-0.5 truncate font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100" title={filename}>
@@ -173,7 +173,7 @@ export function SponsorDialog({
               </dd>
             </div>
             <div className="px-3 py-2.5">
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <dt className="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Recovered
               </dt>
               <dd className="mt-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
@@ -181,7 +181,7 @@ export function SponsorDialog({
               </dd>
             </div>
             <div className="px-3 py-2.5">
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <dt className="font-mono text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Time
               </dt>
               <dd className="mt-0.5 font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100">
@@ -227,7 +227,7 @@ export function SponsorDialog({
         {/* Secondary channels */}
         {secondaryChannels.length > 0 && (
           <div>
-            <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <p className="mb-2 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Other channels
             </p>
             <div className="divide-y divide-zinc-200 overflow-hidden rounded-md border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111113]">
@@ -251,7 +251,7 @@ export function SponsorDialog({
                         {channel.label}
                       </span>
                       {channel.regionTag && (
-                        <span className="rounded-sm border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        <span className="rounded-sm border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                           {channel.regionTag}
                         </span>
                       )}

@@ -202,7 +202,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                     <span className="block truncate text-sm font-medium">
                       {item.title}
                     </span>
-                    <span className="block truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">
                       {item.category} · {item.description}
                     </span>
                   </span>
@@ -214,7 +214,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         )}
       </div>
 
-      <div className="flex items-center justify-between border-t border-zinc-200 px-3.5 py-2 font-mono text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+      <div className="flex items-center justify-between border-t border-zinc-200 px-3.5 py-2 font-mono text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
         <span>
           {items && items.length > 0 ? `${items.length} local routes` : "On-demand local index"}
         </span>

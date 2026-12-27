@@ -103,7 +103,7 @@ export function HexDiffTool() {
                   </div>
                   <div className="grid gap-2 bg-slate-950 p-3 font-mono text-xs sm:grid-cols-2">
                     <div className="space-y-1">
-                      <p className="text-[11px] uppercase text-rose-400">Before</p>
+                      <p className="text-xs uppercase text-rose-400">Before</p>
                       <p className="break-all text-rose-200">
                         {hunk.beforeHex || "(none)"}
                       </p>
@@ -114,7 +114,7 @@ export function HexDiffTool() {
                       )}
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[11px] uppercase text-emerald-400">After</p>
+                      <p className="text-xs uppercase text-emerald-400">After</p>
                       <p className="break-all text-emerald-200">
                         {hunk.afterHex || "(removed)"}
                       </p>
@@ -126,7 +126,7 @@ export function HexDiffTool() {
                     </div>
                   </div>
                   {(hunk.totalTailBytes !== undefined || hunk.totalTrimmedBytes !== undefined) && (
-                    <p className="border-t border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+                    <p className="border-t border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
                       {hunk.totalTailBytes !== undefined
                         ? `Total inserted: ${hunk.totalTailBytes.toLocaleString()} bytes${hunk.totalTailBytes > 32 ? " (showing first 32 B)" : ""}`
                         : `Total trimmed: ${hunk.totalTrimmedBytes?.toLocaleString()} bytes${(hunk.totalTrimmedBytes ?? 0) > 32 ? " (showing first 32 B)" : ""}`}

@@ -99,7 +99,7 @@ export function FileAnatomyDiagram() {
               : "border-zinc-200 bg-zinc-50 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60"
           }`}
         >
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
             0x00 Header
           </span>
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -123,7 +123,7 @@ export function FileAnatomyDiagram() {
               className="animate-scanner-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"
             />
           )}
-          <span className="relative font-mono text-[11px] font-semibold uppercase tracking-wider">
+          <span className="relative font-mono text-xs font-semibold uppercase tracking-wider">
             {simState === "repaired" ? "✓ Rebuilt Locally" : "⚠ Broken Index"}
           </span>
           <span className="relative text-xs font-semibold">
@@ -141,7 +141,7 @@ export function FileAnatomyDiagram() {
               : "border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-500/60"
           }`}
         >
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             95%+ Payload Intact
           </span>
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -156,7 +156,7 @@ export function FileAnatomyDiagram() {
           <p className="text-xs font-bold text-zinc-950 dark:text-zinc-50">
             {active.label}
           </p>
-          <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
             {active.bytes}
           </span>
         </div>
@@ -187,7 +187,7 @@ export function WhereFileGoesDiagram() {
               RepairAnyFile (100% In-Browser)
             </p>
           </div>
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             0 B Uploaded
           </span>
         </div>
@@ -243,7 +243,7 @@ export function WhereFileGoesDiagram() {
               Typical Cloud Repair Sites
             </p>
           </div>
-          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-rose-700 dark:text-rose-300">
             Slow &amp; Exposed
           </span>
         </div>

@@ -205,7 +205,7 @@ export function FileIdentifierTool() {
           })()}
 
           <div className="rounded-md bg-slate-950 p-4 font-mono text-xs text-emerald-300">
-            <p className="mb-1 text-[11px] uppercase tracking-wider text-zinc-400">
+            <p className="mb-1 text-xs uppercase tracking-wider text-zinc-400">
               Leading Magic Bytes (Hex)
             </p>
             <p className="break-all">{result.magicHex}</p>

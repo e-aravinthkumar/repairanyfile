@@ -164,7 +164,7 @@ export function HashCheckerTool() {
                 className="flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                     {row.label}
                   </p>
                   <p className="break-all font-mono text-xs text-zinc-900 dark:text-zinc-100">

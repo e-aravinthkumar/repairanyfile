@@ -671,7 +671,7 @@ export default async function RepairFormatPage({
                   className="group flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm transition-colors hover:border-emerald-500 dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-emerald-500"
                 >
                   <div className="min-w-0">
-                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                       {item.kind}
                     </span>
                     <span className="font-medium text-zinc-900 group-hover:text-emerald-700 dark:text-zinc-100 dark:group-hover:text-emerald-300">

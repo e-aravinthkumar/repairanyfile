@@ -45,7 +45,7 @@ export function ThemeToggleRow() {
         <span className="dark:hidden">Dark mode</span>
         <span className="hidden dark:inline">Light mode</span>
       </span>
-      <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+      <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">
         <span className="dark:hidden">Off</span>
         <span className="hidden dark:inline">On</span>
       </span>

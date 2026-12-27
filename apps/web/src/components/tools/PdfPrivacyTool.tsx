@@ -318,7 +318,7 @@ export function PdfPrivacyTool() {
                   </li>
                 )}
               </ul>
-              <p className="pt-1 text-[11px] opacity-90">
+              <p className="pt-1 text-xs opacity-90">
                 For guaranteed full sanitization of XMP or compressed streams, rewrite the PDF with <code className="font-mono">qpdf</code> or <code className="font-mono">exiftool</code> on desktop.
               </p>
             </div>
@@ -339,7 +339,7 @@ export function PdfPrivacyTool() {
                   <div key={`${item.key}-${item.start}`} className="grid grid-cols-3 gap-2 px-3 py-2">
                     <dt className="font-mono font-semibold text-zinc-700 dark:text-zinc-300">
                       /{item.key}{" "}
-                      <span className="font-sans text-[10px] font-normal text-zinc-400">
+                      <span className="font-sans text-xs font-normal text-zinc-400">
                         ({item.kind})
                       </span>
                     </dt>

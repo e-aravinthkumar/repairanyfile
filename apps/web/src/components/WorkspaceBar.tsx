@@ -30,7 +30,7 @@ export function WorkspaceBar() {
       <div className="flex items-center gap-2 overflow-x-auto rounded-md border border-zinc-200 bg-white px-3 py-2 [scrollbar-width:thin] dark:border-zinc-800 dark:bg-[#111113]">
         {favorites.length > 0 && (
           <>
-            <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex shrink-0 items-center gap-1 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
               Favorites
             </span>
@@ -50,7 +50,7 @@ export function WorkspaceBar() {
         )}
         {recentOnly.length > 0 && (
           <>
-            <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex shrink-0 items-center gap-1 font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               Recent
             </span>

@@ -473,7 +473,7 @@ export function RepairDropzone({
         </div>
 
         <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-          <span className="w-full text-[11px] text-zinc-500 sm:w-auto sm:text-xs dark:text-zinc-400">
+          <span className="w-full text-xs text-zinc-500 sm:w-auto dark:text-zinc-400">
             {targetFormatName && defaultSample
               ? `No ${targetFormatName} file handy? Try a broken sample:`
               : "No file handy? Try a broken sample:"}
@@ -497,7 +497,7 @@ export function RepairDropzone({
                 disabled={loadingSample}
                 onClick={() => void enqueueSample(kind)}
                 data-sample-chip={kind}
-                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[30px] sm:text-xs ${
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all active:scale-[0.98] disabled:opacity-50 sm:min-h-[30px] ${
                   defaultSample === kind
                     ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200"
                     : "border-zinc-200 bg-transparent text-zinc-700 hover:border-emerald-500 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-emerald-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
@@ -537,14 +537,14 @@ export function RepairDropzone({
         )}
 
         <div className="mt-4 sm:mt-5 flex flex-col items-center gap-1.5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-[11px] font-medium text-zinc-700 sm:px-3.5 sm:py-1.5 sm:text-xs dark:text-zinc-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 sm:px-3.5 sm:py-1.5 dark:text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4 dark:text-emerald-400" aria-hidden="true" />
             <span>Rust + WebAssembly • 0 bytes uploaded</span>
           </div>
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Large files over 150 MB may run slowly on mobile.
           </p>
-          <details className="group text-[11px] text-zinc-500 dark:text-zinc-400">
+          <details className="group text-xs text-zinc-500 dark:text-zinc-400">
             <summary className="cursor-pointer list-none underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-200">
               How large files are handled
             </summary>
@@ -646,7 +646,7 @@ export function RepairDropzone({
                     </div>
                   </div>
                   {item.status === "processing" && (
-                    <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <ol className="relative mt-3 grid grid-cols-3 gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-400">
                       <li className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                         1. Reading Local Bytes
                       </li>
@@ -999,7 +999,7 @@ export function RepairDropzone({
                             // Ignore clipboard errors
                           }
                         }}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-xs font-medium text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                       >
                         <Copy className="h-3 w-3" aria-hidden="true" />
                         Copy Log
