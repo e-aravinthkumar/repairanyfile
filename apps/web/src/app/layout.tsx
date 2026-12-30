@@ -85,6 +85,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full antialiased`}>
       <head>
+        <link rel="ard" href="/.well-known/ard.json" type="application/json" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-[#FAFAFA] text-[#09090B] dark:bg-[#09090B] dark:text-[#FAFAFA]">
