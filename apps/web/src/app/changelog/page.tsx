@@ -60,7 +60,7 @@ export default function ChangelogPage() {
               <li>
                 <strong>Real-Report Benchmark Cases:</strong> Added two honest-fail cases from real user reports (#21 and #22) to the{" "}
                 <Link href="/benchmark" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">open-source benchmark</Link>{" "}
-                and refreshed all outcomes from the latest run (<strong>31 cases: 15 Repaired, 11 Partial, 5 Unrecoverable</strong>).
+                and refreshed all outcomes from the latest run (<strong>31 cases: 24 Repaired, 4 Partial, 3 Unrecoverable</strong>).
               </li>
               <li>
                 <strong>Verify Page Accuracy:</strong> Updated{" "}

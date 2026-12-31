@@ -108,7 +108,7 @@ export default function VerifyPage() {
             </p>
             <p>
               The &ldquo;Repair didn&apos;t work? Report on GitHub&rdquo; button is
-              the only way anything leaves your browser. It is opt-in, opens a
+              the only way any information about your file leaves your browser. It is opt-in, opens a
               public GitHub issue you review before submitting, and includes only
               the format, verdict, file size and, if you tick it, the first 32
               header bytes—never the file itself.

@@ -1243,14 +1243,16 @@ fn repair_zip_container_structure(format: FileFormat, bytes: &[u8]) -> RepairOut
     } else {
         None
     };
+    let entry_word = if entries.len() == 1 { "entry" } else { "entries" };
+    let skipped_word = if skipped_entries == 1 { "entry" } else { "entries" };
     let plain_summary = if skipped_entries > 0 {
         format!(
-            "Recovered {} intact file entries and skipped {skipped_entries} truncated/corrupt entry so the rebuilt archive opens cleanly.",
+            "Recovered {} intact file {entry_word} and skipped {skipped_entries} truncated/corrupt {skipped_word} so the rebuilt archive opens cleanly.",
             entries.len()
         )
     } else {
         format!(
-            "Recovered {} file entries and rebuilt the archive directory.",
+            "Recovered {} file {entry_word} and rebuilt the archive directory.",
             entries.len()
         )
     };
@@ -3956,6 +3958,7 @@ mod tests {
         // Truncate EOCD so repair_zip_container_structure runs past the ZIP64 guard
         let outcome = repair_sheet(FileFormat::Zip, &zip);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
+        assert!(outcome.report.plain_summary.contains("1 file entry"));
     }
 
     #[test]
