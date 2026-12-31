@@ -312,7 +312,9 @@ pub fn detect_format(bytes: &[u8], filename_hint: Option<&str>) -> FileFormat {
             lower.ends_with(".mp3") || !lower.contains('.')
         })
         .unwrap_or(true);
-    if bytes.starts_with(b"ID3") || (is_mp3_or_unknown_ext && has_valid_mp3_frame_header(bytes)) {
+    if is_valid_id3v2_header(bytes).is_some()
+        || (is_mp3_or_unknown_ext && has_valid_mp3_frame_header(bytes))
+    {
         return FileFormat::Mp3;
     }
     if bytes.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
@@ -489,6 +491,81 @@ pub fn inspect_and_repair(
     })
 }
 
+/// Validates an ID3v2 header prefix and returns its full byte length
+/// (10-byte header + synchsafe tag size + 10-byte footer when v2.4 footer flag is set).
+pub fn is_valid_id3v2_header(bytes: &[u8]) -> Option<usize> {
+    if bytes.len() < 10 || &bytes[0..3] != b"ID3" {
+        return None;
+    }
+    let major = bytes[3];
+    let allowed_flags = match major {
+        2 => 0xC0, // unsynchronisation, compression
+        3 => 0xE0, // unsynchronisation, extended header, experimental
+        4 => 0xF0, // unsynchronisation, extended header, experimental, footer present
+        _ => return None,
+    };
+    if bytes[4] == 0xFF {
+        return None;
+    }
+    let flags = bytes[5];
+    if (flags & !allowed_flags) != 0 {
+        return None;
+    }
+    if bytes[6..10].iter().any(|&b| (b & 0x80) != 0) {
+        return None;
+    }
+    let tag_size = ((bytes[6] as usize) << 21)
+        | ((bytes[7] as usize) << 14)
+        | ((bytes[8] as usize) << 7)
+        | (bytes[9] as usize);
+    let footer = if major == 4 && (flags & 0x10) != 0 {
+        10
+    } else {
+        0
+    };
+    10usize.checked_add(tag_size)?.checked_add(footer)
+}
+
+/// Returns true when the first 4 KB sample has Shannon entropy above 7.5 bits/byte.
+pub fn is_high_entropy_sample(bytes: &[u8]) -> bool {
+    let sample = &bytes[..bytes.len().min(4096)];
+    if sample.len() < 64 {
+        return false;
+    }
+    let mut counts = [0u32; 256];
+    for &b in sample {
+        counts[b as usize] += 1;
+    }
+    let len = sample.len() as f64;
+    let entropy: f64 = counts
+        .iter()
+        .filter(|&&c| c > 0)
+        .map(|&c| {
+            let p = c as f64 / len;
+            -p * p.log2()
+        })
+        .sum();
+    entropy > 7.5
+}
+
+/// Returns true when the first 4 KB sample (ignoring ASCII whitespace) consists
+/// almost entirely of Base64 characters (`A-Z`, `a-z`, `0-9`, `+`, `/`, `=`).
+pub fn looks_like_base64(bytes: &[u8]) -> bool {
+    let sample = &bytes[..bytes.len().min(4096)];
+    let mut non_ws = 0usize;
+    let mut b64 = 0usize;
+    for &b in sample {
+        if matches!(b, b' ' | b'\t' | b'\r' | b'\n') {
+            continue;
+        }
+        non_ws += 1;
+        if b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=') {
+            b64 += 1;
+        }
+    }
+    non_ws >= 16 && b64 * 20 >= non_ws * 19
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,5 +662,51 @@ mod tests {
         assert_eq!(detect_format(b"[section]\nkey=value\n", None), FileFormat::Unknown);
         assert_eq!(detect_format(b"[1, 2, 3]", None), FileFormat::Json);
         assert_eq!(detect_format(b"[true, false]", None), FileFormat::Json);
+    }
+
+    #[test]
+    fn validates_id3v2_header_strictly() {
+        // Valid v2.3 with zero flags and synchsafe size 0x00000020 (32) -> 42 bytes
+        let v23 = [b'I', b'D', b'3', 3, 0, 0, 0, 0, 0, 0x20];
+        assert_eq!(is_valid_id3v2_header(&v23), Some(42));
+
+        // Valid v2.4 with no footer and synchsafe size 0x00000100 (128) -> 138 bytes
+        let v24 = [b'I', b'D', b'3', 4, 0, 0, 0, 0, 0x01, 0x00];
+        assert_eq!(is_valid_id3v2_header(&v24), Some(138));
+
+        // Valid v2.4 with footer flag (0x10) adds 10 bytes -> 148 bytes
+        let v24_footer = [b'I', b'D', b'3', 4, 0, 0x10, 0, 0, 0x01, 0x00];
+        assert_eq!(is_valid_id3v2_header(&v24_footer), Some(148));
+
+        // Invalid major version 0x6A (issue #22)
+        let bad_ver = [0x49, 0x44, 0x33, 0x6A, 0x47, 0x74, 0x7A, 0x48, 0x66, 0x71];
+        assert_eq!(is_valid_id3v2_header(&bad_ver), None);
+
+        // Invalid revision 0xFF
+        let bad_rev = [b'I', b'D', b'3', 3, 0xFF, 0, 0, 0, 0, 0x10];
+        assert_eq!(is_valid_id3v2_header(&bad_rev), None);
+
+        // Non-synchsafe size byte (high bit set)
+        let non_synchsafe = [b'I', b'D', b'3', 3, 0, 0, 0, 0, 0x80, 0x00];
+        assert_eq!(is_valid_id3v2_header(&non_synchsafe), None);
+
+        // Undefined flag bit for v2.3 (footer bit 0x10 is v2.4 only)
+        let bad_flags = [b'I', b'D', b'3', 3, 0, 0x10, 0, 0, 0, 0x10];
+        assert_eq!(is_valid_id3v2_header(&bad_flags), None);
+
+        // Too short
+        assert_eq!(is_valid_id3v2_header(b"ID3\x03\x00"), None);
+    }
+
+    #[test]
+    fn issue_22_base64_id3_prefix_is_not_detected_as_mp3() {
+        let header: [u8; 32] = [
+            0x49, 0x44, 0x33, 0x6A, 0x47, 0x74, 0x7A, 0x48, 0x66, 0x71, 0x62, 0x33, 0x73, 0x2B,
+            0x31, 0x74, 0x2B, 0x52, 0x49, 0x68, 0x4C, 0x6D, 0x76, 0x76, 0x72, 0x59, 0x4D, 0x76,
+            0x77, 0x51, 0x59, 0x78,
+        ];
+        assert_eq!(is_valid_id3v2_header(&header), None);
+        assert_eq!(detect_format(&header, Some("file.bin")), FileFormat::Unknown);
+        assert_eq!(detect_format(&header, None), FileFormat::Unknown);
     }
 }

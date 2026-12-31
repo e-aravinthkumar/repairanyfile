@@ -1,4 +1,7 @@
-use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus};
+use repair_core::{
+    FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus,
+    is_high_entropy_sample,
+};
 
 const PNG_SIG: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 const PNG_IEND: [u8; 12] = [
@@ -1651,17 +1654,31 @@ fn repair_webp(bytes: &[u8]) -> RepairOutcome {
     }
 
     if !has_image_chunk {
+        let has_riff_webp = &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP";
+        let mut notes = vec!["A valid WebP image requires a VP8, VP8L, or ANMF bitstream chunk.".to_string()];
+        let plain_summary = if has_riff_webp {
+            issues.push("No valid WebP image chunk found after RIFF header".to_string());
+            "No valid WebP image chunks (VP8, VP8L, VP8X, or ANMF) were found.".to_string()
+        } else {
+            if is_high_entropy_sample(bytes) {
+                notes.push(
+                    "The data looks encrypted or random, so there is no structure left to repair."
+                        .to_string(),
+                );
+            }
+            "No RIFF/WEBP signature found. This file does not look like a WebP image.".to_string()
+        };
         return RepairOutcome {
             report: RepairReport {
                 detected_format: FileFormat::Webp,
                 status: RepairStatus::Unrecoverable,
                 verification_status: VerificationStatus::Unreadable,
-                plain_summary: "No valid WebP image chunks (VP8, VP8L, VP8X, or ANMF) were found.".to_string(),
+                plain_summary,
                 original_size: bytes.len(),
                 repaired_size: bytes.len(),
-                issues_found: vec!["No valid WebP image chunk found after RIFF header".to_string()],
+                issues_found: issues,
                 actions_taken: Vec::new(),
-                notes: vec!["A valid WebP image requires at least one VP8, VP8L, or ANMF bitstream chunk.".to_string()],
+                notes,
                 recovered_percentage: None,
             },
             data: bytes.to_vec(),
@@ -3459,5 +3476,48 @@ mod tests {
         let start = std::time::Instant::now();
         let _ = repair_image(FileFormat::Heic, &heic);
         assert!(start.elapsed().as_millis() < 200);
+    }
+
+    #[test]
+    fn issue_21_webp_missing_riff_reports_clear_message() {
+        let header: [u8; 32] = [
+            0x4B, 0x77, 0x76, 0x77, 0x6B, 0xB6, 0x27, 0x3D, 0x4C, 0x9A, 0x6A, 0x77, 0xF2, 0xB9,
+            0x71, 0x4B, 0xBF, 0x3F, 0xC6, 0xAD, 0x57, 0xF7, 0x61, 0x16, 0xF5, 0x4D, 0xEC, 0x73,
+            0x98, 0x4E, 0x0D, 0x9C,
+        ];
+        let outcome = repair_image(FileFormat::Webp, &header);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(
+            !outcome.report.plain_summary.contains("after RIFF header"),
+            "summary must not mention 'after RIFF header': {}",
+            outcome.report.plain_summary
+        );
+        assert!(
+            outcome
+                .report
+                .issues_found
+                .iter()
+                .all(|i| !i.contains("after RIFF header")),
+            "issues must not mention 'after RIFF header': {:?}",
+            outcome.report.issues_found
+        );
+        assert_eq!(
+            outcome.report.plain_summary,
+            "No RIFF/WEBP signature found. This file does not look like a WebP image."
+        );
+        assert!(
+            outcome
+                .report
+                .issues_found
+                .iter()
+                .any(|i| i == "Corrupted RIFF header in WebP")
+        );
+        assert!(
+            outcome
+                .report
+                .issues_found
+                .iter()
+                .any(|i| i == "Corrupted WEBP FourCC marker")
+        );
     }
 }
