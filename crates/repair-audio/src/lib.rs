@@ -1,4 +1,7 @@
-use repair_core::{FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus};
+use repair_core::{
+    FileFormat, RepairOutcome, RepairReport, RepairStatus, VerificationStatus,
+    is_valid_id3v2_header, looks_like_base64,
+};
 
 /// Repair a WAV or MP3 audio byte buffer.
 pub fn repair_audio(format: FileFormat, bytes: &[u8]) -> RepairOutcome {
@@ -354,21 +357,13 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     let mut out = Vec::with_capacity(bytes.len());
 
     let mut pos = 0usize;
-    if bytes.len() >= 10 && &bytes[0..3] == b"ID3" {
-        // Syncsafe 28-bit ID3v2 tag size
-        let tag_size = (((bytes[6] & 0x7F) as usize) << 21)
-            | (((bytes[7] & 0x7F) as usize) << 14)
-            | (((bytes[8] & 0x7F) as usize) << 7)
-            | ((bytes[9] & 0x7F) as usize);
-        let end = 10 + tag_size;
-        if end <= bytes.len() {
+    if let Some(end) = is_valid_id3v2_header(bytes) {
+        if end < bytes.len() {
             out.extend_from_slice(&bytes[..end]);
             pos = end;
-        } else {
-            issues.push("Corrupted ID3v2 header size".to_string());
-            actions.push("Stripped corrupted ID3v2 prefix".to_string());
-            pos = 10;
         }
+        // If the declared tag covers the entire file or extends past EOF,
+        // treat the header as invalid and scan for MPEG frames from byte 0.
     }
 
     let audio_start = out.len();
@@ -530,6 +525,10 @@ fn repair_mp3(bytes: &[u8]) -> RepairOutcome {
     let mut notes = Vec::new();
     let status = if valid_frames == 0 {
         notes.push("No valid MPEG Layer III frame sync headers were found in the file.".to_string());
+        let after_sig = bytes.get(3..).unwrap_or(bytes);
+        if looks_like_base64(after_sig) || looks_like_base64(bytes) {
+            notes.push("The content looks like Base64 text, not audio data.".to_string());
+        }
         RepairStatus::Unrecoverable
     } else if issues.is_empty() {
         actions.push(format!("Verified {valid_frames} contiguous MPEG frames"));
@@ -849,5 +848,66 @@ mod tests {
         let outcome = repair_audio(FileFormat::Mp3, &mp3);
         assert_eq!(outcome.report.status, RepairStatus::Repaired);
         assert_eq!(outcome.data.len(), 3 * 417);
+    }
+
+    #[test]
+    fn id3v2_tag_covering_whole_file_is_not_skipped() {
+        // Valid v2.3 header declaring size 0x00000000 (total 10 bytes == file length 10)
+        let exact_eof = [b'I', b'D', b'3', 3, 0, 0, 0, 0, 0, 0];
+        let outcome = repair_audio(FileFormat::Mp3, &exact_eof);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(
+            outcome
+                .report
+                .issues_found
+                .iter()
+                .all(|i| !i.contains("ID3v2")),
+            "must not treat whole-file tag as ID3v2 prefix: {:?}",
+            outcome.report.issues_found
+        );
+
+        // Valid v2.3 header claiming size equal to entire file containing real frames:
+        // must scan from offset 0 and still recover the valid frames instead of skipping EOF.
+        let mut frame = vec![0xFF, 0xFB, 0x90, 0x00];
+        frame.resize(417, 0x33);
+        let tag_size = (3 * 417usize) as u32;
+        let mut data = vec![
+            b'I',
+            b'D',
+            b'3',
+            3,
+            0,
+            0,
+            ((tag_size >> 21) & 0x7F) as u8,
+            ((tag_size >> 14) & 0x7F) as u8,
+            ((tag_size >> 7) & 0x7F) as u8,
+            (tag_size & 0x7F) as u8,
+        ];
+        data.extend_from_slice(&frame);
+        data.extend_from_slice(&frame);
+        data.extend_from_slice(&frame);
+        let recovered = repair_audio(FileFormat::Mp3, &data);
+        assert_eq!(recovered.report.status, RepairStatus::Repaired);
+        assert_eq!(recovered.data.len(), 3 * 417);
+    }
+
+    #[test]
+    fn issue_22_base64_id3_header_scans_from_zero_and_adds_hint() {
+        let header: [u8; 32] = [
+            0x49, 0x44, 0x33, 0x6A, 0x47, 0x74, 0x7A, 0x48, 0x66, 0x71, 0x62, 0x33, 0x73, 0x2B,
+            0x31, 0x74, 0x2B, 0x52, 0x49, 0x68, 0x4C, 0x6D, 0x76, 0x76, 0x72, 0x59, 0x4D, 0x76,
+            0x77, 0x51, 0x59, 0x78,
+        ];
+        let outcome = repair_audio(FileFormat::Mp3, &header);
+        assert_eq!(outcome.report.status, RepairStatus::Unrecoverable);
+        assert!(
+            outcome
+                .report
+                .notes
+                .iter()
+                .any(|n| n == "The content looks like Base64 text, not audio data."),
+            "expected Base64 hint in notes, got {:?}",
+            outcome.report.notes
+        );
     }
 }

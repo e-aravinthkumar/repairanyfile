@@ -23,7 +23,7 @@ export function GET() {
     "",
     "## Trust & Documentation Pages",
     `- [Verify 0 Bytes Uploaded](${SITE_URL}/verify): How to verify zero outbound file requests in browser DevTools or offline.`,
-    `- [Open-Source Benchmark](${SITE_URL}/benchmark): Reproducible Rust test results across all ${FORMAT_SEO_PAGES.length} formats, including honest Partial and Unrecoverable cases.`,
+    `- [Open-Source Benchmark](${SITE_URL}/benchmark): Reproducible Rust test cases per format, including honest Partial and Unrecoverable cases and cases from real user reports.`,
     `- [Engine Changelog](${SITE_URL}/changelog): Public release history and known limitations.`,
     `- [About & Maintainer](${SITE_URL}/about): Project background and MIT license info.`,
     `- [Privacy Policy](${SITE_URL}/privacy)`,

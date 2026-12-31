@@ -41,11 +41,40 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
-                Workbench Alignment, SponsorDialog Redesign, Font Preloading &amp; Legibility (Dec 27, 2026)
+                Strict ID3v2 Validation, Clearer WebP Errors, Real-Report Benchmark Cases &amp; Verify Page Update (Dec 31, 2026)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Strict ID3v2 Header Validation:</strong> Added a shared <code className="font-mono text-xs">is_valid_id3v2_header</code> check covering major version, revision, allowed flags, synchsafe size bytes, and optional v2.4 footer. A fake <code className="font-mono text-xs">ID3</code> prefix or a tag size covering the entire file no longer hides the file—detection falls back to MPEG frame sync and repair scans from offset <code className="font-mono text-xs">0</code>.
+              </li>
+              <li>
+                <strong>Clearer WebP Missing-Header Errors:</strong> Preserved the corrupted <code className="font-mono text-xs">RIFF</code> and <code className="font-mono text-xs">WEBP</code> marker issues on unrecoverable WebP results and only say &ldquo;after RIFF header&rdquo; when a valid <code className="font-mono text-xs">RIFF....WEBP</code> header exists.
+              </li>
+              <li>
+                <strong>Encrypted &amp; Base64 Hints:</strong> Added plain-language notes when unrecoverable input has high byte entropy (looks encrypted or random) or when bytes look like Base64 text instead of audio data.
+              </li>
+              <li>
+                <strong>Real-Report Benchmark Cases:</strong> Added two honest-fail cases from real user reports (#21 and #22) to the{" "}
+                <Link href="/benchmark" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">open-source benchmark</Link>{" "}
+                and refreshed all outcomes from the latest run (<strong>31 cases: 24 Repaired, 4 Partial, 3 Unrecoverable</strong>).
+              </li>
+              <li>
+                <strong>Verify Page Accuracy:</strong> Updated{" "}
+                <Link href="/verify" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">/verify</Link>{" "}
+                to explain the opt-in GitHub report button, clarify Cloudflare Web Analytics sends anonymous page-view beacons only, and accurately describe the per-page hashed <code className="font-mono text-xs">&lt;meta&gt;</code> CSP versus the broader HTTP header fallback.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                Workbench Alignment, SponsorDialog Redesign, Font Preloading &amp; Legibility (Dec 27, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
