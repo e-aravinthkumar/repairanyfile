@@ -89,16 +89,29 @@ export default function VerifyPage() {
               Method 3: Inspect the Content Security Policy &amp; Service Worker
             </h2>
             <p>
-              Every static page ships with a strict{" "}
+              Every static page ships with a per-page hashed{" "}
+              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&lt;meta&gt;</code>{" "}
               <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">Content-Security-Policy</code>{" "}
-              header and a per-page hashed{" "}
-              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&lt;meta&gt;</code> policy
-              that restricts inline scripts to build-time SHA-256 hashes.
+              that restricts inline scripts to build-time SHA-256 hashes, while the
+              HTTP header is the broader fallback (allowing{" "}
+              <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;unsafe-inline&apos;</code>{" "}
+              in <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">script-src</code>).
               Network connections in{" "}
               <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">connect-src</code> are
               restricted to <code className="break-words [overflow-wrap:anywhere] font-mono text-xs">&apos;self&apos;</code>{" "}
               and Cloudflare Web Analytics. Sponsorship links are plain external
               links—no third-party payment scripts are loaded.
+            </p>
+            <p>
+              Cloudflare Web Analytics sends anonymous page-view beacons and never
+              receives file data.
+            </p>
+            <p>
+              The &ldquo;Repair didn&apos;t work? Report on GitHub&rdquo; button is
+              the only way anything leaves your browser. It is opt-in, opens a
+              public GitHub issue you review before submitting, and includes only
+              the format, verdict, file size and, if you tick it, the first 32
+              header bytes—never the file itself.
             </p>
             <p>
               After your first visit, the generated service worker precaches the

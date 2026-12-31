@@ -240,6 +240,44 @@ fn main() {
             filename: "a.ai",
             bytes: b"JUNK%PDF-1.5\n1 0 obj\n<<>>\nendobj\n".to_vec(),
         },
+        BenchCase {
+            name: "Encrypted or random data, no RIFF header (real report #21)",
+            format: "WebP",
+            filename: "report21.webp",
+            bytes: {
+                let mut v = vec![
+                    0x4B, 0x77, 0x76, 0x77, 0x6B, 0xB6, 0x27, 0x3D, 0x4C, 0x9A, 0x6A, 0x77,
+                    0xF2, 0xB9, 0x71, 0x4B, 0xBF, 0x3F, 0xC6, 0xAD, 0x57, 0xF7, 0x61, 0x16,
+                    0xF5, 0x4D, 0xEC, 0x73, 0x98, 0x4E, 0x0D, 0x9C,
+                ];
+                let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+                while v.len() < 4096 {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    v.push((state & 0xFF) as u8);
+                }
+                v
+            },
+        },
+        BenchCase {
+            name: "Fake ID3 header followed by Base64 text (real report #22)",
+            format: "MP3",
+            filename: "report22.mp3",
+            bytes: {
+                let mut v = vec![
+                    0x49, 0x44, 0x33, 0x6A, 0x47, 0x74, 0x7A, 0x48, 0x66, 0x71, 0x62, 0x33,
+                    0x73, 0x2B, 0x31, 0x74, 0x2B, 0x52, 0x49, 0x68, 0x4C, 0x6D, 0x76, 0x76,
+                    0x72, 0x59, 0x4D, 0x76, 0x77, 0x51, 0x59, 0x78,
+                ];
+                let pad = b"YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU2Nzg5+/=";
+                while v.len() < 4096 {
+                    let take = (4096 - v.len()).min(pad.len());
+                    v.extend_from_slice(&pad[..take]);
+                }
+                v
+            },
+        },
     ];
 
     let mut passed = 0usize;

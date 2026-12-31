@@ -20,35 +20,37 @@ const BENCHMARK_ROWS: {
   status: "Repaired" | "Partial" | "Unrecoverable";
   summary: string;
 }[] = [
-  { format: "JPEG", scenario: "Missing SOI, DHT & EOI", status: "Repaired", summary: "Restores SOI, injects standard baseline DHT, appends EOI" },
-  { format: "PNG", scenario: "Zeroed IHDR CRC & missing IEND", status: "Repaired", summary: "Recomputes CRC32 checksums and appends IEND" },
-  { format: "WebP", scenario: "Odd chunk missing RIFF padding", status: "Repaired", summary: "Inserts RIFF 0x00 pad byte and recalculates RIFF size" },
-  { format: "GIF", scenario: "Corrupted header & missing 0x3B", status: "Repaired", summary: "Restores GIF89a header and appends 0x3B trailer" },
-  { format: "BMP", scenario: "Corrupted BM & bfSize", status: "Repaired", summary: "Restores BM signature and recalculates bfSize" },
-  { format: "TIFF", scenario: "Bad magic 42 & next-IFD EOF", status: "Repaired", summary: "Restores magic 42 and terminates out-of-bounds IFD pointer" },
-  { format: "ICO", scenario: "Corrupted ICONDIR & entry size", status: "Repaired", summary: "Restores ICONDIR header and clamps entry size" },
-  { format: "SVG", scenario: "Unclosed tag & NUL byte", status: "Repaired", summary: "Strips NUL bytes and closes truncated tags" },
-  { format: "WAV", scenario: "Zeroed RIFF & data chunk sizes", status: "Repaired", summary: "Recalculates RIFF and audio data chunk sizes" },
-  { format: "MP3", scenario: "Leading garbage before MPEG frames", status: "Repaired", summary: "Resynchronizes valid MPEG frames and trims garbage" },
-  { format: "MP4", scenario: "Zeroed mdat size with moov intact", status: "Repaired", summary: "Recalculates media atom sizes" },
-  { format: "MOV", scenario: "Zeroed mdat size (QuickTime)", status: "Repaired", summary: "Recalculates QuickTime atom sizes" },
-  { format: "XLSX", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Carves local ZIP entries and rebuilds Central Directory" },
-  { format: "DOCX", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Carves local ZIP entries and rebuilds Central Directory" },
-  { format: "PPTX", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Carves local ZIP entries and rebuilds Central Directory" },
-  { format: "PDF", scenario: "Leading garbage & missing xref", status: "Partial", summary: "Strips leading garbage and restores %%EOF; single-object minimal PDFs may stay Partial" },
-  { format: "CSV", scenario: "Unclosed quote & NUL byte", status: "Repaired", summary: "Strips NUL bytes and balances unclosed quotes" },
-  { format: "JSON", scenario: "Trailing comma & unclosed brace", status: "Repaired", summary: "Removes trailing commas and closes truncated brackets" },
-  { format: "XML", scenario: "Unclosed tag & NUL byte", status: "Repaired", summary: "Strips NUL bytes and closes open XML tags" },
-  { format: "ZIP", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Recovers local entries and rebuilds Central Directory" },
-  { format: "JPEG", scenario: "All-zero payload (honest fail)", status: "Unrecoverable", summary: "Rejects zeroed files missing DQT/SOF/SOS headers" },
-  { format: "MP4", scenario: "Missing moov atom (honest fail)", status: "Partial", summary: "Fixes mdat size, but warns that missing moov index cannot be invented" },
-  { format: "AVI", scenario: "Missing idx1 index & wrong RIFF size", status: "Repaired", summary: "Rebuilds idx1 from movi chunks and recalculates RIFF/movi sizes (refuses OpenDML AVIX / >2 GB)" },
-  { format: "M4A", scenario: "Zeroed mdat size with moov intact", status: "Repaired", summary: "Repairs ISOBMFF M4A/M4B container box sizes with inline audio preview" },
-  { format: "EPUB", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Rebuilds ZIP EOCD and verifies uncompressed mimetype & META-INF/container.xml" },
-  { format: "HEIC", scenario: "Trailing garbage after meta/mdat boxes", status: "Repaired", summary: "Validates ftyp/meta/iloc boxes, strips trailing bytes (Container verified)" },
-  { format: "PSD", scenario: "Reserved header byte & section length overflow", status: "Repaired", summary: "Zeroes reserved bytes in 8BPS header and clamps overflowing section lengths" },
-  { format: "DNG", scenario: "Bad TIFF magic 42 & IFD EOF", status: "Repaired", summary: "Restores TIFF/EP magic 42 and terminates out-of-bounds IFD0 pointer" },
-  { format: "AI", scenario: "Leading garbage & missing EOF", status: "Partial", summary: "Strips garbage before %PDF- and restores %%EOF on PDF-compatible .ai containers" },
+  { format: "JPEG", scenario: "Missing SOI, DHT & EOI", status: "Partial", summary: "Appended missing JPEG end marker (EOI), but the scan data was cut off early so part of the image may appear grey or missing." },
+  { format: "PNG", scenario: "Zeroed IHDR CRC & missing IEND", status: "Partial", summary: "Rebuilt the PNG container (Recomputed CRC32 for 2 PNG chunk(s); Appended valid PNG IEND chunk), but the file was cut off inside the pixel data: only 0 of 1 rows survive and the bottom of the image will be blank." },
+  { format: "WebP", scenario: "Odd chunk missing RIFF padding", status: "Repaired", summary: "Repaired WebP RIFF container header and chunk structure." },
+  { format: "GIF", scenario: "Corrupted header & missing 0x3B", status: "Unrecoverable", summary: "No valid GIF header or logical screen structure was found." },
+  { format: "BMP", scenario: "Corrupted BM & bfSize", status: "Repaired", summary: "Repaired BMP file signature or header size fields." },
+  { format: "TIFF", scenario: "Bad magic 42 & next-IFD EOF", status: "Repaired", summary: "Repaired TIFF header or Image File Directory (IFD0) pointers." },
+  { format: "ICO", scenario: "Corrupted ICONDIR & entry size", status: "Unrecoverable", summary: "No valid icon image entries were found in the ICO directory." },
+  { format: "SVG", scenario: "Unclosed tag & NUL byte", status: "Repaired", summary: "Cleaned invalid SVG characters or closed truncated tags." },
+  { format: "WAV", scenario: "Zeroed RIFF & data chunk sizes", status: "Repaired", summary: "Recalculated WAV RIFF and audio data chunk sizes." },
+  { format: "MP3", scenario: "Leading garbage before MPEG frames", status: "Repaired", summary: "Resynchronized 3 valid MP3 frames and removed corrupt bytes." },
+  { format: "MP4", scenario: "Zeroed mdat size with moov intact", status: "Partial", summary: "Container atoms were checked, but the moov index lists no playable samples." },
+  { format: "MOV", scenario: "Zeroed mdat size (QuickTime)", status: "Partial", summary: "Container atoms were checked, but the moov index lists no playable samples." },
+  { format: "XLSX", scenario: "Missing Central Directory & EOCD", status: "Partial", summary: "Recovered 1 file entries and rebuilt the archive directory. Some contents failed strict verification (see details)." },
+  { format: "DOCX", scenario: "Missing Central Directory & EOCD", status: "Partial", summary: "Recovered 1 file entries and rebuilt the archive directory. Some contents failed strict verification (see details)." },
+  { format: "PPTX", scenario: "Missing Central Directory & EOCD", status: "Partial", summary: "Recovered 1 file entries and rebuilt the archive directory. Some contents failed strict verification (see details)." },
+  { format: "PDF", scenario: "Missing xref & leading garbage", status: "Partial", summary: "Restored PDF markers, but the cross-reference index table could not be rebuilt." },
+  { format: "CSV", scenario: "Unclosed quote & NUL byte", status: "Repaired", summary: "Removed NUL bytes; Auto-closed 1 unclosed quote(s)." },
+  { format: "JSON", scenario: "Trailing comma & unclosed brace", status: "Repaired", summary: "Cleaned JSON formatting, removed trailing commas, or closed truncated brackets." },
+  { format: "XML", scenario: "Unclosed tag & NUL byte", status: "Repaired", summary: "Cleaned invalid XML characters or closed truncated tags." },
+  { format: "ZIP", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Recovered 1 file entries and rebuilt the archive directory." },
+  { format: "JPEG", scenario: "All-zero payload (honest fail)", status: "Unrecoverable", summary: "Critical JPEG structural headers are missing; container repair cannot make this image decodable." },
+  { format: "MP4", scenario: "Missing moov atom (honest fail)", status: "Partial", summary: "Repaired media atom sizes, but the moov index atom is missing." },
+  { format: "AVI", scenario: "Missing idx1 index & wrong RIFF size", status: "Repaired", summary: "Repaired AVI container (2 fixes; 1 indexed chunks)." },
+  { format: "M4A", scenario: "Zeroed mdat size with moov intact", status: "Partial", summary: "Container atoms were checked, but the moov index lists no playable samples." },
+  { format: "EPUB", scenario: "Missing Central Directory & EOCD", status: "Repaired", summary: "Recovered 2 file entries and rebuilt the archive directory." },
+  { format: "HEIC", scenario: "Trailing garbage after meta/mdat boxes", status: "Repaired", summary: "Repaired HEIC container (1 fix). Container verified—download to open in Apple Photos or the Windows HEIF extension." },
+  { format: "PSD", scenario: "Reserved header byte & section length overflow", status: "Repaired", summary: "Repaired PSD container (2 fixes; 16×16). Download to open in Photoshop, Photopea, or GIMP." },
+  { format: "DNG", scenario: "Bad TIFF magic 42 & IFD EOF", status: "Repaired", summary: "Repaired TIFF header or Image File Directory (IFD0) pointers." },
+  { format: "AI", scenario: "Leading garbage & missing EOF", status: "Partial", summary: "Restored PDF markers, but the cross-reference index table could not be rebuilt." },
+  { format: "WebP", scenario: "Encrypted or random data, no RIFF header (real report #21)", status: "Unrecoverable", summary: "No RIFF/WEBP signature found. This file does not look like a WebP image." },
+  { format: "MP3", scenario: "Fake ID3 header followed by Base64 text (real report #22)", status: "Unrecoverable", summary: "No valid MP3 audio frames were found in this file." },
 ];
 
 export default function BenchmarkPage() {
@@ -91,18 +93,19 @@ export default function BenchmarkPage() {
             {FORMAT_SEO_PAGES.length} supported formats. Each tested format gets one corruption
             case{multiCaseFormats.length > 0 && (
               <>
-                , and {multiCaseFormats.join(" and ")} also get a second, deliberately damaged case
+                , and {multiCaseFormats.join(", ")} also get a second, deliberately damaged case
                 to show honest failure
               </>
             )}
-            . The counts below are per test case, not per format.
+            . The two newest cases come from real files users reported, and every other case is a
+            synthetic corruption. The counts below are per test case, not per format.
             {untestedFormats.length > 0 && (
               <> {untestedFormats.join(", ")} {untestedFormats.length === 1 ? "has" : "have"} no benchmark case yet.</>
             )}
           </p>
 
           <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-            Last tested: December 19, 2026 • Engine: WASM v{ENGINE_VERSION}
+            Last tested: December 31, 2026 • Engine: WASM v{ENGINE_VERSION}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
