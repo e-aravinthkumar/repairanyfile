@@ -41,11 +41,28 @@ export default function ChangelogPage() {
           <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
-                Strict ID3v2 Validation, Clearer WebP Errors, Real-Report Benchmark Cases &amp; Verify Page Update (Dec 31, 2026)
+                Real Damaged Files From the OPF Format-Corpus in the Benchmark (Jan 1, 2027)
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 Current
               </span>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                <strong>Three Real-World Cases:</strong> Added three small damaged files from the Open Preservation Foundation&rsquo;s CC0 format-corpus to the{" "}
+                <Link href="/benchmark" className="font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400">open-source benchmark</Link>: a PDF missing one byte after its header (now repaired; strict parsers open the output), a macOS AppleDouble stub saved as <code className="font-mono text-xs">.pdf</code> (honestly unrecoverable), and an XML file with a stray second BOM.
+              </li>
+              <li>
+                <strong>New &ldquo;Missed&rdquo; Outcome:</strong> The engine reports the stray-BOM XML file as valid even though XML parsers reject it. The benchmark now shows this as <strong>Missed</strong> instead of hiding it (<strong>34 cases: 25 Repaired, 4 Partial, 4 Unrecoverable, 1 Missed</strong>).
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-3 rounded-md border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                Strict ID3v2 Validation, Clearer WebP Errors, Real-Report Benchmark Cases &amp; Verify Page Update (Dec 31, 2026)
+              </h2>
             </div>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>

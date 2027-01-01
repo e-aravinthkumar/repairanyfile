@@ -390,6 +390,24 @@ fn main() {
                 v
             },
         },
+        BenchCase {
+            name: "One byte missing after header (real file, OPF format-corpus)",
+            format: "PDF",
+            filename: "opf-corruptionOneByteMissing.pdf",
+            bytes: include_bytes!("../benchmark-corpus/opf-corruptionOneByteMissing.pdf").to_vec(),
+        },
+        BenchCase {
+            name: "macOS AppleDouble stub saved as .pdf (real file, OPF format-corpus)",
+            format: "PDF",
+            filename: "opf-PDF-HUL-137-appledouble.pdf",
+            bytes: include_bytes!("../benchmark-corpus/opf-PDF-HUL-137-appledouble.pdf").to_vec(),
+        },
+        BenchCase {
+            name: "Stray second BOM before root element (real file, OPF format-corpus)",
+            format: "XML",
+            filename: "opf-XML-HUL-1-monitors.xml",
+            bytes: include_bytes!("../benchmark-corpus/opf-XML-HUL-1-monitors.xml").to_vec(),
+        },
     ];
 
     let mut passed = 0usize;
