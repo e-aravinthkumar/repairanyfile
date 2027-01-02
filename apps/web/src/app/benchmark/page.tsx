@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMetadata({
 const BENCHMARK_ROWS: {
   format: string;
   scenario: string;
-  status: "Repaired" | "Partial" | "Unrecoverable";
+  status: "Repaired" | "Partial" | "Unrecoverable" | "Missed";
   summary: string;
 }[] = [
   { format: "JPEG", scenario: "Missing SOI, DHT & EOI", status: "Partial", summary: "Appended missing JPEG end marker (EOI), but the scan data was cut off early so part of the image may appear grey or missing." },
@@ -51,12 +51,16 @@ const BENCHMARK_ROWS: {
   { format: "AI", scenario: "Leading garbage & missing EOF", status: "Partial", summary: "Restored PDF markers, but the cross-reference index table could not be rebuilt." },
   { format: "WebP", scenario: "Encrypted or random data, no RIFF header (real report #21)", status: "Unrecoverable", summary: "No RIFF/WEBP signature found. This file does not look like a WebP image." },
   { format: "MP3", scenario: "Fake ID3 header followed by Base64 text (real report #22)", status: "Unrecoverable", summary: "No valid MP3 audio frames were found in this file." },
+  { format: "PDF", scenario: "One byte missing after header (real file, OPF format-corpus)", status: "Repaired", summary: "Rebuilt the PDF cross-reference index and restored the trailer." },
+  { format: "PDF", scenario: "macOS AppleDouble stub saved as .pdf (real file, OPF format-corpus)", status: "Unrecoverable", summary: "No PDF header or indirect objects were found in this file." },
+  { format: "XML", scenario: "Stray second BOM before root element (real file, OPF format-corpus)", status: "Missed", summary: "Reported the file as already valid, but XML parsers reject it. Detection gap, not yet fixed." },
 ];
 
 export default function BenchmarkPage() {
   const repairedCount = BENCHMARK_ROWS.filter((r) => r.status === "Repaired").length;
   const partialCount = BENCHMARK_ROWS.filter((r) => r.status === "Partial").length;
   const unrecoverableCount = BENCHMARK_ROWS.filter((r) => r.status === "Unrecoverable").length;
+  const missedCount = BENCHMARK_ROWS.filter((r) => r.status === "Missed").length;
   const caseCounts = new Map<string, number>();
   for (const r of BENCHMARK_ROWS) caseCounts.set(r.format, (caseCounts.get(r.format) ?? 0) + 1);
   const testedFormatCount = caseCounts.size;
@@ -97,15 +101,16 @@ export default function BenchmarkPage() {
                 to show honest failure
               </>
             )}
-            . The two newest cases come from real files users reported, and every other case is a
-            synthetic corruption. The counts below are per test case, not per format.
+            . Two cases come from real files users reported, three are real damaged files from the
+            Open Preservation Foundation&rsquo;s CC0 format-corpus, and every other case is a
+            synthetic corruption. &ldquo;Missed&rdquo; means the engine called a broken file healthy. The counts below are per test case, not per format.
             {untestedFormats.length > 0 && (
               <> {untestedFormats.join(", ")} {untestedFormats.length === 1 ? "has" : "have"} no benchmark case yet.</>
             )}
           </p>
 
           <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-            Last tested: December 31, 2026 • Engine: WASM v{ENGINE_VERSION}
+            Last tested: January 1, 2027 • Engine: WASM v{ENGINE_VERSION}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -118,6 +123,11 @@ export default function BenchmarkPage() {
             <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/50 dark:text-rose-300">
               {unrecoverableCount} Unrecoverable
             </span>
+            {missedCount > 0 && (
+              <span className="rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                {missedCount} Missed
+              </span>
+            )}
           </div>
 
           {/* Mobile stacked cards */}
@@ -140,7 +150,9 @@ export default function BenchmarkPage() {
                         ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                         : row.status === "Partial"
                           ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                          : "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                          : row.status === "Unrecoverable"
+                            ? "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                            : "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
                     }`}
                   >
                     {row.status}
@@ -195,7 +207,9 @@ export default function BenchmarkPage() {
                             ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                             : row.status === "Partial"
                               ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                              : "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                              : row.status === "Unrecoverable"
+                                ? "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                : "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
                         }`}
                       >
                         {row.status}
